@@ -1,7 +1,7 @@
-import { asyncHandler } from '../../utils/asyncHandler.js';
-import { subscriptionService } from './subscription.service.js';
+const { asyncHandler } = require('../../utils/asyncHandler');
+const { subscriptionService } = require('./subscription.service');
 
-export const subscriptionController = {
+const subscriptionController = {
   placeholder: asyncHandler(async (req, res) => {
     void subscriptionService;
     return res.status(200).json({
@@ -10,3 +10,5 @@ export const subscriptionController = {
     });
   }),
 };
+
+module.exports = { subscriptionController };
