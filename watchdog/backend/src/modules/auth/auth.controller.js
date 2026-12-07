@@ -1,7 +1,7 @@
-import { asyncHandler } from '../../utils/asyncHandler.js';
-import { authService } from './auth.service.js';
+const { asyncHandler } = require('../../utils/asyncHandler');
+const { authService } = require('./auth.service');
 
-export const authController = {
+const authController = {
   placeholder: asyncHandler(async (req, res) => {
     void authService;
     return res.status(200).json({
@@ -10,3 +10,5 @@ export const authController = {
     });
   }),
 };
+
+module.exports = { authController };
