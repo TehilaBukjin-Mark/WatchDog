@@ -6,7 +6,7 @@ const startServer = async () => {
 try {
 await connectDB(env.mongoUri);
 app.listen(env.port, () => {
-console.log(Server running on port );
+console.log(`Server running on port ${env.port}`);
 });
 } catch (err) {
 console.error('Failed to start server:', err);
