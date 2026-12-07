@@ -13,6 +13,9 @@ const CATEGORY_ENUM = [
   'Other',
 ];
 const STATUS_ENUM = ['Active', 'Trial', 'Introductory', 'Canceled'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+
 
 const offerSchema = new mongoose.Schema(
   {
@@ -26,8 +29,17 @@ const offerSchema = new mongoose.Schema(
       required: true,
     },
     endDate: {
-      type: Date,
-      required: true,
+        type: Date,
+        required: true,
+        validate: {
+          validator(value) {
+            if (!this.startDate || !value) {
+              return true;
+            }
+            return value >= this.startDate;
+          },
+          message: 'offer.endDate must be on or after offer.startDate',
+        },
     },
     price: {
       type: Number,
@@ -58,6 +70,7 @@ const participantSchema = new mongoose.Schema(
       required: true,
       lowercase: true,
       trim: true,
+      match: [EMAIL_REGEX, 'Invalid email format'],
     },
     invitationStatus: {
       type: String,
@@ -117,10 +130,14 @@ const subscriptionSchema = new mongoose.Schema(
       default: 'monthly',
     },
     installmentsCount: {
-      type: Number,
-      required: true,
-      min: 1,
-      default: 1,
+        type: Number,
+        required: true,
+        min: 1,
+        default: 1,
+        validate: {
+          validator: Number.isInteger,
+          message: 'installmentsCount must be an integer',
+        },
     },
     originalBillingDate: {
       type: Date,

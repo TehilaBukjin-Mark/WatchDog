@@ -1,7 +1,15 @@
 const path = require('path');
 const dotenv = require('dotenv');
+
 // load .env from watchdog root folder
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+
+// validate jwt secret in production
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'dev_secret_change_me')) 
+{
+    throw new Error('A secure JWT_SECRET is required in production');
+}
+
 
 const parsedRate = Number(process.env.USD_TO_ILS_RATE);
 module.exports = {

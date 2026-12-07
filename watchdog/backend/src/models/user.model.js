@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const userSchema = new mongoose.Schema(
   {
@@ -12,6 +13,7 @@ const userSchema = new mongoose.Schema(
       required: true,
       lowercase: true,
       trim: true,
+      match: [EMAIL_REGEX, 'Invalid email format'],
     },
     passwordHash: {
       type: String,
@@ -38,6 +40,7 @@ const userSchema = new mongoose.Schema(
       default: null,
       lowercase: true,
       trim: true,
+      match: [EMAIL_REGEX, 'Invalid email format'],
     },
     emailVerificationToken: {
       type: String,
