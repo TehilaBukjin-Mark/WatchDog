@@ -1,0 +1,137 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const mongoose = require('mongoose');
+const User = require('../../../src/models/user.model');
+const Subscription = require('../../../src/models/subscription.model');
+const repo = require('../../../src/repositories/subscription.repository');
+
+const dbName = `watchdog_test_${randomUUID().replaceAll('-', '')}`;
+let owner, member, other;
+const id = () => new mongoose.Types.ObjectId().toString();
+const participant = (user, status = 'Accepted') => ({
+    userId: user._id, email: user.email, invitationStatus: status,
+    paymentStatus: 'Unpaid', paidAt: null,
+});
+const pending = email => ({ userId: null, email, invitationStatus: 'Pending', paymentStatus: 'Unpaid', paidAt: null });
+const create = overrides => repo.createSubscription({
+    ownerUserId: owner._id, name: 'Test subscription', category: 'Other',
+    icon: null, price: 50, currency: 'ILS', frequency: 'monthly',
+    installmentsCount: 1, originalBillingDate: new Date('2030-01-01Z'),
+    nextBillingDate: new Date('2030-02-01Z'), status: 'Active', offer: null,
+    participants: [], ...overrides,
+});
+const read = doc => Subscription.findById(doc._id).lean();
+
+before(async () => {
+    const uri = process.env.WATCHDOG_TEST_MONGO_URI;
+    assert.ok(uri, 'Set WATCHDOG_TEST_MONGO_URI to a dedicated local test MongoDB');
+    assert.match(uri, /^mongodb:\/\/(?:localhost|127\.0\.0\.1):\d+\/?$/, 'Only a local standalone MongoDB URI without database or options is allowed');
+    assert.equal(mongoose.connection.readyState, 0);
+    await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 5000 });
+    assert.equal(mongoose.connection.name, dbName);
+    await Promise.all([User.init(), Subscription.init()]);
+    [owner, member, other] = await User.create(['owner', 'member', 'other'].map(name => ({
+        name, email: `${name}@example.test`, passwordHash: '$2b$10$' + 'a'.repeat(53),
+        emailNotificationsEnabled: true,
+    })));
+});
+
+after(async () => {
+    try {
+        if (mongoose.connection.readyState === 1 && mongoose.connection.name === dbName) {
+            await mongoose.connection.dropDatabase();
+        }
+    } finally {
+        await mongoose.disconnect();
+    }
+});
+
+test('create and find: persistence, validation, populate and missing ID', async () => {
+    const doc = await create({ participants: [participant(member)] });
+    assert.equal((await read(doc)).price, 50);
+    const found = await repo.findSubscriptionById(String(doc._id));
+    assert.equal(found.participants[0].userId.name, member.name);
+    assert.equal(found.participants[0].userId.email, member.email);
+    assert.equal(found.participants[0].userId.passwordHash, undefined);
+    assert.equal(await repo.findSubscriptionById(id()), null);
+    await assert.rejects(() => create({ price: -1 }), { name: 'ValidationError' });
+});
+
+test('findUserSubscriptions: owner or accepted participant, same-element match and sort', async () => {
+    const target = await User.create({ name: 'Target', email: 'target@example.test', passwordHash: '$2b$10$' + 'a'.repeat(53) });
+    const owned = await create({ ownerUserId: target._id, nextBillingDate: new Date('2030-03-01Z') });
+    const accepted = await create({ participants: [participant(target)], nextBillingDate: new Date('2030-01-01Z') });
+    await create({ participants: [participant(target, 'Pending'), participant(other)] });
+    await create({});
+    const results = await repo.findUserSubscriptions(String(target._id));
+    assert.deepEqual(results.map(x => String(x._id)), [String(accepted._id), String(owned._id)]);
+    assert.equal(results[0].participants[0].userId.email, target.email);
+    assert.deepEqual(await repo.findUserSubscriptions(id()), []);
+});
+
+test('update and delete: persisted values, validation and missing IDs', async () => {
+    const doc = await create({});
+    const key = String(doc._id);
+    assert.equal((await repo.updateSubscriptionById(key, { price: 75 })).price, 75);
+    await assert.rejects(() => repo.updateSubscriptionById(key, { price: -1 }), { name: 'ValidationError' });
+    assert.equal((await read(doc)).price, 75);
+    assert.equal(await repo.updateSubscriptionById(id(), { price: 10 }), null);
+    assert.equal(await repo.deleteSubscriptionById(key), true);
+    assert.equal(await read(doc), null);
+    assert.equal(await repo.deleteSubscriptionById(key), false);
+});
+
+test('add, update and remove participants without changing other participants', async () => {
+    const doc = await create({ participants: [participant(member)] });
+    const key = String(doc._id);
+    const added = await repo.addParticipants(key, [participant(other), pending('invite@example.test')]);
+    assert.equal(added.participants.length, 3);
+    assert.equal(added.participants[1].userId.email, other.email);
+    const paidAt = new Date('2030-01-02Z');
+    await repo.updateParticipant(key, { userId: String(member._id) }, { paymentStatus: 'Paid', paidAt });
+    let saved = await read(doc);
+    assert.equal(saved.participants[0].paymentStatus, 'Paid');
+    assert.equal(saved.participants[0].paidAt.getTime(), paidAt.getTime());
+    assert.equal(saved.participants[1].paymentStatus, 'Unpaid');
+    await repo.updateParticipant(key, { email: ' INVITE@example.test ' }, { invitationStatus: 'Accepted' });
+    assert.equal((await read(doc)).participants[2].invitationStatus, 'Accepted');
+    assert.equal(await repo.updateParticipant(key, { userId: id() }, { paymentStatus: 'Paid' }), null);
+    await repo.removeParticipant(key, { email: ' INVITE@example.test ' });
+    await repo.removeParticipant(key, { userId: String(other._id) });
+    saved = await read(doc);
+    assert.deepEqual(saved.participants.map(p => String(p.userId)), [String(member._id)]);
+    assert.equal(await repo.removeParticipant(key, { userId: id() }), null);
+    assert.equal(await repo.addParticipants(id(), [pending('missing@example.test')]), null);
+});
+
+test('link invitations: multiple documents, same-element matching, no auto-accept', async () => {
+    const email = 'new@example.test';
+    const a = await create({ participants: [pending(email)] });
+    const b = await create({ participants: [pending(email), pending('unrelated@example.test')] });
+    const c = await create({ participants: [{ ...participant(other), email }, pending('different@example.test')] });
+    const newUser = await User.create({ name: 'New', email, passwordHash: '$2b$10$' + 'a'.repeat(53) });
+    assert.equal(await repo.linkPendingInvitationsByEmail(' NEW@example.test ', String(newUser._id)), 2);
+    for (const doc of [a, b]) {
+        const p = (await read(doc)).participants[0];
+        assert.equal(String(p.userId), String(newUser._id));
+        assert.equal(p.invitationStatus, 'Pending');
+    }
+    assert.equal((await read(b)).participants[1].userId, null);
+    assert.equal(String((await read(c)).participants[0].userId), String(other._id));
+    assert.equal((await read(c)).participants[1].userId, null);
+    assert.equal(await repo.linkPendingInvitationsByEmail(email, String(newUser._id)), 0);
+});
+
+test('reset payments preserves invitation status and billing date', async () => {
+    const doc = await create({ participants: [member, other].map((user, i) => ({ ...participant(user, i ? 'Pending' : 'Accepted'), paymentStatus: 'Paid', paidAt: new Date('2030-01-02Z') })) });
+    await repo.resetAllParticipantsPayments(String(doc._id));
+    const saved = await read(doc);
+    assert.deepEqual(saved.participants.map(p => p.paymentStatus), ['Unpaid', 'Unpaid']);
+    assert.deepEqual(saved.participants.map(p => p.paidAt), [null, null]);
+    assert.deepEqual(saved.participants.map(p => p.invitationStatus), ['Accepted', 'Pending']);
+    assert.equal(saved.nextBillingDate.getTime(), doc.nextBillingDate.getTime());
+    const empty = await create({});
+    assert.equal((await repo.resetAllParticipantsPayments(String(empty._id))).participants.length, 0);
+    assert.equal(await repo.resetAllParticipantsPayments(id()), null);
+});
