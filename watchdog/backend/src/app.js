@@ -23,15 +23,12 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/subscriptions', subscriptionRoutes);
 
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    error: {
-      code: 'RESOURCE_NOT_FOUND',
-      message: 'הנתיב המבוקש לא נמצא',
-      details: [],
-    },
-  });
+app.use((req, res, next) => {
+  return next(new AppError(
+    404,
+    'RESOURCE_NOT_FOUND',
+    'הנתיב המבוקש לא נמצא'
+  ));
 });
 
 app.use(errorMiddleware);
