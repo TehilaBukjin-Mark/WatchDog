@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap');
+
 :root {
     --color-background: #f3efe6;
     --color-surface: #fcfaf4;
@@ -100,8 +102,11 @@ textarea {
 }
 
 .header-brand h1 {
-    font-size: 20px;
-    font-weight: 600;
+    font-family: 'Bagel Fat One', sans-serif;
+    font-size: 28px;
+    font-weight: 400;
+    letter-spacing: -0.5px;
+    color: #20382b;
     margin: 0;
 }
 
