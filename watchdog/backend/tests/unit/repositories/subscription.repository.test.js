@@ -929,3 +929,96 @@ test('resetAllParticipantsPayments propagates database errors', async (t) => {
         (receivedError) => receivedError === error
     );
 });
+
+
+const schedulerStartDate = new Date('2030-02-01T00:00:00Z');
+const schedulerEndDate = new Date('2030-02-07T00:00:00Z');
+
+const schedulerQueryCases = [
+    {
+        method: 'findSubscriptionsBillingBetween',
+        args: [schedulerStartDate, schedulerEndDate],
+        filter: {
+            status: { $in: ['Active', 'Introductory'] },
+            nextBillingDate: {
+                $gte: schedulerStartDate,
+                $lte: schedulerEndDate,
+            },
+        },
+    },
+    {
+        method: 'findSubscriptionsDueForRollover',
+        args: [schedulerEndDate],
+        filter: {
+            status: { $in: ['Active', 'Introductory'] },
+            nextBillingDate: { $lte: schedulerEndDate },
+        },
+    },
+    {
+        method: 'findSubscriptionsOfferEndingBetween',
+        args: [schedulerStartDate, schedulerEndDate],
+        filter: {
+            status: { $in: ['Trial', 'Introductory'] },
+            'offer.endDate': {
+                $gte: schedulerStartDate,
+                $lte: schedulerEndDate,
+            },
+        },
+    },
+    {
+        method: 'findExpiredOffersToTransition',
+        args: [schedulerEndDate],
+        filter: {
+            status: { $in: ['Trial', 'Introductory'] },
+            'offer.endDate': { $lte: schedulerEndDate },
+        },
+    },
+];
+
+for (const { method, args, filter } of schedulerQueryCases) {
+    test(`${method} queries matching subscriptions`, async (t) => {
+        const subscriptions = [
+            { _id: 'subscription-1' },
+            { _id: 'subscription-2' },
+        ];
+
+        mockSubscription.find = t.mock.fn(
+            async () => subscriptions
+        );
+
+        const result = await repository[method](...args);
+
+        assert.equal(
+            mockSubscription.find.mock.callCount(),
+            1
+        );
+
+        assert.deepEqual(
+            mockSubscription.find.mock.calls[0].arguments,
+            [filter]
+        );
+
+        assert.deepEqual(result, subscriptions);
+    });
+
+    test(`${method} returns an empty array when no matches exist`, async (t) => {
+        mockSubscription.find = t.mock.fn(async () => []);
+
+        const result = await repository[method](...args);
+
+        assert.deepEqual(result, []);
+    });
+
+    test(`${method} propagates database errors`, async (t) => {
+        const error = new Error('Database error');
+
+        mockSubscription.find = t.mock.fn(async () => {
+            throw error;
+        });
+
+        await assert.rejects(
+            () => repository[method](...args),
+            (receivedError) => receivedError === error
+        );
+    });
+}
