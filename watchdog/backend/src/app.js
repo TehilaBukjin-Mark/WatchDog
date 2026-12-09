@@ -5,7 +5,7 @@ const authRoutes = require('./modules/auth/auth.routes');
 const userRoutes = require('./modules/users/user.routes');
 const subscriptionRoutes = require('./modules/subscriptions/subscription.routes');
 const { errorMiddleware } = require('./middlewares/error.middleware');
-
+const { AppError } = require('./utils/AppError');
 const app = express();
 
 app.use(cors({ origin: env.clientUrl, credentials: true }));
