@@ -1,5 +1,995 @@
-const subscriptionService = {
-  // שלד ראשוני — ניהול מנויים אישיים וחישובי עלויות יתווספו בהמשך
+const mongoose = require('mongoose');
+const subscriptionRepository = require('../../repositories/subscription.repository');
+const userRepository = require('../../repositories/user.repository');
+const { AppError } = require('../../utils/AppError');
+const {
+  roundAmount,
+  getUsdToIlsRate,
+  convertToILS,
+} = require('../../utils/currency');
+const { calculateCostSplit } = require('../shared-subscriptions/shared-subscription.service');
+const notificationService = require('../notifications/notification.service');
+
+const VALID_CATEGORIES = [
+  'Streaming',
+  'Music',
+  'Cloud',
+  'Software',
+  'Fitness',
+  'Gaming',
+  'News',
+  'Other',
+];
+
+const VALID_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly', 'biennial'];
+const VALID_CURRENCIES = ['ILS', 'USD'];
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const ALLOWED_UPDATE_FIELDS = [
+  'name',
+  'category',
+  'icon',
+  'price',
+  'currency',
+  'frequency',
+  'installmentsCount',
+  'originalBillingDate',
+  'offer',
+];
+
+const toValidDate = (value, fieldName = 'date') => {
+  const parsed = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new AppError(400, 'VALIDATION_ERROR', `תאריך לא תקין בשדה ${fieldName}`);
+  }
+  return parsed;
 };
 
-module.exports = { subscriptionService };
+const getUtcDayStart = (date) =>
+  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+
+/**
+ * Calculates the next billing date from referenceDate while preserving
+ * originalBillingDate's day-of-month anchor (clamping to month end, e.g. Jan 31 -> Feb 28/29).
+ */
+const calculateNextBillingDate = (
+  originalBillingDate,
+  frequency,
+  referenceDate = new Date()
+) => {
+  if (!VALID_FREQUENCIES.includes(frequency)) {
+    throw new AppError(400, 'VALIDATION_ERROR', `תדירות חיוב לא תקינה: ${frequency}`);
+  }
+
+  const anchor = toValidDate(originalBillingDate, 'originalBillingDate');
+  const target = toValidDate(referenceDate, 'referenceDate');
+  const anchorDay = anchor.getUTCDate();
+
+  if (frequency === 'daily') {
+    return new Date(
+      Date.UTC(
+        target.getUTCFullYear(),
+        target.getUTCMonth(),
+        target.getUTCDate() + 1
+      )
+    );
+  }
+
+  if (frequency === 'weekly') {
+    return new Date(
+      Date.UTC(
+        target.getUTCFullYear(),
+        target.getUTCMonth(),
+        target.getUTCDate() + 7
+      )
+    );
+  }
+
+  if (frequency === 'monthly') {
+    const nextMonth = target.getUTCMonth() + 1;
+    const year = target.getUTCFullYear() + Math.floor(nextMonth / 12);
+    const month = nextMonth % 12;
+    const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(anchorDay, lastDayOfTargetMonth)));
+  }
+
+  if (frequency === 'yearly') {
+    const year = target.getUTCFullYear() + 1;
+    const month = anchor.getUTCMonth();
+    const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(anchorDay, lastDayOfTargetMonth)));
+  }
+
+  // biennial (every 2 years)
+  const year = target.getUTCFullYear() + 2;
+  const month = anchor.getUTCMonth();
+  const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(anchorDay, lastDayOfTargetMonth)));
+};
+
+/**
+ * Computes the first upcoming billing date relative to now.
+ * If originalBillingDate is in the future (UTC day > today), returns its UTC day start;
+ * otherwise advances cycle-by-cycle until strictly after today.
+ */
+const computeInitialNextBillingDate = (
+  originalBillingDate,
+  frequency,
+  now = new Date()
+) => {
+  const anchorDayStart = getUtcDayStart(
+    toValidDate(originalBillingDate, 'originalBillingDate')
+  );
+  const todayDayStart = getUtcDayStart(toValidDate(now, 'now'));
+
+  if (anchorDayStart.getTime() > todayDayStart.getTime()) {
+    return anchorDayStart;
+  }
+
+  let candidate = anchorDayStart;
+  while (candidate.getTime() <= todayDayStart.getTime()) {
+    candidate = calculateNextBillingDate(anchorDayStart, frequency, candidate);
+  }
+  return candidate;
+};
+
+/**
+ * Returns active { price, currency, frequency } for a subscription at targetDate,
+ * accounting for Trial (price 0), Introductory offer terms, or regular Active terms.
+ */
+const getActiveBillingTerms = (subscription, targetDate = new Date()) => {
+  const target = toValidDate(targetDate, 'targetDate');
+  const regularTerms = {
+    price: subscription.price,
+    currency: subscription.currency,
+    frequency: subscription.frequency,
+  };
+
+  const offer = subscription.offer;
+  if (!offer) {
+    return regularTerms;
+  }
+
+  const offerEnd = offer.endDate ? new Date(offer.endDate) : null;
+  const isOfferExpired = offerEnd && target.getTime() > offerEnd.getTime();
+  if (isOfferExpired) {
+    return regularTerms;
+  }
+
+  if (subscription.status === 'Trial' || offer.type === 'freeTrial') {
+    return {
+      price: 0,
+      currency: offer.currency || subscription.currency,
+      frequency: offer.frequency || subscription.frequency,
+    };
+  }
+
+  if (subscription.status === 'Introductory' || offer.type === 'introductoryPrice') {
+    return {
+      price: offer.price != null ? offer.price : subscription.price,
+      currency: offer.currency || subscription.currency,
+      frequency: offer.frequency || subscription.frequency,
+    };
+  }
+
+  return regularTerms;
+};
+
+const normalizeAndValidateOffer = (
+  rawOffer,
+  { originalBillingDate, currency, frequency }
+) => {
+  if (rawOffer === null || rawOffer === undefined) {
+    return { normalizedOffer: null, status: 'Active' };
+  }
+
+  if (typeof rawOffer !== 'object' || Array.isArray(rawOffer)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'מבנה אובייקט ההטבה אינו תקין');
+  }
+
+  const { type } = rawOffer;
+  if (!['freeTrial', 'introductoryPrice'].includes(type)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'סוג הטבה לא תקין');
+  }
+
+  const startDate = rawOffer.startDate
+    ? toValidDate(rawOffer.startDate, 'offer.startDate')
+    : toValidDate(originalBillingDate, 'originalBillingDate');
+
+  let endDate;
+  if (rawOffer.endDate != null) {
+    endDate = toValidDate(rawOffer.endDate, 'offer.endDate');
+  } else if (rawOffer.durationDays != null) {
+    const durationDays = Number(rawOffer.durationDays);
+    if (!Number.isInteger(durationDays) || durationDays < 1) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        'durationDays חייב להיות מספר שלם חיובי'
+      );
+    }
+    endDate = new Date(startDate.getTime() + durationDays * MS_PER_DAY);
+  } else {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'יש לציין endDate או durationDays עבור תקופת ההטבה'
+    );
+  }
+
+  if (endDate.getTime() < startDate.getTime()) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'תאריך סיום ההטבה חייב להיות שווה או מאוחר מתאריך ההתחלה'
+    );
+  }
+
+  const offerCurrency = rawOffer.currency || currency;
+  if (!VALID_CURRENCIES.includes(offerCurrency)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'מטבע הטבה לא תקין');
+  }
+
+  const offerFrequency = rawOffer.frequency || frequency;
+  if (!VALID_FREQUENCIES.includes(offerFrequency)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'תדירות הטבה לא תקינה');
+  }
+
+  if (type === 'freeTrial') {
+    return {
+      status: 'Trial',
+      normalizedOffer: {
+        type: 'freeTrial',
+        startDate,
+        endDate,
+        price: 0,
+        currency: offerCurrency,
+        frequency: offerFrequency,
+      },
+    };
+  }
+
+  const introPrice = Number(rawOffer.price);
+  if (rawOffer.price == null || !Number.isFinite(introPrice) || introPrice < 0) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'מחיר היכרות (offer.price) חייב להיות מספר אי-שלילי'
+    );
+  }
+
+  return {
+    status: 'Introductory',
+    normalizedOffer: {
+      type: 'introductoryPrice',
+      startDate,
+      endDate,
+      price: introPrice,
+      currency: offerCurrency,
+      frequency: offerFrequency,
+    },
+  };
+};
+
+const validateInstallmentsRule = (frequency, installmentsCount) => {
+  if (!Number.isInteger(installmentsCount) || installmentsCount < 1) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'installmentsCount חייב להיות מספר שלם גדול או שווה ל-1'
+    );
+  }
+
+  if (installmentsCount > 1 && frequency !== 'yearly') {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'פריסת תשלומים חודשיים (installmentsCount > 1) נתמכת רק במנוי שנתי (yearly)'
+    );
+  }
+};
+
+const countOccurrencesInCurrentMonth = (subscription, frequency, now) => {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const monthStart = new Date(Date.UTC(year, month, 1));
+  const monthEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+
+  if (frequency === 'daily') {
+    const start = getUtcDayStart(
+      new Date(
+        Math.max(
+          monthStart.getTime(),
+          getUtcDayStart(new Date(subscription.originalBillingDate)).getTime()
+        )
+      )
+    );
+    if (start.getTime() > monthEnd.getTime()) {
+      return 0;
+    }
+    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return daysInMonth - start.getUTCDate() + 1;
+  }
+
+  if (frequency === 'weekly') {
+    let cursor = getUtcDayStart(new Date(subscription.nextBillingDate));
+    while (cursor.getTime() - 7 * MS_PER_DAY >= monthStart.getTime()) {
+      const prev = new Date(cursor.getTime() - 7 * MS_PER_DAY);
+      if (
+        prev.getTime() <
+        getUtcDayStart(new Date(subscription.originalBillingDate)).getTime()
+      ) {
+        break;
+      }
+      cursor = prev;
+    }
+
+    let count = 0;
+    while (cursor.getTime() <= monthEnd.getTime()) {
+      if (cursor.getTime() >= monthStart.getTime()) {
+        count += 1;
+      }
+      cursor = new Date(cursor.getTime() + 7 * MS_PER_DAY);
+    }
+    return count;
+  }
+
+  return 0;
+};
+
+const calculateCurrentMonthExpectedILS = (
+  subscription,
+  activeTerms,
+  personalShareILS,
+  now = new Date()
+) => {
+  if (
+    subscription.status === 'Canceled' ||
+    subscription.status === 'Trial' ||
+    personalShareILS <= 0
+  ) {
+    return 0;
+  }
+
+  const frequency = activeTerms.frequency;
+  const installmentsCount = subscription.installmentsCount || 1;
+
+  if (frequency === 'monthly') {
+    return roundAmount(personalShareILS);
+  }
+
+  if (frequency === 'yearly' && installmentsCount > 1) {
+    const anchor = new Date(subscription.originalBillingDate);
+    const monthsDiff =
+      (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
+      (now.getUTCMonth() - anchor.getUTCMonth());
+
+    if (monthsDiff < 0) {
+      return 0;
+    }
+
+    const monthInBillingYear = monthsDiff % 12;
+    if (monthInBillingYear >= installmentsCount) {
+      return 0;
+    }
+
+    return roundAmount(personalShareILS / installmentsCount);
+  }
+
+  if (frequency === 'yearly' || frequency === 'biennial') {
+    const nextBilling = new Date(subscription.nextBillingDate);
+    const isDueThisMonth =
+      nextBilling.getUTCFullYear() === now.getUTCFullYear() &&
+      nextBilling.getUTCMonth() === now.getUTCMonth();
+
+    return isDueThisMonth ? roundAmount(personalShareILS) : 0;
+  }
+
+  if (frequency === 'daily' || frequency === 'weekly') {
+    const occurrences = countOccurrencesInCurrentMonth(subscription, frequency, now);
+    return roundAmount(personalShareILS * occurrences);
+  }
+
+  return 0;
+};
+
+const extractIdString = (value) => {
+  if (!value) {
+    return null;
+  }
+  if (typeof value === 'object' && value._id) {
+    return String(value._id);
+  }
+  return String(value);
+};
+
+const formatSubscriptionResponse = (
+  subscriptionDoc,
+  currentUserId,
+  now = new Date()
+) => {
+  const sub =
+    typeof subscriptionDoc.toObject === 'function'
+      ? subscriptionDoc.toObject()
+      : { ...subscriptionDoc };
+
+  const ownerIdStr = extractIdString(sub.ownerUserId);
+  const currentUserIdStr = String(currentUserId);
+  const isOwner = ownerIdStr === currentUserIdStr;
+
+  const rawParticipants = Array.isArray(sub.participants) ? sub.participants : [];
+  const isShared = rawParticipants.length > 0;
+
+  const activeTerms = getActiveBillingTerms(sub, now);
+  const totalActivePrice = roundAmount(activeTerms.price);
+
+  const normalizedParticipants = rawParticipants.map((p) => {
+    const participantUserId = extractIdString(p.userId);
+    const participantName =
+      p.userId && typeof p.userId === 'object' && p.userId.name
+        ? p.userId.name
+        : null;
+
+    return {
+      userId: participantUserId,
+      name: participantName,
+      email: p.email,
+      isOwner: participantUserId !== null && participantUserId === ownerIdStr,
+      invitationStatus: p.invitationStatus,
+      paymentStatus: p.paymentStatus,
+      paidAt: p.paidAt || null,
+    };
+  });
+
+  const splitParticipants = isShared
+    ? calculateCostSplit(totalActivePrice, normalizedParticipants)
+    : [];
+
+  const acceptedParticipantsCount = isShared
+    ? splitParticipants.filter(
+        (p) => p.userId !== null && p.invitationStatus === 'Accepted'
+      ).length
+    : 0;
+
+  let personalShare = totalActivePrice;
+  if (isShared) {
+    const currentParticipant = splitParticipants.find(
+      (p) => p.userId !== null && p.userId === currentUserIdStr
+    );
+    personalShare = currentParticipant ? roundAmount(currentParticipant.shareAmount) : 0;
+  }
+
+  const personalShareILS = convertToILS(personalShare, activeTerms.currency);
+  const currentMonthExpectedILS = calculateCurrentMonthExpectedILS(
+    sub,
+    activeTerms,
+    personalShareILS,
+    now
+  );
+
+  return {
+    _id: extractIdString(sub._id),
+    ownerUserId: ownerIdStr,
+    name: sub.name,
+    category: sub.category,
+    icon: sub.icon ?? null,
+    price: sub.price,
+    currency: sub.currency,
+    frequency: sub.frequency,
+    installmentsCount: sub.installmentsCount ?? 1,
+    originalBillingDate: sub.originalBillingDate,
+    nextBillingDate: sub.nextBillingDate,
+    status: sub.status,
+    offer: sub.offer || null,
+    participants: splitParticipants,
+    isShared,
+    isOwner,
+    acceptedParticipantsCount,
+    totalActivePrice,
+    personalShare,
+    personalShareILS,
+    currentMonthExpectedILS,
+    canceledAt: sub.canceledAt || null,
+    createdAt: sub.createdAt,
+    updatedAt: sub.updatedAt,
+  };
+};
+
+const buildMonthlySummary = (formattedSubscriptions, now = new Date()) => {
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+
+  const counts = {
+    active: 0,
+    trial: 0,
+    introductory: 0,
+    canceled: 0,
+  };
+
+  let totalExpectedILS = 0;
+
+  for (const sub of formattedSubscriptions) {
+    totalExpectedILS += sub.currentMonthExpectedILS || 0;
+
+    if (sub.status === 'Active') counts.active += 1;
+    else if (sub.status === 'Trial') counts.trial += 1;
+    else if (sub.status === 'Introductory') counts.introductory += 1;
+    else if (sub.status === 'Canceled') counts.canceled += 1;
+  }
+
+  return {
+    month: `${year}-${month}`,
+    totalExpectedILS: roundAmount(totalExpectedILS),
+    exchangeRateUsdToIls: getUsdToIlsRate(),
+    counts,
+  };
+};
+
+const ensureValidObjectId = (id) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'מזהה מנוי אינו תקין');
+  }
+};
+
+const notifyRegisteredParticipantsSafely = async (
+  subscription,
+  { type, title, message, dedupPrefix }
+) => {
+  const participants = Array.isArray(subscription.participants)
+    ? subscription.participants
+    : [];
+  const ownerIdStr = extractIdString(subscription.ownerUserId);
+
+  for (const participant of participants) {
+    const recipientId = extractIdString(participant.userId);
+    if (!recipientId || recipientId === ownerIdStr) {
+      continue;
+    }
+
+    try {
+      await notificationService.dispatchNotification({
+        userId: recipientId,
+        type,
+        title,
+        message,
+        relatedEntityId: extractIdString(subscription._id),
+        relatedEntityType: 'Subscription',
+        dedupKey: `${dedupPrefix}:${extractIdString(subscription._id)}:${recipientId}`,
+      });
+    } catch (_err) {
+      // Non-blocking notification dispatch
+    }
+  }
+};
+
+const createSubscription = async (ownerUserId, payload, now = new Date()) => {
+  const {
+    name,
+    category = 'Other',
+    icon = null,
+    price,
+    currency,
+    frequency = 'monthly',
+    installmentsCount = 1,
+    originalBillingDate,
+    offer = null,
+    participantEmails = [],
+  } = payload;
+
+  if (!VALID_CATEGORIES.includes(category)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'קטגוריה לא תקינה');
+  }
+  if (!VALID_CURRENCIES.includes(currency)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'מטבע לא תקין');
+  }
+  if (!VALID_FREQUENCIES.includes(frequency)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'תדירות חיוב לא תקינה');
+  }
+
+  const numericPrice = Number(price);
+  if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'מחיר חייב להיות מספר אי-שלילי');
+  }
+
+  const parsedInstallments = Number(installmentsCount);
+  validateInstallmentsRule(frequency, parsedInstallments);
+
+  const parsedOriginalDate = toValidDate(originalBillingDate, 'originalBillingDate');
+  const { normalizedOffer, status } = normalizeAndValidateOffer(offer, {
+    originalBillingDate: parsedOriginalDate,
+    currency,
+    frequency,
+  });
+
+  let nextBillingDate;
+  if (status === 'Trial' && normalizedOffer?.endDate) {
+    const trialEndDay = getUtcDayStart(new Date(normalizedOffer.endDate));
+    const todayDay = getUtcDayStart(now);
+    nextBillingDate =
+      trialEndDay.getTime() > todayDay.getTime()
+        ? trialEndDay
+        : computeInitialNextBillingDate(parsedOriginalDate, frequency, now);
+  } else if (status === 'Introductory' && normalizedOffer) {
+    nextBillingDate = computeInitialNextBillingDate(
+      parsedOriginalDate,
+      normalizedOffer.frequency || frequency,
+      now
+    );
+  } else {
+    nextBillingDate = computeInitialNextBillingDate(
+      parsedOriginalDate,
+      frequency,
+      now
+    );
+  }
+
+  let participants = [];
+  if (Array.isArray(participantEmails) && participantEmails.length > 0) {
+    const ownerUser = await userRepository.findUserById(ownerUserId);
+    if (!ownerUser) {
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'משתמש אחראי לא נמצא');
+    }
+
+    const ownerEmailNormalized = ownerUser.email.trim().toLowerCase();
+    const uniqueOtherEmails = [
+      ...new Set(
+        participantEmails
+          .filter((email) => typeof email === 'string' && email.trim().length > 0)
+          .map((email) => email.trim().toLowerCase())
+          .filter((email) => email !== ownerEmailNormalized)
+      ),
+    ];
+
+    if (uniqueOtherEmails.length > 0) {
+      participants.push({
+        userId: ownerUser._id,
+        email: ownerEmailNormalized,
+        invitationStatus: 'Accepted',
+        paymentStatus: 'Unpaid',
+        paidAt: null,
+      });
+
+      for (const email of uniqueOtherEmails) {
+        const invitedUser = await userRepository.findUserByEmail(email);
+        participants.push({
+          userId: invitedUser ? invitedUser._id : null,
+          email,
+          invitationStatus: 'Pending',
+          paymentStatus: 'Unpaid',
+          paidAt: null,
+        });
+      }
+    }
+  }
+
+  const created = await subscriptionRepository.createSubscription({
+    ownerUserId,
+    name: String(name).trim(),
+    category,
+    icon,
+    price: numericPrice,
+    currency,
+    frequency,
+    installmentsCount: parsedInstallments,
+    originalBillingDate: parsedOriginalDate,
+    nextBillingDate,
+    status,
+    offer: normalizedOffer,
+    participants,
+    canceledAt: null,
+  });
+
+  const populated =
+    (await subscriptionRepository.findSubscriptionById(created._id)) || created;
+
+  if (participants.length > 0) {
+    await notifyRegisteredParticipantsSafely(populated, {
+      type: 'SharedInvite',
+      title: 'הזמנה למנוי משותף',
+      message: `הוזמנת להצטרף למנוי המשותף ${populated.name}`,
+      dedupPrefix: `invite:${Date.now()}`,
+    });
+  }
+
+  return formatSubscriptionResponse(populated, ownerUserId, now);
+};
+
+const listSubscriptions = async (userId, filters = {}, now = new Date()) => {
+  const subscriptions = await subscriptionRepository.findUserSubscriptions(userId);
+
+  let filtered = subscriptions;
+  if (filters.status) {
+    filtered = filtered.filter((sub) => sub.status === filters.status);
+  }
+  if (filters.category) {
+    filtered = filtered.filter((sub) => sub.category === filters.category);
+  }
+  if (filters.search && typeof filters.search === 'string') {
+    const query = filters.search.trim().toLowerCase();
+    if (query) {
+      filtered = filtered.filter((sub) => sub.name.toLowerCase().includes(query));
+    }
+  }
+
+  const formatted = filtered.map((sub) =>
+    formatSubscriptionResponse(sub, userId, now)
+  );
+
+  const summary = buildMonthlySummary(formatted, now);
+
+  return {
+    subscriptions: formatted,
+    summary,
+  };
+};
+
+const getSubscriptionById = async (subscriptionId, userId, now = new Date()) => {
+  ensureValidObjectId(subscriptionId);
+
+  const subscription = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+  if (!subscription) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+
+  const userIdStr = String(userId);
+  const isOwner = extractIdString(subscription.ownerUserId) === userIdStr;
+  const isParticipant =
+    Array.isArray(subscription.participants) &&
+    subscription.participants.some(
+      (p) => extractIdString(p.userId) === userIdStr
+    );
+
+  if (!isOwner && !isParticipant) {
+    throw new AppError(403, 'FORBIDDEN', 'אין לך הרשאה לצפות במנוי זה');
+  }
+
+  return formatSubscriptionResponse(subscription, userId, now);
+};
+
+const updateSubscription = async (
+  subscriptionId,
+  userId,
+  payload,
+  now = new Date()
+) => {
+  ensureValidObjectId(subscriptionId);
+
+  const existing = await subscriptionRepository.findSubscriptionById(subscriptionId);
+  if (!existing) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+
+  if (extractIdString(existing.ownerUserId) !== String(userId)) {
+    throw new AppError(
+      403,
+      'NOT_SUBSCRIPTION_OWNER',
+      'רק בעל המנוי רשאי לעדכן מנוי זה'
+    );
+  }
+
+  if (existing.status === 'Canceled') {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'לא ניתן לערוך מנוי שבוטל'
+    );
+  }
+
+  // Strictly whitelist mutable subscription fields; NEVER touch ownerUserId or participants
+  const sanitizedInput = {};
+  for (const field of ALLOWED_UPDATE_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(payload, field)) {
+      sanitizedInput[field] = payload[field];
+    }
+  }
+
+  const effectiveFrequency =
+    sanitizedInput.frequency !== undefined
+      ? sanitizedInput.frequency
+      : existing.frequency;
+
+  const effectiveInstallments =
+    sanitizedInput.installmentsCount !== undefined
+      ? Number(sanitizedInput.installmentsCount)
+      : existing.installmentsCount || 1;
+
+  if (!VALID_FREQUENCIES.includes(effectiveFrequency)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'תדירות חיוב לא תקינה');
+  }
+  validateInstallmentsRule(effectiveFrequency, effectiveInstallments);
+
+  const effectiveCurrency =
+    sanitizedInput.currency !== undefined
+      ? sanitizedInput.currency
+      : existing.currency;
+  if (!VALID_CURRENCIES.includes(effectiveCurrency)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'מטבע לא תקין');
+  }
+
+  if (sanitizedInput.category !== undefined) {
+    if (!VALID_CATEGORIES.includes(sanitizedInput.category)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'קטגוריה לא תקינה');
+    }
+  }
+
+  if (sanitizedInput.price !== undefined) {
+    const numericPrice = Number(sanitizedInput.price);
+    if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'מחיר חייב להיות מספר אי-שלילי');
+    }
+    sanitizedInput.price = numericPrice;
+  }
+
+  if (sanitizedInput.name !== undefined) {
+    const trimmedName = String(sanitizedInput.name).trim();
+    if (!trimmedName) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'שם המנוי נדרש');
+    }
+    sanitizedInput.name = trimmedName;
+  }
+
+  const effectiveOriginalDate =
+    sanitizedInput.originalBillingDate !== undefined
+      ? toValidDate(sanitizedInput.originalBillingDate, 'originalBillingDate')
+      : new Date(existing.originalBillingDate);
+
+  const updateData = {
+    ...sanitizedInput,
+    frequency: effectiveFrequency,
+    installmentsCount: effectiveInstallments,
+    currency: effectiveCurrency,
+    originalBillingDate: effectiveOriginalDate,
+  };
+
+  let effectiveStatus = existing.status;
+  let effectiveOffer = existing.offer || null;
+
+  if (Object.prototype.hasOwnProperty.call(sanitizedInput, 'offer')) {
+    const offerResult = normalizeAndValidateOffer(sanitizedInput.offer, {
+      originalBillingDate: effectiveOriginalDate,
+      currency: effectiveCurrency,
+      frequency: effectiveFrequency,
+    });
+    effectiveOffer = offerResult.normalizedOffer;
+    effectiveStatus = offerResult.status;
+    updateData.offer = effectiveOffer;
+    updateData.status = effectiveStatus;
+  }
+
+  if (
+    sanitizedInput.originalBillingDate !== undefined ||
+    sanitizedInput.frequency !== undefined ||
+    Object.prototype.hasOwnProperty.call(sanitizedInput, 'offer')
+  ) {
+    if (effectiveStatus === 'Trial' && effectiveOffer?.endDate) {
+      const trialEndDay = getUtcDayStart(new Date(effectiveOffer.endDate));
+      const todayDay = getUtcDayStart(now);
+      updateData.nextBillingDate =
+        trialEndDay.getTime() > todayDay.getTime()
+          ? trialEndDay
+          : computeInitialNextBillingDate(
+              effectiveOriginalDate,
+              effectiveFrequency,
+              now
+            );
+    } else if (effectiveStatus === 'Introductory' && effectiveOffer) {
+      updateData.nextBillingDate = computeInitialNextBillingDate(
+        effectiveOriginalDate,
+        effectiveOffer.frequency || effectiveFrequency,
+        now
+      );
+    } else {
+      updateData.nextBillingDate = computeInitialNextBillingDate(
+        effectiveOriginalDate,
+        effectiveFrequency,
+        now
+      );
+    }
+  }
+
+  await subscriptionRepository.updateSubscriptionById(subscriptionId, updateData);
+  const updatedPopulated = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+
+  if (
+    Array.isArray(updatedPopulated.participants) &&
+    updatedPopulated.participants.length > 0
+  ) {
+    await notifyRegisteredParticipantsSafely(updatedPopulated, {
+      type: 'SharedUpdate',
+      title: 'עדכון במנוי משותף',
+      message: `פרטי המנוי המשותף ${updatedPopulated.name} עודכנו`,
+      dedupPrefix: `update:${Date.now()}`,
+    });
+  }
+
+  return formatSubscriptionResponse(updatedPopulated, userId, now);
+};
+
+const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
+  ensureValidObjectId(subscriptionId);
+
+  const existing = await subscriptionRepository.findSubscriptionById(subscriptionId);
+  if (!existing) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+
+  if (extractIdString(existing.ownerUserId) !== String(userId)) {
+    throw new AppError(
+      403,
+      'NOT_SUBSCRIPTION_OWNER',
+      'רק בעל המנוי רשאי לבטל מנוי זה'
+    );
+  }
+
+  if (existing.status === 'Canceled') {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'המנוי כבר נמצא בסטטוס מבוטל'
+    );
+  }
+
+  await subscriptionRepository.updateSubscriptionById(subscriptionId, {
+    status: 'Canceled',
+    canceledAt: now,
+  });
+
+  const canceledPopulated = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+
+  if (
+    Array.isArray(canceledPopulated.participants) &&
+    canceledPopulated.participants.length > 0
+  ) {
+    await notifyRegisteredParticipantsSafely(canceledPopulated, {
+      type: 'SharedUpdate',
+      title: 'מנוי משותף בוטל',
+      message: `המנוי המשותף ${canceledPopulated.name} בוטל על ידי אחראי המנוי`,
+      dedupPrefix: `cancel:${Date.now()}`,
+    });
+  }
+
+  return formatSubscriptionResponse(canceledPopulated, userId, now);
+};
+
+const deleteSubscription = async (subscriptionId, userId) => {
+  ensureValidObjectId(subscriptionId);
+
+  const existing = await subscriptionRepository.findSubscriptionById(subscriptionId);
+  if (!existing) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+
+  if (extractIdString(existing.ownerUserId) !== String(userId)) {
+    throw new AppError(
+      403,
+      'NOT_SUBSCRIPTION_OWNER',
+      'רק בעל המנוי רשאי למחוק מנוי זה'
+    );
+  }
+
+  await subscriptionRepository.deleteSubscriptionById(subscriptionId);
+  return { deleted: true };
+};
+
+const subscriptionService = {
+  calculateNextBillingDate,
+  getActiveBillingTerms,
+  createSubscription,
+  listSubscriptions,
+  getSubscriptionById,
+  updateSubscription,
+  cancelSubscription,
+  deleteSubscription,
+};
+
+module.exports = {
+  subscriptionService,
+  calculateNextBillingDate,
+  getActiveBillingTerms,
+};
