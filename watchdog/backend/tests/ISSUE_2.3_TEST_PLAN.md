@@ -1,5 +1,4 @@
-
-# Issue 2.3 – Repository Test Plan
+# Issue 2.3 - Repository Test Plan
 
 ## 1. Scope
 
@@ -17,25 +16,28 @@ the scope of this issue.
 
 ## 2. Dependencies
 
-| Issue | Dependency | Status at time of writing |
-|-------|------------|---------------------------|
-| 1.1 | Subscription model | Available |
-| 1.2 | Product and Notification models | Pending merge |
-| 2.2 | Existing Subscription Repository | Available through parent branch; pending merge into develop |
+| Issue | Dependency | Status |
+|---|---|---|
+| 1.1 | Subscription model | Merged and verified |
+| 1.2 | Product and Notification models | Merged and verified |
+| 2.1 | User Repository | Merged and verified |
+| 2.2 | Existing Subscription Repository | Merged and verified |
 
-The current branch is based on `feat/subscription-repository`
-to preserve the implementation of Issue 2.2.
+The feature branch was originally based on
+`feat/subscription-repository` to preserve Issue 2.2.
 
-Product and Notification integration tests require the actual
-Mongoose models from Issue 1.2.
+The branch has since been synchronized with develop.
+All merge conflicts have been resolved.
+
+All required dependencies are available.
 
 ## 3. Test Environment
 
-- Node.js
-- Node.js built-in test runner
-- Mongoose
-- Local MongoDB instance
-- PowerShell
+- Node.js 22.15.0.
+- Node.js built-in test runner.
+- Mongoose.
+- Local MongoDB instance.
+- PowerShell.
 
 No additional testing dependencies are required.
 
@@ -46,7 +48,7 @@ All commands must be executed from the backend directory.
 Integration tests use:
 
 - A dedicated local MongoDB connection.
-- A randomly generated temporary database name.
+- Randomly generated temporary database names.
 - Database identity checks before destructive operations.
 - Automatic cleanup after test execution.
 
@@ -54,45 +56,78 @@ Never run these tests against a production database.
 
 ## 4. Test Results
 
-### Unit Tests
+Verification date: 2026-12-10.
+
+### Repository Unit Tests
 
 | Repository | Total | Passed | Failed |
-|------------|------:|-------:|-------:|
+|---|---:|---:|---:|
 | Subscription | 49 | 49 | 0 |
 | Product | 30 | 30 | 0 |
 | Notification | 23 | 23 | 0 |
-| Total | 102 | 102 | 0 |
+| **Total** | **102** | **102** | **0** |
 
-All three repository implementations achieved:
+### Repository Source Coverage
 
-- 100% line coverage.
-- 100% branch coverage.
-- 100% function coverage.
+| Repository | Lines | Branches | Functions |
+|---|---:|---:|---:|
+| Subscription | 100% | 100% | 100% |
+| Product | 100% | 100% | 100% |
+| Notification | 100% | 100% | 100% |
 
-Coverage refers to repository source files, not the test
-files themselves.
+Coverage refers to repository source files,
+not the test files themselves.
 
-### Integration Tests
+### Repository Integration Tests
 
-| Repository | Total | Passed | Pending |
-|------------|------:|-------:|--------:|
-| Subscription | 10 | 10 | 0 |
-| Product | 22 | 0 | 22 |
-| Notification | 27 | 0 | 27 |
-| Total | 59 | 10 | 49 |
+All integration tests were executed against
+a real local MongoDB instance.
 
-### Overall Status
+| Repository | Total | Passed | Failed |
+|---|---:|---:|---:|
+| Subscription | 13 | 13 | 0 |
+| Product | 22 | 22 | 0 |
+| Notification | 27 | 27 | 0 |
+| **Total** | **62** | **62** | **0** |
 
-- Total tests: 161.
-- Passed tests: 112.
-- Pending tests: 49.
-- Observed failures: 0.
+### Tests Added by Issue 2.3
 
-Product and Notification integration test files have passed
-JavaScript syntax checks only.
+| Component | Unit | Integration | Total |
+|---|---:|---:|---:|
+| Subscription Scheduler | 12 | 4 | 16 |
+| Product Repository | 30 | 22 | 52 |
+| Notification Repository | 23 | 27 | 50 |
+| **Total** | **65** | **53** | **118** |
 
-They must not be considered passing integration tests until
-executed against the actual models.
+All 118 tests introduced by Issue 2.3 passed.
+
+### Full Backend Regression Results
+
+| Test suite | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Unit | 248 | 0 | 0 |
+| Integration | 133 | 0 | 0 |
+| **Total** | **381** | **0** | **0** |
+
+The regression suite includes:
+
+- 118 tests introduced by Issue 2.3.
+- 263 existing tests from previous issues.
+
+All executed tests passed after synchronization
+with develop and conflict resolution.
+
+The local merge was completed in commit `f9f3e8c`.
+
+Actual MongoDB TTL deletion was also verified
+successfully by existing model integration tests.
+
+The regression results cover tests under
+`tests/unit` and `tests/integration`.
+
+Frontend tests, standalone tests outside these
+directories and full-system E2E tests are not
+included in these results.
 
 ## 5. Test Coverage
 
@@ -109,7 +144,9 @@ executed against the actual models.
 - Empty query results.
 - Read-only query behavior.
 - Required database indexes.
+- Database error propagation.
 - Regression coverage for Issue 2.2.
+- Compatibility with Issue 2.1 User Repository.
 
 ### 5.2 Product Repository
 
@@ -167,17 +204,18 @@ executed against the actual models.
 
 ## 6. Running Tests
 
-### 6.1 Run All Repository Unit Tests
+### 6.1 Run Repository Unit Tests
 
 ```powershell
-node --test --experimental-test-coverage tests/unit/repositories/*.test.js
+node --test --experimental-test-coverage "tests/unit/repositories/*.test.js"
 ```
 
 Expected result:
 
 - 102 passing tests.
 - Zero failures.
-- 100% coverage for all three repository source files.
+- 100% line, branch and function coverage
+  for all three repository source files.
 
 ### 6.2 Configure Local MongoDB
 
@@ -199,8 +237,8 @@ Set the test connection URI:
 $env:WATCHDOG_TEST_MONGO_URI = "mongodb://127.0.0.1:27017"
 ```
 
-The environment variable must be set again when opening
-a new PowerShell session.
+The environment variable must be set again
+when opening a new PowerShell session.
 
 ### 6.3 Run Subscription Integration Tests
 
@@ -208,11 +246,15 @@ a new PowerShell session.
 node --test tests/integration/repositories/subscription.repository.test.js
 ```
 
-Expected result: 10 passing tests.
+Verified result: 13 passing tests.
+
+Includes:
+
+- 6 original Issue 2.2 integration tests.
+- 3 cross-repository integration tests.
+- 4 Issue 2.3 scheduler query integration tests.
 
 ### 6.4 Run Product Integration Tests
-
-Requires Issue 1.2.
 
 ```powershell
 node --test tests/integration/repositories/product.repository.test.js
@@ -220,11 +262,9 @@ node --test tests/integration/repositories/product.repository.test.js
 
 Expected result: 22 passing tests.
 
-Current status: Pending execution.
+All 22 tests passed in the final integration suite.
 
 ### 6.5 Run Notification Integration Tests
-
-Requires Issue 1.2.
 
 ```powershell
 node --test tests/integration/repositories/notification.repository.test.js
@@ -232,67 +272,101 @@ node --test tests/integration/repositories/notification.repository.test.js
 
 Expected result: 27 passing tests.
 
-Current status: Pending execution.
+All 27 tests passed in the final integration suite.
 
-### 6.6 Run All Repository Integration Tests
-
-Run only after the required models are available.
+### 6.6 Run Repository Integration Tests
 
 ```powershell
-node --test tests/integration/repositories/*.test.js
+node --test "tests/integration/repositories/*.test.js"
 ```
 
 Expected result:
 
-- 59 passing tests.
+- 62 passing tests.
 - Zero failures.
 
-### 6.7 Run the Complete Repository Test Suite
-
-After all dependencies are available:
+### 6.7 Run the Combined Repository Test Suite
 
 ```powershell
-node --test tests/unit/repositories/*.test.js tests/integration/repositories/*.test.js
+node --test "tests/unit/repositories/*.test.js" "tests/integration/repositories/*.test.js"
 ```
 
 Expected result:
 
-- 161 passing tests.
+- 102 unit tests.
+- 62 integration tests.
+- 164 passing tests.
 - Zero failures.
 
-Expected counts represent the current test suite and may
-change if additional tests are introduced.
+These repository-specific counts are included
+in the broader regression results.
+
+### 6.8 Run Full Backend Regression Tests
+
+Run all unit tests with coverage:
+
+```powershell
+node --test --experimental-test-coverage "tests/unit/**/*.test.js"
+```
+
+Verified result: 248 passing tests.
+
+Run all integration tests:
+
+```powershell
+node --test "tests/integration/**/*.test.js"
+```
+
+Verified result: 133 passing tests.
+
+Combined result:
+
+- 381 passing tests.
+- Zero failures.
+- Zero skipped tests.
+- 100% line, branch and function coverage
+  for all three Issue 2.3 repository source files.
+
+The notification TTL integration test may take
+several minutes because MongoDB performs
+background expiration asynchronously.
+
+Test counts may increase as additional issues
+are merged into the project.
 
 ## 7. Post-Merge Verification
 
 ### After Issue 1.2 Is Merged
 
-- [ ] Fetch the latest changes.
-- [ ] Integrate the updated develop branch into the feature branch.
-- [ ] Verify that both Mongoose models are available.
-- [ ] Verify model compatibility with repository contracts.
-- [ ] Run Product integration tests.
-- [ ] Run Notification integration tests.
-- [ ] Verify document limit enforcement.
-- [ ] Verify concurrent document operations.
-- [ ] Verify notification deduplication.
-- [ ] Verify all required database indexes.
-- [ ] Run all repository unit tests.
-- [ ] Run the complete integration suite.
-- [ ] Update the actual test results in this document.
+- [x] Fetch the latest changes.
+- [x] Integrate the updated develop branch.
+- [x] Verify that both Mongoose models are available.
+- [x] Verify model compatibility with repository contracts.
+- [x] Pass all Product integration tests.
+- [x] Pass all Notification integration tests.
+- [x] Verify document limit enforcement.
+- [x] Verify concurrent document operations.
+- [x] Verify notification deduplication.
+- [x] Verify all required database indexes.
+- [x] Run all repository unit tests.
+- [x] Run the complete integration suite.
+- [x] Update the actual test results.
 
-### After Issue 2.2 Is Merged
+### After Issues 2.1 and 2.2 Are Merged
 
-- [ ] Verify the feature branch contains the merged implementation.
-- [ ] Resolve conflicts without removing existing repository methods.
-- [ ] Verify all 14 Subscription Repository methods are preserved.
-- [ ] Run all Subscription unit tests.
-- [ ] Run all Subscription integration tests.
-- [ ] Verify the four scheduler-related methods remain unchanged.
-- [ ] Run the complete available repository test suite.
+- [x] Integrate the merged implementations.
+- [x] Resolve merge conflicts.
+- [x] Preserve existing Subscription Repository tests.
+- [x] Pass all 49 Subscription unit tests.
+- [x] Pass all 13 Subscription integration tests.
+- [x] Verify scheduler query behavior.
+- [x] Verify integration with User Repository.
+- [x] Pass the full backend regression suite.
+- [x] Complete the local merge commit.
+- [ ] Verify all 14 Subscription Repository methods in final review.
 - [ ] Review the final diff against develop.
 
-### After Issue 3.3 – Product Service
+### After Issue 3.3 - Product Service
 
 Downstream verification:
 
@@ -302,10 +376,10 @@ Downstream verification:
 - [ ] Run the Product Service test suite when available.
 - [ ] Run repository regression tests.
 
-File storage and service authorization tests belong to
-the Product Service implementation.
+File storage and service authorization tests belong
+to the Product Service implementation.
 
-### After Issue 3.4 – Notification Service
+### After Issue 3.4 - Notification Service
 
 Downstream verification:
 
@@ -315,10 +389,10 @@ Downstream verification:
 - [ ] Run the Notification Service test suite when available.
 - [ ] Run repository regression tests.
 
-Email delivery and email failure handling belong to
-the Notification Service implementation.
+Email delivery and email failure handling belong
+to the Notification Service implementation.
 
-### After Issue 4.1 – Scheduler
+### After Issue 4.1 - Scheduler
 
 Downstream verification:
 
@@ -329,23 +403,24 @@ Downstream verification:
 - [ ] Run the Scheduler test suite when available.
 - [ ] Run repository regression tests.
 
-Scheduler execution and business transitions are outside
-the scope of Issue 2.3.
+Scheduler execution and business transitions are
+outside the scope of Issue 2.3.
 
 ## 8. Technical Decisions and Known Limitations
 
 ### Atomic Document Limit
 
-Document addition uses a single conditional database update.
+Document addition uses a single conditional
+database update.
 
-The document count condition and array update are performed
-as part of the same MongoDB operation.
+The document count condition and array update
+are performed as part of the same MongoDB operation.
 
-The maximum document count is currently defined in both
-the Product model and repository.
+The maximum document count is currently defined
+in both the Product model and repository.
 
-Any future change to this limit must keep both definitions
-consistent.
+Any future change to this limit must keep
+both definitions consistent.
 
 ### Document Removal
 
@@ -354,104 +429,133 @@ Document removal uses two database operations:
 1. Read the document metadata.
 2. Conditionally remove the document using its ID.
 
-The removal operation itself is atomic, but the complete
-read-and-remove sequence is not a transaction.
+The removal operation itself is atomic, but the
+complete read-and-remove sequence is not a transaction.
 
-The implementation assumes document IDs are unique and
-document metadata is not modified concurrently.
+The implementation assumes document IDs are unique
+and document metadata is not modified concurrently.
 
-Concurrent removal of the same document should produce
-only one successful result.
+Concurrent removal of the same document produced
+only one successful result in integration testing.
+
+Concurrent removal of different documents also
+passed integration testing.
 
 ### Product Update Fields
 
-Only explicitly allowed own properties are passed to MongoDB.
+Only explicitly allowed own properties are
+passed to MongoDB.
 
-Unsupported fields and inherited properties are ignored.
+Unsupported fields and inherited properties
+are ignored.
 
-An empty update may still modify updatedAt due to Mongoose
-timestamp behavior.
+An empty update may still modify updatedAt
+due to Mongoose timestamp behavior.
 
-No additional business rule was introduced for empty updates.
+No additional business rule was introduced
+for empty updates.
 
 ### Notification Deduplication
 
-Duplicate prevention relies on the unique sparse dedupKey
-database index.
+Duplicate prevention relies on the unique sparse
+dedupKey database index.
 
-Only duplicate-key errors identified as dedupKey conflicts
-are converted to null.
+Only duplicate-key errors identified as dedupKey
+conflicts are converted to null.
 
 Other database and validation errors are propagated.
 
+Concurrent creation with the same dedupKey
+was verified against actual MongoDB.
+
 ### Notification TTL
 
-The seven-day TTL index is verified by integration tests.
+The seven-day TTL index is verified by
+repository integration tests.
 
-MongoDB TTL deletion is asynchronous and does not guarantee
-immediate removal at the exact expiration time.
+Actual background deletion of expired notifications
+was also verified by model integration tests.
+
+MongoDB TTL deletion is asynchronous and does not
+guarantee immediate removal at the exact expiration time.
 
 No additional expiration filter is implemented.
 
-The tests verify the TTL index configuration, not the actual
-timing of background deletion.
-
 ### Concurrency Tests
 
-Concurrency tests execute parallel database operations
-using Promise.all.
+Concurrency tests execute parallel database
+operations using Promise.all.
 
-They verify the expected outcomes for the tested scenarios
-but do not prove correctness for every possible execution
-order.
+They verify the expected outcomes for the tested
+scenarios but do not prove correctness for every
+possible execution order.
 
 ### Index Tests
 
-Index tests verify index existence, field order and required
-options.
+Index tests verify index existence, field order
+and required options.
 
-They are not query performance benchmarks and do not
-guarantee that MongoDB selects a specific index.
+They are not query performance benchmarks and do
+not guarantee that MongoDB selects a specific index.
 
 ## 9. Final Acceptance Checklist
 
 ### Completed
 
 - [x] Implement all 18 repository methods.
-- [x] Preserve existing Subscription Repository functionality.
-- [x] Write unit tests for all three repositories.
-- [x] Pass all 102 unit tests.
-- [x] Achieve 100% repository source coverage.
-- [x] Pass all 10 Subscription integration tests.
-- [x] Write Product integration tests.
-- [x] Write Notification integration tests.
-- [x] Pass syntax checks for the pending integration tests.
+- [x] Preserve existing Subscription Repository functionality in regression tests.
+- [x] Write all 118 Issue 2.3 tests.
+- [x] Pass all 118 Issue 2.3 tests.
+- [x] Pass all 102 repository unit tests.
+- [x] Pass all 62 repository integration tests.
+- [x] Achieve 100% line, branch and function coverage for all three repositories.
+- [x] Integrate Issue 1.2.
+- [x] Integrate Issue 2.1.
+- [x] Integrate Issue 2.2.
+- [x] Resolve merge conflicts.
+- [x] Pass all 248 backend unit tests.
+- [x] Pass all 133 backend integration tests.
+- [x] Verify concurrent database operations.
+- [x] Verify required database indexes.
+- [x] Verify actual notification TTL deletion through model integration tests.
 - [x] Perform repository implementation self-review.
+- [x] Complete local merge with develop.
+- [x] Update this document with final test results.
 
 ### Pending
 
-- [ ] Review final Git diff.
+- [ ] Review final Git diff against develop.
+- [ ] Verify all required repository methods against the specification.
 - [ ] Verify that no unrelated files were modified.
-- [ ] Run final available unit and integration tests.
-- [ ] Integrate Issue 1.2.
-- [ ] Pass all 22 Product integration tests.
-- [ ] Pass all 27 Notification integration tests.
-- [ ] Verify compatibility after Issue 2.2 is merged.
-- [ ] Pass the complete repository test suite.
-- [ ] Update this document with final test results.
-- [ ] Commit and push approved changes.
+- [ ] Commit approved documentation changes.
+- [ ] Push the feature branch.
 - [ ] Open Pull Request.
-- [ ] Complete Code Review.
+- [ ] Complete Code Review and obtain team approval.
+- [ ] Merge Issue 2.3 into develop.
 
-## 10. Current Conclusion
+## 10. Conclusion
 
-All repository methods required by Issue 2.3 have been
-implemented.
+All 18 repository methods required by Issue 2.3
+have been implemented.
 
-All currently executed unit tests and Subscription
-integration tests have passed.
+All 118 tests introduced by Issue 2.3 passed.
 
-Full integration verification remains blocked by Issue 1.2.
+The full executed backend regression suite passed
+381 out of 381 tests, with no failures or skipped tests.
 
-The issue must not be considered fully verified until
-all required integration tests pass.
+All three repository source files achieved
+100% line, branch and function coverage.
+
+All required dependencies have been integrated.
+
+No known blockers remain within the tested
+repository scope.
+
+The issue is ready for final Git diff review
+and Pull Request preparation.
+
+Downstream service and scheduler integration
+verification remains outside the scope of Issue 2.3.
+
+Repository tests do not replace service-level
+or full-system acceptance tests.
