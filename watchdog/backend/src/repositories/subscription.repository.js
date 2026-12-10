@@ -176,6 +176,43 @@ const resetAllParticipantsPayments = async (subscriptionId) => {
     );
 };
 
+
+
+const findSubscriptionsBillingBetween = async (startDate, endDate) => {
+    return Subscription.find({
+        status: { $in: ['Active', 'Introductory'] },
+        nextBillingDate: {
+            $gte: startDate,
+            $lte: endDate,
+        },
+    });
+};
+
+const findSubscriptionsDueForRollover = async (now) => {
+    return Subscription.find({
+        status: { $in: ['Active', 'Introductory'] },
+        nextBillingDate: { $lte: now },
+    });
+};
+
+const findSubscriptionsOfferEndingBetween = async (startDate, endDate) => {
+    return Subscription.find({
+        status: { $in: ['Trial', 'Introductory'] },
+        'offer.endDate': {
+            $gte: startDate,
+            $lte: endDate,
+        },
+    });
+};
+
+const findExpiredOffersToTransition = async (now) => {
+    return Subscription.find({
+        status: { $in: ['Trial', 'Introductory'] },
+        'offer.endDate': { $lte: now },
+    });
+};
+
+
 module.exports = {
     createSubscription,
     findSubscriptionById,
@@ -187,4 +224,8 @@ module.exports = {
     removeParticipant,
     linkPendingInvitationsByEmail,
     resetAllParticipantsPayments,
+    findSubscriptionsBillingBetween,
+    findSubscriptionsDueForRollover,
+    findSubscriptionsOfferEndingBetween,
+    findExpiredOffersToTransition,
 };

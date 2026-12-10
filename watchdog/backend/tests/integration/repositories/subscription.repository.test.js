@@ -380,7 +380,6 @@ test('reset payments preserves invitation status and billing date', async () => 
         null
     );
 });
-
 // Cross-repository integration: Issue 2.1 + Issue 2.2
 
 test('integrates user creation with subscription ownership', async () => {
@@ -390,10 +389,7 @@ test('integrates user creation with subscription ownership', async () => {
         passwordHash: '$2b$10$' + 'a'.repeat(53),
     });
 
-    assert.equal(
-        user.email,
-        'integration-owner@example.test'
-    );
+    assert.equal(user.email, 'integration-owner@example.test');
 
     const doc = await create({
         ownerUserId: user._id,
@@ -528,5 +524,209 @@ test('preserves subscription membership after user email change', async () => {
         'emailVerificationExpires',
     ]) {
         assert.equal(populatedUser[field], undefined);
+    }
+});
+
+// Issue 2.3 - Scheduler Repository Integration Tests
+
+const schedulerStart = new Date('2040-06-10T00:00:00Z');
+const schedulerEnd = new Date('2040-06-20T00:00:00Z');
+
+const schedulerDates = {
+    before: new Date(schedulerStart.getTime() - 1),
+    start: schedulerStart,
+    inside: new Date('2040-06-15T00:00:00Z'),
+    end: schedulerEnd,
+    after: new Date(schedulerEnd.getTime() + 1),
+};
+
+const createSchedulerSubscription = (status, date) => create({
+    name: `Scheduler ${status}`,
+    status,
+    originalBillingDate: new Date('2040-06-01T00:00:00Z'),
+    nextBillingDate: date,
+    offer: ['Trial', 'Introductory'].includes(status) ? {
+        type: status === 'Trial' ? 'freeTrial' : 'introductoryPrice',
+        startDate: new Date('2040-06-01T00:00:00Z'),
+        endDate: date,
+        price: status === 'Trial' ? 0 : 20,
+        currency: 'ILS',
+        frequency: 'monthly',
+    } : null,
+});
+
+const createSchedulerFixtures = async () => {
+    const fixtures = [];
+
+    for (const status of ['Active', 'Trial', 'Introductory', 'Canceled']) {
+        for (const [position, date] of Object.entries(schedulerDates)) {
+            const doc = await createSchedulerSubscription(status, date);
+            fixtures.push({ status, position, doc });
+        }
+    }
+
+    return fixtures;
+};
+
+const schedulerIds = docs =>
+    docs.map(doc => String(doc._id)).sort();
+
+test('scheduler queries: date boundaries, statuses and read-only behavior', async () => {
+    await Subscription.deleteMany({});
+
+    const fixtures = await createSchedulerFixtures();
+
+    const noOffer = await create({
+        status: 'Trial',
+        nextBillingDate: schedulerStart,
+        offer: null,
+    });
+
+    const beforeQueries = await Subscription.find({})
+        .sort({ _id: 1 }).lean();
+
+    const cases = [
+        {
+            method: 'findSubscriptionsBillingBetween',
+            args: [schedulerStart, schedulerEnd],
+            statuses: ['Active', 'Introductory'],
+            positions: ['start', 'inside', 'end'],
+        },
+        {
+            method: 'findSubscriptionsDueForRollover',
+            args: [schedulerEnd],
+            statuses: ['Active', 'Introductory'],
+            positions: ['before', 'start', 'inside', 'end'],
+        },
+        {
+            method: 'findSubscriptionsOfferEndingBetween',
+            args: [schedulerStart, schedulerEnd],
+            statuses: ['Trial', 'Introductory'],
+            positions: ['start', 'inside', 'end'],
+        },
+        {
+            method: 'findExpiredOffersToTransition',
+            args: [schedulerEnd],
+            statuses: ['Trial', 'Introductory'],
+            positions: ['before', 'start', 'inside', 'end'],
+        },
+    ];
+
+    for (const { method, args, statuses, positions } of cases) {
+        const expected = fixtures
+            .filter(({ status, position }) =>
+                statuses.includes(status) &&
+                positions.includes(position)
+            )
+            .map(({ doc }) => doc);
+
+        const actual = await repo[method](...args);
+
+        assert.deepEqual(
+            schedulerIds(actual),
+            schedulerIds(expected),
+            `${method}: unexpected query results`
+        );
+
+        assert.ok(
+            !schedulerIds(actual).includes(String(noOffer._id))
+        );
+    }
+
+    const afterQueries = await Subscription.find({})
+        .sort({ _id: 1 }).lean();
+
+    assert.deepEqual(afterQueries, beforeQueries);
+});
+
+test('scheduler queries return empty arrays when no matches exist', async () => {
+    await Subscription.deleteMany({});
+
+    assert.deepEqual(
+        await repo.findSubscriptionsBillingBetween(
+            schedulerStart, schedulerEnd
+        ),
+        []
+    );
+
+    assert.deepEqual(
+        await repo.findSubscriptionsDueForRollover(schedulerEnd),
+        []
+    );
+
+    assert.deepEqual(
+        await repo.findSubscriptionsOfferEndingBetween(
+            schedulerStart, schedulerEnd
+        ),
+        []
+    );
+
+    assert.deepEqual(
+        await repo.findExpiredOffersToTransition(schedulerEnd),
+        []
+    );
+});
+
+test('scheduler queries support identical start and end dates', async () => {
+    await Subscription.deleteMany({});
+
+    const fixtures = await createSchedulerFixtures();
+
+    const cases = [
+        {
+            method: 'findSubscriptionsBillingBetween',
+            statuses: ['Active', 'Introductory'],
+        },
+        {
+            method: 'findSubscriptionsOfferEndingBetween',
+            statuses: ['Trial', 'Introductory'],
+        },
+    ];
+
+    for (const { method, statuses } of cases) {
+        const expected = fixtures
+            .filter(({ status, position }) =>
+                statuses.includes(status) &&
+                position === 'start'
+            )
+            .map(({ doc }) => doc);
+
+        const actual = await repo[method](
+            schedulerStart,
+            schedulerStart
+        );
+
+        assert.deepEqual(
+            schedulerIds(actual),
+            schedulerIds(expected),
+            `${method}: unexpected exact-date results`
+        );
+    }
+});
+
+test('subscription collection contains required scheduler indexes', async () => {
+    const indexes = await Subscription.collection.indexes();
+
+    const requiredIndexes = [
+        {
+            status: 1,
+            nextBillingDate: 1,
+        },
+        {
+            status: 1,
+            'offer.endDate': 1,
+        },
+    ];
+
+    for (const requiredIndex of requiredIndexes) {
+        const exists = indexes.some(index =>
+            JSON.stringify(Object.entries(index.key)) ===
+            JSON.stringify(Object.entries(requiredIndex))
+        );
+
+        assert.ok(
+            exists,
+            `Missing required index: ${JSON.stringify(requiredIndex)}`
+        );
     }
 });
