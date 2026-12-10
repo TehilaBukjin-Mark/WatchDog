@@ -79,6 +79,52 @@ const updateUserById = async (userId, updateFields) => {
   );
 };
 
+const consumeResetToken = async (tokenHash, passwordHash) => {
+  if (!tokenHash) {
+    return null;
+  }
+
+  return User.findOneAndUpdate(
+    {
+      resetPasswordToken: tokenHash,
+      resetPasswordExpires: { $gt: new Date() },
+    },
+    {
+      $set: {
+        passwordHash,
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+      },
+    },
+    { new: true, runValidators: true }
+  );
+};
+const consumeEmailVerificationToken = async (tokenHash, pendingEmail) => {
+  if (!tokenHash || !pendingEmail) return null;
+
+  const normalizedEmail = normalizeEmail(pendingEmail);
+
+  return User.findOneAndUpdate(
+    {
+      emailVerificationToken: tokenHash,
+      emailVerificationExpires: { $gt: new Date() },
+      pendingEmail: normalizedEmail,
+    },
+    {
+      $set: {
+        email: normalizedEmail,
+        pendingEmail: null,
+        emailVerificationToken: null,
+        emailVerificationExpires: null,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+};
+
 module.exports = {
   createUser,
   findUserById,
@@ -86,4 +132,6 @@ module.exports = {
   findUserByResetTokenHash,
   findUserByEmailVerificationHash,
   updateUserById,
+  consumeResetToken,
+  consumeEmailVerificationToken,
 };

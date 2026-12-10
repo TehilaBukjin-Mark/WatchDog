@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const express = require('express');
 
-// --- Mock Repositories & Email Service (מאפשר הרצה מבודדת גם לפני מיזוג 2.1, 2.2 ו-3.4) ---
+// Mock repositories and email service for isolated testing.
 const usersStore = new Map();
 let idCounter = 1;
 let linkedInvitationsCalls = [];
@@ -14,6 +14,7 @@ let sentEmails = [];
 
 const stripSecrets = (user) => {
   if (!user) return null;
+
   const {
     passwordHash,
     resetPasswordToken,
@@ -22,12 +23,19 @@ const stripSecrets = (user) => {
     emailVerificationExpires,
     ...safeUser
   } = user;
+
   return { ...safeUser };
 };
 
 const mockUserRepository = {
-  async createUser({ name, email, passwordHash, emailNotificationsEnabled = true }) {
+  async createUser({
+    name,
+    email,
+    passwordHash,
+    emailNotificationsEnabled = true,
+  }) {
     const normalized = email.toLowerCase().trim();
+
     for (const existing of usersStore.values()) {
       if (existing.email === normalized) {
         const dupErr = new Error('Duplicate email');
@@ -37,6 +45,7 @@ const mockUserRepository = {
     }
 
     const now = new Date().toISOString();
+
     const user = {
       _id: `674f1a2b3c4d5e6f7a8b9c0${idCounter++}`,
       name,
@@ -51,28 +60,35 @@ const mockUserRepository = {
       createdAt: now,
       updatedAt: now,
     };
+
     usersStore.set(user._id, user);
+
     return stripSecrets(user);
   },
 
   async findUserByEmail(email, { includeSecrets = false } = {}) {
     const normalized = email.toLowerCase().trim();
+
     for (const user of usersStore.values()) {
       if (user.email === normalized) {
         return includeSecrets ? { ...user } : stripSecrets(user);
       }
     }
+
     return null;
   },
 
   async findUserById(userId, { includeSecrets = false } = {}) {
     const user = usersStore.get(String(userId));
+
     if (!user) return null;
+
     return includeSecrets ? { ...user } : stripSecrets(user);
   },
 
   async findUserByResetTokenHash(tokenHash) {
     const now = new Date();
+
     for (const user of usersStore.values()) {
       if (
         user.resetPasswordToken === tokenHash &&
@@ -82,13 +98,47 @@ const mockUserRepository = {
         return { ...user };
       }
     }
+
+    return null;
+  },
+
+  // Simulate atomic reset token consumption.
+  async consumeResetToken(tokenHash, passwordHash) {
+    if (!tokenHash) {
+      return null;
+    }
+
+    const now = new Date();
+
+    for (const user of usersStore.values()) {
+      if (
+        user.resetPasswordToken === tokenHash &&
+        user.resetPasswordExpires &&
+        new Date(user.resetPasswordExpires) > now
+      ) {
+        Object.assign(user, {
+          passwordHash,
+          resetPasswordToken: null,
+          resetPasswordExpires: null,
+          updatedAt: new Date().toISOString(),
+        });
+
+        return stripSecrets(user);
+      }
+    }
+
     return null;
   },
 
   async updateUserById(userId, updateFields) {
     const user = usersStore.get(String(userId));
+
     if (!user) return null;
-    Object.assign(user, updateFields, { updatedAt: new Date().toISOString() });
+
+    Object.assign(user, updateFields, {
+      updatedAt: new Date().toISOString(),
+    });
+
     return stripSecrets(user);
   },
 };
@@ -98,7 +148,9 @@ const mockSubscriptionRepository = {
     if (shouldFailInvitationLink) {
       throw new Error('Temporary DB error while linking invitations');
     }
+
     linkedInvitationsCalls.push({ email, userId });
+
     return 1;
   },
 };
@@ -109,17 +161,22 @@ const mockEmailService = {
   },
 };
 
+// Replace external dependencies with mocks.
 const originalLoad = Module._load;
+
 Module._load = function patchedLoad(request, parent, isMain) {
   if (request.includes('repositories/user.repository')) {
     return mockUserRepository;
   }
+
   if (request.includes('repositories/subscription.repository')) {
     return mockSubscriptionRepository;
   }
-  if (request.includes('services/email.service')) {
+
+  if (request.includes('services-shared/email.service')) {
     return mockEmailService;
   }
+
   return originalLoad.apply(this, arguments);
 };
 
@@ -132,6 +189,7 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
 
   before(async () => {
     const app = express();
+
     app.use(express.json());
     app.use('/api/v1/auth', authRoutes);
     app.use(errorMiddleware);
@@ -139,7 +197,9 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
     await new Promise((resolve) => {
       server = app.listen(0, () => {
         const { port } = server.address();
+
         baseUrl = `http://127.0.0.1:${port}/api/v1/auth`;
+
         resolve();
       });
     });
@@ -147,6 +207,7 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
 
   after(async () => {
     Module._load = originalLoad;
+
     await new Promise((resolve) => server.close(resolve));
   });
 
@@ -159,64 +220,71 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
   });
 
   describe('POST /register', () => {
-    it('רושם משתמש חדש, מצפין סיסמה, מקשר הזמנות ממתינות ומחזיר 201 ללא שדות רגישים', async () => {
+    it('registers a user, hashes the password, links pending invitations and returns 201 without secrets', async () => {
       const res = await fetch(`${baseUrl}/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: '  איילה ביטון  ',
+          name: '  Ayala Biton  ',
           email: '  Ayala@Example.COM ',
           password: 'Password123!',
         }),
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 201);
       assert.equal(body.success, true);
       assert.ok(body.data.token);
-      assert.equal(body.data.user.name, 'איילה ביטון');
+      assert.equal(body.data.user.name, 'Ayala Biton');
       assert.equal(body.data.user.email, 'ayala@example.com');
 
-      // וידוא שלא חוזרים סודות או טוקנים פנימיים
+      // Verify that sensitive fields are not exposed.
       assert.equal(body.data.user.passwordHash, undefined);
       assert.equal(body.data.user.resetPasswordToken, undefined);
       assert.equal(body.data.user.emailVerificationToken, undefined);
 
-      // וידוא שהסיסמה הוצפנה ב-DB
+      // Verify that the stored password is hashed.
       const storedUser = usersStore.get(body.data.user._id);
-      assert.notEqual(storedUser.passwordHash, 'Password123!');
-      assert.equal(await bcrypt.compare('Password123!', storedUser.passwordHash), true);
 
-      // וידוא קריאה לקישור הזמנות ממתינות
+      assert.notEqual(storedUser.passwordHash, 'Password123!');
+      assert.equal(
+        await bcrypt.compare('Password123!', storedUser.passwordHash),
+        true
+      );
+
+      // Verify that pending invitations are linked.
       assert.equal(linkedInvitationsCalls.length, 1);
+
       assert.deepEqual(linkedInvitationsCalls[0], {
         email: 'ayala@example.com',
         userId: body.data.user._id,
       });
     });
 
-    it('משלים הרשמה בהצלחה (201) גם אם קישור הזמנות ממתינות נכשל זמנית', async () => {
+    it('returns 201 even when linking pending invitations temporarily fails', async () => {
       shouldFailInvitationLink = true;
 
       const res = await fetch(`${baseUrl}/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: 'דנה כהן',
+          name: 'Dana Cohen',
           email: 'dana@example.com',
           password: 'Password123!',
         }),
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 201);
       assert.equal(body.success, true);
       assert.ok(body.data.token);
     });
 
-    it('מחזיר 409 EMAIL_ALREADY_EXISTS כאשר כתובת הדוא"ל כבר רשומה', async () => {
+    it('returns 409 EMAIL_ALREADY_EXISTS for a registered email address', async () => {
       await mockUserRepository.createUser({
-        name: 'איילה',
+        name: 'Ayala',
         email: 'ayala@example.com',
         passwordHash: 'hashed',
       });
@@ -225,30 +293,32 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: 'איילה אחרת',
+          name: 'Another Ayala',
           email: 'AYALA@example.com',
           password: 'Password123!',
         }),
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 409);
       assert.equal(body.success, false);
       assert.equal(body.error.code, 'EMAIL_ALREADY_EXISTS');
     });
 
-    it('מחזיר 400 VALIDATION_ERROR כאשר הקלט אינו תקין (סיסמה קצרה / מייל שגוי)', async () => {
+    it('returns 400 VALIDATION_ERROR for invalid registration data', async () => {
       const res = await fetch(`${baseUrl}/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: 'א',
+          name: 'A',
           email: 'not-an-email',
           password: '123',
         }),
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 400);
       assert.equal(body.success, false);
       assert.equal(body.error.code, 'VALIDATION_ERROR');
@@ -260,14 +330,15 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
   describe('POST /login', () => {
     beforeEach(async () => {
       const passwordHash = await bcrypt.hash('CorrectPass123!', 10);
+
       await mockUserRepository.createUser({
-        name: 'איילה ביטון',
+        name: 'Ayala Biton',
         email: 'ayala@example.com',
         passwordHash,
       });
     });
 
-    it('מתחבר בהצלחה ומחזיר 200 עם JWT ופרטי משתמש נקיים', async () => {
+    it('returns 200 with a JWT and sanitized user data for valid credentials', async () => {
       const res = await fetch(`${baseUrl}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -278,6 +349,7 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 200);
       assert.equal(body.success, true);
       assert.ok(body.data.token);
@@ -285,7 +357,7 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
       assert.equal(body.data.user.passwordHash, undefined);
     });
 
-    it('מחזיר 401 INVALID_CREDENTIALS עבור סיסמה שגויה', async () => {
+    it('returns 401 INVALID_CREDENTIALS for an incorrect password', async () => {
       const res = await fetch(`${baseUrl}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -296,12 +368,13 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 401);
       assert.equal(body.success, false);
       assert.equal(body.error.code, 'INVALID_CREDENTIALS');
     });
 
-    it('מחזיר 401 INVALID_CREDENTIALS זהה גם עבור מייל שאינו קיים', async () => {
+    it('returns the same 401 INVALID_CREDENTIALS for an unknown email', async () => {
       const res = await fetch(`${baseUrl}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -312,6 +385,7 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 401);
       assert.equal(body.success, false);
       assert.equal(body.error.code, 'INVALID_CREDENTIALS');
@@ -323,58 +397,75 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
 
     beforeEach(async () => {
       const passwordHash = await bcrypt.hash('OldPassword123!', 10);
+
       const user = await mockUserRepository.createUser({
-        name: 'איילה ביטון',
+        name: 'Ayala Biton',
         email: 'ayala@example.com',
         passwordHash,
       });
+
       createdUserId = user._id;
     });
 
-    it('מחזיר 200 אחיד למייל קיים ולמייל לא קיים, ושומר Hash של הטוקן ב-DB', async () => {
+    it('returns the same 200 response for existing and unknown emails and stores a hashed token', async () => {
       const resExisting = await fetch(`${baseUrl}/forgot-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'ayala@example.com' }),
+        body: JSON.stringify({
+          email: 'ayala@example.com',
+        }),
       });
+
       const bodyExisting = await resExisting.json();
 
       const resNonExisting = await fetch(`${baseUrl}/forgot-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'doesnotexist@example.com' }),
+        body: JSON.stringify({
+          email: 'doesnotexist@example.com',
+        }),
       });
+
       const bodyNonExisting = await resNonExisting.json();
 
       assert.equal(resExisting.status, 200);
       assert.equal(resNonExisting.status, 200);
       assert.equal(bodyExisting.message, bodyNonExisting.message);
 
-      // נשלח מייל אחד בלבד למשתמש הקיים
+      // Only the registered user should receive an email.
       assert.equal(sentEmails.length, 1);
       assert.equal(sentEmails[0].to, 'ayala@example.com');
 
       const tokenMatch = sentEmails[0].text.match(/token=([a-f0-9]+)/);
-      assert.ok(tokenMatch, 'קישור האיפוס במייל חייב להכיל טוקן');
+
+      assert.ok(tokenMatch, 'The password reset link must contain a token');
+
       const rawToken = tokenMatch[1];
 
-      // בדיקה שב-DB נשמר SHA-256 ולא הטוקן הגלוי
+      // Verify that only the SHA-256 hash is stored.
       const storedUser = usersStore.get(createdUserId);
-      const expectedHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+      const expectedHash = crypto
+        .createHash('sha256')
+        .update(rawToken)
+        .digest('hex');
+
       assert.equal(storedUser.resetPasswordToken, expectedHash);
       assert.notEqual(storedUser.resetPasswordToken, rawToken);
     });
 
-    it('מאפס סיסמה בהצלחה עם טוקן תקף ומונע שימוש חוזר באותו טוקן', async () => {
+    it('resets the password with a valid token and prevents token reuse', async () => {
       await fetch(`${baseUrl}/forgot-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'ayala@example.com' }),
+        body: JSON.stringify({
+          email: 'ayala@example.com',
+        }),
       });
 
       const rawToken = sentEmails[0].text.match(/token=([a-f0-9]+)/)[1];
 
-      // איפוס סיסמה
+      // Reset the password using a valid token.
       const resetRes = await fetch(`${baseUrl}/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -383,18 +474,27 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
           newPassword: 'BrandNewPassword123!',
         }),
       });
+
       const resetBody = await resetRes.json();
 
       assert.equal(resetRes.status, 200);
       assert.equal(resetBody.success, true);
 
-      // וידוא שהטוקן נמחק מה-DB והסיסמה החדשה עובדת
+      // Verify that the token is cleared and the new password is valid.
       const storedUser = usersStore.get(createdUserId);
+
       assert.equal(storedUser.resetPasswordToken, null);
       assert.equal(storedUser.resetPasswordExpires, null);
-      assert.equal(await bcrypt.compare('BrandNewPassword123!', storedUser.passwordHash), true);
 
-      // ניסיון שימוש חוזר באותו טוקן חייב להיכשל עם 400
+      assert.equal(
+        await bcrypt.compare(
+          'BrandNewPassword123!',
+          storedUser.passwordHash
+        ),
+        true
+      );
+
+      // Reusing the same token must fail.
       const reuseRes = await fetch(`${baseUrl}/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -403,13 +503,14 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
           newPassword: 'AnotherPassword123!',
         }),
       });
+
       const reuseBody = await reuseRes.json();
 
       assert.equal(reuseRes.status, 400);
       assert.equal(reuseBody.error.code, 'INVALID_OR_EXPIRED_TOKEN');
     });
 
-    it('מחזיר 400 INVALID_OR_EXPIRED_TOKEN כאשר הטוקן שגוי או פג תוקף', async () => {
+    it('returns 400 INVALID_OR_EXPIRED_TOKEN for an invalid token', async () => {
       const res = await fetch(`${baseUrl}/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -420,8 +521,103 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 400);
       assert.equal(body.error.code, 'INVALID_OR_EXPIRED_TOKEN');
+    });
+
+    it('returns 400 INVALID_OR_EXPIRED_TOKEN for an expired token', async () => {
+      const rawToken = crypto.randomBytes(32).toString('hex');
+
+      const tokenHash = crypto
+        .createHash('sha256')
+        .update(rawToken)
+        .digest('hex');
+
+      await mockUserRepository.updateUserById(createdUserId, {
+        resetPasswordToken: tokenHash,
+        resetPasswordExpires: new Date(Date.now() - 60000),
+      });
+
+      const res = await fetch(`${baseUrl}/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: rawToken,
+          newPassword: 'BrandNewPassword123!',
+        }),
+      });
+
+      const body = await res.json();
+
+      assert.equal(res.status, 400);
+      assert.equal(body.error.code, 'INVALID_OR_EXPIRED_TOKEN');
+    });
+
+    it('prevents concurrent requests from consuming the same reset token', async () => {
+      await fetch(`${baseUrl}/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'ayala@example.com',
+        }),
+      });
+
+      const rawToken = sentEmails[0].text.match(/token=([a-f0-9]+)/)[1];
+
+      const resetPassword = (newPassword) =>
+        fetch(`${baseUrl}/reset-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token: rawToken,
+            newPassword,
+          }),
+        });
+
+      const passwords = [
+        'ConcurrentPassword1!',
+        'ConcurrentPassword2!',
+      ];
+
+      const responses = await Promise.all(
+        passwords.map(resetPassword)
+      );
+
+      const statuses = responses
+        .map((response) => response.status)
+        .sort();
+
+      assert.deepEqual(statuses, [200, 400]);
+
+      const rejected = responses.find(
+        (response) => response.status === 400
+      );
+
+      const rejectedBody = await rejected.json();
+
+      assert.equal(
+        rejectedBody.error.code,
+        'INVALID_OR_EXPIRED_TOKEN'
+      );
+
+      // Verify that only the successful request changed the password.
+      const successfulIndex = responses.findIndex(
+        (response) => response.status === 200
+      );
+
+      const storedUser = usersStore.get(createdUserId);
+
+      assert.equal(
+        await bcrypt.compare(
+          passwords[successfulIndex],
+          storedUser.passwordHash
+        ),
+        true
+      );
+
+      assert.equal(storedUser.resetPasswordToken, null);
+      assert.equal(storedUser.resetPasswordExpires, null);
     });
   });
 });

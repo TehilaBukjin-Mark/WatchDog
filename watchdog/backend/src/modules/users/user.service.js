@@ -8,13 +8,18 @@ const { sanitizeUser, sendEmailIfAvailable } = require('../auth/auth.service');
 const userRepository = rawUserRepo.userRepository || rawUserRepo;
 
 const SALT_ROUNDS = 12;
-const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24 שעות
+const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 const userService = {
   async getMe(userId) {
     const user = await userRepository.findUserById(userId);
+
     if (!user) {
-      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המשתמש לא נמצא');
+      throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'User not found'
+      );
     }
 
     return sanitizeUser(user);
@@ -26,64 +31,133 @@ const userService = {
     if (name !== undefined) {
       updateFields.name = name.trim();
     }
+
     if (emailNotificationsEnabled !== undefined) {
-      updateFields.emailNotificationsEnabled = Boolean(emailNotificationsEnabled);
+      updateFields.emailNotificationsEnabled = Boolean(
+        emailNotificationsEnabled
+      );
     }
 
-    const updatedUser = await userRepository.updateUserById(userId, updateFields);
+    const updatedUser = await userRepository.updateUserById(
+      userId,
+      updateFields
+    );
+
     if (!updatedUser) {
-      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המשתמש לא נמצא');
+      throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'User not found'
+      );
     }
 
     return sanitizeUser(updatedUser);
   },
 
   async changePassword(userId, { currentPassword, newPassword }) {
-    const user = await userRepository.findUserById(userId, { includeSecrets: true });
+    const user = await userRepository.findUserById(userId, {
+      includeSecrets: true,
+    });
+
     if (!user) {
-      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המשתמש לא נמצא');
+      throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'User not found'
+      );
     }
 
-    const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.passwordHash);
+    const isCurrentPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.passwordHash
+    );
+
     if (!isCurrentPasswordValid) {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'הסיסמה הנוכחית שגויה');
+      throw new AppError(
+        401,
+        'INVALID_CREDENTIALS',
+        'The current password is incorrect'
+      );
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
-    await userRepository.updateUserById(userId, { passwordHash });
+    const passwordHash = await bcrypt.hash(
+      newPassword,
+      SALT_ROUNDS
+    );
+
+    await userRepository.updateUserById(userId, {
+      passwordHash,
+    });
 
     return {
-      message: 'הסיסמה עודכנה בהצלחה',
+      message: 'Password updated successfully',
     };
   },
 
   async requestEmailChange(userId, { newEmail, currentPassword }) {
     const normalizedNewEmail = newEmail.toLowerCase().trim();
 
-    const user = await userRepository.findUserById(userId, { includeSecrets: true });
+    const user = await userRepository.findUserById(userId, {
+      includeSecrets: true,
+    });
+
     if (!user) {
-      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המשתמש לא נמצא');
+      throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'User not found'
+      );
     }
 
-    const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.passwordHash);
+    const isCurrentPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.passwordHash
+    );
+
     if (!isCurrentPasswordValid) {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'הסיסמה הנוכחית שגויה');
+      throw new AppError(
+        401,
+        'INVALID_CREDENTIALS',
+        'The current password is incorrect'
+      );
     }
 
     if (normalizedNewEmail === user.email) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'כתובת הדוא"ל החדשה זהה לכתובת הנוכחית', [
-        { field: 'newEmail', message: 'כתובת הדוא"ל החדשה חייבת להיות שונה מהכתובת הנוכחית' },
-      ]);
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        'The new email address is identical to the current email address',
+        [
+          {
+            field: 'newEmail',
+            message: 'The new email address must be different from the current email address',
+          },
+        ]
+      );
     }
 
-    const existingUser = await userRepository.findUserByEmail(normalizedNewEmail);
+    const existingUser = await userRepository.findUserByEmail(
+      normalizedNewEmail
+    );
+
     if (existingUser) {
-      throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'כתובת הדוא"ל כבר רשומה במערכת');
+      throw new AppError(
+        409,
+        'EMAIL_ALREADY_EXISTS',
+        'This email address is already registered'
+      );
     }
 
     const rawToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-    const emailVerificationExpires = new Date(Date.now() + EMAIL_VERIFY_TTL_MS);
+
+    const tokenHash = crypto
+      .createHash('sha256')
+      .update(rawToken)
+      .digest('hex');
+
+    const emailVerificationExpires = new Date(
+      Date.now() + EMAIL_VERIFY_TTL_MS
+    );
 
     await userRepository.updateUserById(userId, {
       pendingEmail: normalizedNewEmail,
@@ -91,11 +165,13 @@ const userService = {
       emailVerificationExpires,
     });
 
-    const verifyUrl = `${env.clientUrl}/verify-email-change?token=${rawToken}`;
+    const verifyUrl =
+      `${env.clientUrl}/verify-email-change?token=${rawToken}`;
+
     await sendEmailIfAvailable({
       to: normalizedNewEmail,
-      subject: 'אימות כתובת דוא"ל חדשה - WatchDog',
-      text: `לאימות כתובת הדוא"ל החדשה שלך היכנס לקישור הבא: ${verifyUrl}`,
+      subject: 'Verify Your New Email Address - WatchDog',
+      text: `To verify your new email address, please follow this link: ${verifyUrl}`,
     });
 
     return {
@@ -104,35 +180,69 @@ const userService = {
   },
 
   async verifyEmailChange({ token }) {
-    const tokenHash = crypto.createHash('sha256').update(token.trim()).digest('hex');
-    const user = await userRepository.findUserByEmailVerificationHash(tokenHash);
+    const tokenHash = crypto
+      .createHash('sha256')
+      .update(token.trim())
+      .digest('hex');
+
+    const user =
+      await userRepository.findUserByEmailVerificationHash(
+        tokenHash
+      );
 
     if (!user || !user.pendingEmail) {
       throw new AppError(
         400,
         'INVALID_OR_EXPIRED_TOKEN',
-        'קישור אימות הדוא"ל אינו תקין או שפג תוקפו'
+        'The email verification link is invalid or has expired'
       );
     }
 
-    const existingUser = await userRepository.findUserByEmail(user.pendingEmail);
-    if (existingUser && existingUser._id.toString() !== user._id.toString()) {
-      throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'כתובת הדוא"ל כבר רשומה במערכת');
+    const existingUser = await userRepository.findUserByEmail(
+      user.pendingEmail
+    );
+
+    if (
+      existingUser &&
+      existingUser._id.toString() !== user._id.toString()
+    ) {
+      throw new AppError(
+        409,
+        'EMAIL_ALREADY_EXISTS',
+        'This email address is already registered'
+      );
     }
 
     let updatedUser;
+
     try {
-      updatedUser = await userRepository.updateUserById(user._id, {
-        email: user.pendingEmail,
-        pendingEmail: null,
-        emailVerificationToken: null,
-        emailVerificationExpires: null,
-      });
+      // Atomically verify the token, update the email,
+      // and invalidate the token to prevent concurrent reuse.
+      updatedUser =
+        await userRepository.consumeEmailVerificationToken(
+          tokenHash,
+          user.pendingEmail
+        );
     } catch (err) {
       if (err && err.code === 11000) {
-        throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'כתובת הדוא"ל כבר רשומה במערכת');
+        throw new AppError(
+          409,
+          'EMAIL_ALREADY_EXISTS',
+          'This email address is already registered'
+        );
       }
+
       throw err;
+    }
+
+    // The token may have expired, been replaced,
+    // or been consumed by another concurrent request.
+    if (!updatedUser) {
+      throw new AppError(
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+        'The email verification link is invalid or has expired'
+      );
     }
 
     return {

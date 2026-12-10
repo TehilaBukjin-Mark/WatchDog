@@ -8,7 +8,7 @@ const authController = {
 
     return res.status(201).json({
       success: true,
-      message: 'ההרשמה הושלמה בהצלחה',
+      message: 'Registration completed successfully',
       data: result,
       meta: {},
     });
@@ -20,7 +20,7 @@ const authController = {
 
     return res.status(200).json({
       success: true,
-      message: 'ההתחברות בוצעה בהצלחה',
+      message: 'Login successful',
       data: result,
       meta: {},
     });

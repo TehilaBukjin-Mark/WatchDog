@@ -7,13 +7,14 @@ const jwt = require('jsonwebtoken');
 const express = require('express');
 const env = require('../../src/config/env');
 
-// --- Mock Repositories & Email Service ---
+// Mock repositories and email service
 const usersStore = new Map();
 let idCounter = 1;
 let sentEmails = [];
 
 const stripSecrets = (user) => {
   if (!user) return null;
+
   const {
     passwordHash,
     resetPasswordToken,
@@ -22,13 +23,23 @@ const stripSecrets = (user) => {
     emailVerificationExpires,
     ...safeUser
   } = user;
+
   return { ...safeUser };
 };
 
+const hashToken = (token) =>
+  crypto.createHash('sha256').update(token).digest('hex');
+
 const mockUserRepository = {
-  async createUser({ name, email, passwordHash, emailNotificationsEnabled = true }) {
+  async createUser({
+    name,
+    email,
+    passwordHash,
+    emailNotificationsEnabled = true,
+  }) {
     const normalized = email.toLowerCase().trim();
     const now = new Date().toISOString();
+
     const user = {
       _id: `674f1a2b3c4d5e6f7a8b9d0${idCounter++}`,
       name,
@@ -43,28 +54,35 @@ const mockUserRepository = {
       createdAt: now,
       updatedAt: now,
     };
+
     usersStore.set(user._id, user);
+
     return stripSecrets(user);
   },
 
   async findUserByEmail(email, { includeSecrets = false } = {}) {
     const normalized = email.toLowerCase().trim();
+
     for (const user of usersStore.values()) {
       if (user.email === normalized) {
         return includeSecrets ? { ...user } : stripSecrets(user);
       }
     }
+
     return null;
   },
 
   async findUserById(userId, { includeSecrets = false } = {}) {
     const user = usersStore.get(String(userId));
+
     if (!user) return null;
+
     return includeSecrets ? { ...user } : stripSecrets(user);
   },
 
   async findUserByEmailVerificationHash(tokenHash) {
     const now = new Date();
+
     for (const user of usersStore.values()) {
       if (
         user.emailVerificationToken === tokenHash &&
@@ -74,14 +92,61 @@ const mockUserRepository = {
         return { ...user };
       }
     }
+
     return null;
   },
 
   async updateUserById(userId, updateFields) {
     const user = usersStore.get(String(userId));
+
     if (!user) return null;
-    Object.assign(user, updateFields, { updatedAt: new Date().toISOString() });
+
+    Object.assign(user, updateFields, {
+      updatedAt: new Date().toISOString(),
+    });
+
     return stripSecrets(user);
+  },
+
+  async consumeEmailVerificationToken(tokenHash, pendingEmail) {
+    if (!tokenHash || !pendingEmail) return null;
+
+    const normalizedEmail = pendingEmail.toLowerCase().trim();
+    const now = new Date();
+
+    for (const user of usersStore.values()) {
+      if (
+        user.emailVerificationToken === tokenHash &&
+        user.emailVerificationExpires &&
+        new Date(user.emailVerificationExpires) > now &&
+        user.pendingEmail === normalizedEmail
+      ) {
+        // Simulate the unique email index.
+        for (const existingUser of usersStore.values()) {
+          if (
+            existingUser._id !== user._id &&
+            existingUser.email === normalizedEmail
+          ) {
+            const error = new Error('Duplicate email address');
+            error.code = 11000;
+            throw error;
+          }
+        }
+
+        // Simulate atomic token consumption.
+        Object.assign(user, {
+          email: normalizedEmail,
+          pendingEmail: null,
+          emailVerificationToken: null,
+          emailVerificationExpires: null,
+          updatedAt: new Date().toISOString(),
+        });
+
+        return stripSecrets(user);
+      }
+    }
+
+    return null;
   },
 };
 
@@ -97,26 +162,29 @@ const mockEmailService = {
   },
 };
 
+// Replace external dependencies with mocks.
 const originalLoad = Module._load;
+
 Module._load = function patchedLoad(request, parent, isMain) {
   if (request.includes('repositories/user.repository')) {
     return mockUserRepository;
   }
+
   if (request.includes('repositories/subscription.repository')) {
     return mockSubscriptionRepository;
   }
-  if (request.includes('services/email.service')) {
+
+  if (request.includes('services-shared/email.service')) {
     return mockEmailService;
   }
+
   return originalLoad.apply(this, arguments);
 };
 
-
-
-
 const userRoutes = require('../../src/modules/users/user.routes');
-const { errorMiddleware } = require('../../src/middlewares/error.middleware');
-
+const {
+  errorMiddleware,
+} = require('../../src/middlewares/error.middleware');
 
 const signToken = (userId) =>
   jwt.sign({ userId }, env.jwtSecret, { expiresIn: '1h' });
@@ -129,6 +197,7 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
 
   before(async () => {
     const app = express();
+
     app.use(express.json());
     app.use('/api/v1/users', userRoutes);
     app.use(errorMiddleware);
@@ -136,7 +205,9 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
     await new Promise((resolve) => {
       server = app.listen(0, () => {
         const { port } = server.address();
+
         baseUrl = `http://127.0.0.1:${port}/api/v1/users`;
+
         resolve();
       });
     });
@@ -144,6 +215,7 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
 
   after(async () => {
     Module._load = originalLoad;
+
     await new Promise((resolve) => server.close(resolve));
   });
 
@@ -153,31 +225,76 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
     sentEmails = [];
 
     const passwordHash = await bcrypt.hash('CurrentPass123!', 10);
+
     testUser = await mockUserRepository.createUser({
-      name: 'איילה ביטון',
+      name: 'Ayala Biton',
       email: 'ayala@example.com',
       passwordHash,
       emailNotificationsEnabled: true,
     });
+
     authToken = signToken(testUser._id);
   });
 
+  const verifyEmailToken = async (token) => {
+    const response = await fetch(`${baseUrl}/verify-email-change`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ token }),
+    });
+
+    return {
+      status: response.status,
+      body: await response.json(),
+    };
+  };
+
+  const prepareVerificationToken = ({
+    expired = false,
+  } = {}) => {
+    const token = crypto.randomBytes(32).toString('hex');
+    const storedUser = usersStore.get(testUser._id);
+
+    Object.assign(storedUser, {
+      pendingEmail: 'new.ayala@example.com',
+      emailVerificationToken: hashToken(token),
+      emailVerificationExpires: new Date(
+        Date.now() + (expired ? -60000 : 600000)
+      ),
+    });
+
+    return token;
+  };
+
   describe('GET /me', () => {
-    it('מחזיר 200 עם פרטי המשתמש המחובר ללא שדות רגישים', async () => {
+    it('returns 200 with the authenticated user profile without sensitive fields', async () => {
       const res = await fetch(`${baseUrl}/me`, {
-        headers: { Authorization: `Bearer ${authToken}` },
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 200);
       assert.equal(body.success, true);
       assert.equal(body.data._id, testUser._id);
       assert.equal(body.data.email, 'ayala@example.com');
-      assert.equal(body.data.passwordHash, undefined);
-      assert.equal(body.data.emailVerificationToken, undefined);
+
+      for (const field of [
+        'passwordHash',
+        'resetPasswordToken',
+        'resetPasswordExpires',
+        'emailVerificationToken',
+        'emailVerificationExpires',
+      ]) {
+        assert.equal(body.data[field], undefined);
+      }
     });
 
-    it('מחזיר 401 UNAUTHORIZED כאשר חסר טוקן אימות', async () => {
+    it('returns 401 UNAUTHORIZED when the authentication token is missing', async () => {
       const res = await fetch(`${baseUrl}/me`);
       const body = await res.json();
 
@@ -186,12 +303,15 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
       assert.equal(body.error.code, 'UNAUTHORIZED');
     });
 
-    it('מחזיר 404 RESOURCE_NOT_FOUND אם המשתמש נמחק מה-DB', async () => {
+    it('returns 404 RESOURCE_NOT_FOUND when the user no longer exists', async () => {
       usersStore.delete(testUser._id);
 
       const res = await fetch(`${baseUrl}/me`, {
-        headers: { Authorization: `Bearer ${authToken}` },
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
       });
+
       const body = await res.json();
 
       assert.equal(res.status, 404);
@@ -200,7 +320,7 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
   });
 
   describe('PATCH /me', () => {
-    it('מעדכן בהצלחה שם והעדפת התראות במייל ומחזיר 200', async () => {
+    it('updates the name and email notification preference successfully', async () => {
       const res = await fetch(`${baseUrl}/me`, {
         method: 'PATCH',
         headers: {
@@ -208,19 +328,20 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
           Authorization: `Bearer ${authToken}`,
         },
         body: JSON.stringify({
-          name: '  איילה לוי  ',
+          name: '  Ayala Levi  ',
           emailNotificationsEnabled: false,
         }),
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 200);
       assert.equal(body.success, true);
-      assert.equal(body.data.name, 'איילה לוי');
+      assert.equal(body.data.name, 'Ayala Levi');
       assert.equal(body.data.emailNotificationsEnabled, false);
     });
 
-    it('מחזיר 400 VALIDATION_ERROR כאשר נשלח גוף ריק או ערך לא בוליאני', async () => {
+    it('returns 400 VALIDATION_ERROR for an empty body or a non-boolean value', async () => {
       const emptyRes = await fetch(`${baseUrl}/me`, {
         method: 'PATCH',
         headers: {
@@ -229,7 +350,9 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
         },
         body: JSON.stringify({}),
       });
+
       const emptyBody = await emptyRes.json();
+
       assert.equal(emptyRes.status, 400);
       assert.equal(emptyBody.error.code, 'VALIDATION_ERROR');
 
@@ -239,16 +362,20 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
         },
-        body: JSON.stringify({ emailNotificationsEnabled: 'false' }),
+        body: JSON.stringify({
+          emailNotificationsEnabled: 'false',
+        }),
       });
+
       const badBoolBody = await badBoolRes.json();
+
       assert.equal(badBoolRes.status, 400);
       assert.equal(badBoolBody.error.code, 'VALIDATION_ERROR');
     });
   });
 
   describe('PATCH /me/password', () => {
-    it('משנה סיסמה בהצלחה כאשר הסיסמה הנוכחית תקינה', async () => {
+    it('changes the password when the current password is valid', async () => {
       const res = await fetch(`${baseUrl}/me/password`, {
         method: 'PATCH',
         headers: {
@@ -262,14 +389,22 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 200);
       assert.equal(body.success, true);
 
       const storedUser = usersStore.get(testUser._id);
-      assert.equal(await bcrypt.compare('UpdatedNewPass456!', storedUser.passwordHash), true);
+
+      assert.equal(
+        await bcrypt.compare(
+          'UpdatedNewPass456!',
+          storedUser.passwordHash
+        ),
+        true
+      );
     });
 
-    it('מחזיר 401 INVALID_CREDENTIALS כאשר הסיסמה הנוכחית שגויה', async () => {
+    it('returns 401 INVALID_CREDENTIALS when the current password is incorrect', async () => {
       const res = await fetch(`${baseUrl}/me/password`, {
         method: 'PATCH',
         headers: {
@@ -283,11 +418,12 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 401);
       assert.equal(body.error.code, 'INVALID_CREDENTIALS');
     });
 
-    it('מחזיר 400 VALIDATION_ERROR כאשר הסיסמה החדשה זהה לנוכחית', async () => {
+    it('returns 400 VALIDATION_ERROR when the new password equals the current password', async () => {
       const res = await fetch(`${baseUrl}/me/password`, {
         method: 'PATCH',
         headers: {
@@ -301,14 +437,15 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 400);
       assert.equal(body.error.code, 'VALIDATION_ERROR');
     });
   });
 
   describe('POST /me/email-change & POST /verify-email-change', () => {
-    it('מבצע תהליך שינוי מייל דו-שלבי מלא: שמירת pendingEmail, שליחת טוקן ואימות לעדכון סופי', async () => {
-      // שלב 1: בקשת שינוי מייל
+    it('completes the full two-step email change process', async () => {
+      // Step 1: Request an email change.
       const reqRes = await fetch(`${baseUrl}/me/email-change`, {
         method: 'POST',
         headers: {
@@ -322,43 +459,63 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
       });
 
       const reqBody = await reqRes.json();
+
       assert.equal(reqRes.status, 200);
       assert.equal(reqBody.success, true);
-      assert.equal(reqBody.data.pendingEmail, 'new.ayala@example.com');
 
-      // המייל הפעיל עדיין לא השתנה לפני האימות
+      assert.equal(
+        reqBody.data.pendingEmail,
+        'new.ayala@example.com'
+      );
+
+      // The current email must remain unchanged before verification.
       const midUser = usersStore.get(testUser._id);
+
       assert.equal(midUser.email, 'ayala@example.com');
       assert.equal(midUser.pendingEmail, 'new.ayala@example.com');
 
-      // חילוץ הטוקן מהמייל שנשלח לכתובת החדשה
+      // Extract the raw token from the verification email.
       assert.equal(sentEmails.length, 1);
       assert.equal(sentEmails[0].to, 'new.ayala@example.com');
-      const rawToken = sentEmails[0].text.match(/token=([a-f0-9]+)/)[1];
-      const expectedHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-      assert.equal(midUser.emailVerificationToken, expectedHash);
 
-      // שלב 2: אימות הטוקן והחלפת המייל בפועל
-      const verifyRes = await fetch(`${baseUrl}/verify-email-change`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: rawToken }),
-      });
+      const match = sentEmails[0].text.match(/token=([a-f0-9]+)/);
 
-      const verifyBody = await verifyRes.json();
-      assert.equal(verifyRes.status, 200);
-      assert.equal(verifyBody.success, true);
-      assert.equal(verifyBody.data.email, 'new.ayala@example.com');
+      assert.ok(match, 'The verification email must contain a token');
 
-      // וידוא ניקוי שדות האימות הזמניים ב-DB
+      const rawToken = match[1];
+
+      assert.equal(
+        midUser.emailVerificationToken,
+        hashToken(rawToken)
+      );
+
+      assert.notEqual(
+        midUser.emailVerificationToken,
+        rawToken
+      );
+
+      assert.ok(
+        new Date(midUser.emailVerificationExpires) > new Date()
+      );
+
+      // Step 2: Verify the token and update the email.
+      const result = await verifyEmailToken(rawToken);
+
+      assert.equal(result.status, 200);
+      assert.equal(result.body.success, true);
+      assert.equal(result.body.data.email, 'new.ayala@example.com');
+
+      // Verify that temporary verification fields are cleared.
       const finalUser = usersStore.get(testUser._id);
+
+      assert.equal(finalUser._id, testUser._id);
       assert.equal(finalUser.email, 'new.ayala@example.com');
       assert.equal(finalUser.pendingEmail, null);
       assert.equal(finalUser.emailVerificationToken, null);
       assert.equal(finalUser.emailVerificationExpires, null);
     });
 
-    it('מחזיר 401 INVALID_CREDENTIALS אם הסיסמה הנוכחית שגויה בבקשת שינוי מייל', async () => {
+    it('returns 401 INVALID_CREDENTIALS when the current password is incorrect', async () => {
       const res = await fetch(`${baseUrl}/me/email-change`, {
         method: 'POST',
         headers: {
@@ -372,13 +529,14 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 401);
       assert.equal(body.error.code, 'INVALID_CREDENTIALS');
     });
 
-    it('מחזיר 409 EMAIL_ALREADY_EXISTS אם כתובת הדוא"ל החדשה תפוסה ע"י משתמש אחר', async () => {
+    it('returns 409 EMAIL_ALREADY_EXISTS when the new email belongs to another user', async () => {
       await mockUserRepository.createUser({
-        name: 'משתמש קיים',
+        name: 'Existing User',
         email: 'taken@example.com',
         passwordHash: 'hashed',
       });
@@ -396,20 +554,95 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
       });
 
       const body = await res.json();
+
       assert.equal(res.status, 409);
       assert.equal(body.error.code, 'EMAIL_ALREADY_EXISTS');
     });
 
-    it('מחזיר 400 INVALID_OR_EXPIRED_TOKEN בעת אימות טוקן שגוי', async () => {
-      const res = await fetch(`${baseUrl}/verify-email-change`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: 'bad_verification_token' }),
+    it('returns 400 INVALID_OR_EXPIRED_TOKEN for an invalid verification token', async () => {
+      const result = await verifyEmailToken(
+        'bad_verification_token'
+      );
+
+      assert.equal(result.status, 400);
+
+      assert.equal(
+        result.body.error.code,
+        'INVALID_OR_EXPIRED_TOKEN'
+      );
+    });
+
+    it('rejects an expired email verification token', async () => {
+      const token = prepareVerificationToken({
+        expired: true,
       });
 
-      const body = await res.json();
-      assert.equal(res.status, 400);
-      assert.equal(body.error.code, 'INVALID_OR_EXPIRED_TOKEN');
+      const result = await verifyEmailToken(token);
+
+      assert.equal(result.status, 400);
+
+      assert.equal(
+        result.body.error.code,
+        'INVALID_OR_EXPIRED_TOKEN'
+      );
+
+      const storedUser = usersStore.get(testUser._id);
+
+      assert.equal(storedUser.email, 'ayala@example.com');
+    });
+
+    it('allows an email verification token to be consumed only once', async () => {
+      const token = prepareVerificationToken();
+
+      const first = await verifyEmailToken(token);
+      const second = await verifyEmailToken(token);
+
+      assert.equal(first.status, 200);
+      assert.equal(second.status, 400);
+
+      assert.equal(
+        second.body.error.code,
+        'INVALID_OR_EXPIRED_TOKEN'
+      );
+
+      const storedUser = usersStore.get(testUser._id);
+
+      assert.equal(storedUser.email, 'new.ayala@example.com');
+      assert.equal(storedUser.pendingEmail, null);
+      assert.equal(storedUser.emailVerificationToken, null);
+      assert.equal(storedUser.emailVerificationExpires, null);
+    });
+
+    it('prevents concurrent requests from consuming the same email verification token', async () => {
+      const token = prepareVerificationToken();
+
+      const results = await Promise.all([
+        verifyEmailToken(token),
+        verifyEmailToken(token),
+      ]);
+
+      const statuses = results
+        .map((result) => result.status)
+        .sort();
+
+      assert.deepEqual(statuses, [200, 400]);
+
+      const rejected = results.find(
+        (result) => result.status === 400
+      );
+
+      assert.equal(
+        rejected.body.error.code,
+        'INVALID_OR_EXPIRED_TOKEN'
+      );
+
+      const storedUser = usersStore.get(testUser._id);
+
+      assert.equal(storedUser._id, testUser._id);
+      assert.equal(storedUser.email, 'new.ayala@example.com');
+      assert.equal(storedUser.pendingEmail, null);
+      assert.equal(storedUser.emailVerificationToken, null);
+      assert.equal(storedUser.emailVerificationExpires, null);
     });
   });
 });

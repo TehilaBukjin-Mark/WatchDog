@@ -21,7 +21,7 @@ const userController = {
 
     return res.status(200).json({
       success: true,
-      message: 'פרטי הפרופיל עודכנו בהצלחה',
+      message: 'Profile updated successfully',
       data: updatedUser,
       meta: {},
     });
@@ -51,7 +51,7 @@ const userController = {
 
     return res.status(200).json({
       success: true,
-      message: 'נשלח מייל אימות לכתובת החדשה',
+      message: 'Verification email sent to the new email address',
       data: result,
       meta: {},
     });
@@ -63,7 +63,7 @@ const userController = {
 
     return res.status(200).json({
       success: true,
-      message: 'כתובת הדוא"ל אומתה ועודכנה בהצלחה',
+      message: 'Email address verified and updated successfully',
       data: result,
       meta: {},
     });

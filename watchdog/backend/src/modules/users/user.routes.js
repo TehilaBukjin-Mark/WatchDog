@@ -13,7 +13,7 @@ const validateRequest = (req, res, next) => {
       field: err.path,
       message: err.msg,
     }));
-    return next(new AppError(400, 'VALIDATION_ERROR', 'נתוני הקלט אינם תקינים', details));
+    return next(new AppError(400, 'VALIDATION_ERROR', 'Invalid input data', details));
   }
   return next();
 };
@@ -22,17 +22,17 @@ const updateMeValidation = [
   body('name')
     .optional()
     .isString()
-    .withMessage('שם מלא חייב להיות מחרוזת')
+    .withMessage('Full name must be a string')
     .trim()
     .isLength({ min: 2, max: 100 })
-    .withMessage('שם מלא חייב להכיל בין 2 ל-100 תווים'),
+    .withMessage('Full name must contain between 2 and 100 characters'),
   body('emailNotificationsEnabled')
     .optional()
     .isBoolean({ strict: true })
-    .withMessage('העדפת התראות במייל חייבת להיות ערך בוליאני'),
+    .withMessage('Email notification preference must be a boolean'),
   body().custom((value, { req }) => {
     if (req.body.name === undefined && req.body.emailNotificationsEnabled === undefined) {
-      throw new Error('יש לשלוח לפחות שדה אחד לעדכון (name או emailNotificationsEnabled)');
+      throw new Error('At least one field must be provided (name or emailNotificationsEnabled)');
     }
     return true;
   }),
@@ -43,15 +43,15 @@ const changePasswordValidation = [
   body('currentPassword')
     .isString()
     .notEmpty()
-    .withMessage('יש להזין סיסמה נוכחית'),
+    .withMessage('Current password is required'),
   body('newPassword')
     .isString()
-    .withMessage('סיסמה חדשה חובה')
+    .withMessage('New password is required')
     .isLength({ min: 8 })
-    .withMessage('הסיסמה החדשה חייבת להכיל לפחות 8 תווים')
+    .withMessage('New password must contain at least 8 characters')
     .custom((value, { req }) => {
       if (value === req.body.currentPassword) {
-        throw new Error('הסיסמה החדשה חייבת להיות שונה מהסיסמה הנוכחית');
+        throw new Error('New password must be different from the current password');
       }
       return true;
     }),
@@ -61,14 +61,14 @@ const changePasswordValidation = [
 const requestEmailChangeValidation = [
   body('newEmail')
     .isString()
-    .withMessage('כתובת דוא"ל חדשה חובה')
+    .withMessage('New email address is required')
     .trim()
     .isEmail()
-    .withMessage('כתובת דוא"ל חדשה אינה תקינה'),
+    .withMessage('Invalid new email address'),
   body('currentPassword')
     .isString()
     .notEmpty()
-    .withMessage('יש להזין סיסמה נוכחית'),
+    .withMessage('Current password is required'),
   validateRequest,
 ];
 
@@ -77,7 +77,7 @@ const verifyEmailChangeValidation = [
     .isString()
     .trim()
     .notEmpty()
-    .withMessage('טוקן אימות חסר'),
+    .withMessage('Verification token is required'),
   validateRequest,
 ];
 

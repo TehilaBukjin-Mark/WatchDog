@@ -10,7 +10,7 @@ const userRepository = rawUserRepo.userRepository || rawUserRepo;
 const subscriptionRepository = rawSubRepo.subscriptionRepository || rawSubRepo;
 
 const SALT_ROUNDS = 12;
-const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // שעה אחת
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // One hour
 
 const sanitizeUser = (user) => ({
   _id: user._id,
@@ -30,13 +30,15 @@ const generateAccessToken = (userId) =>
 const sendEmailIfAvailable = async (payload) => {
   try {
     // eslint-disable-next-line global-require
-    const emailModule = require('../../services/email.service');
+    const emailModule = require('../../services-shared/email.service');
     const emailService = emailModule.emailService || emailModule;
+
     if (typeof emailService.sendEmail === 'function') {
       await emailService.sendEmail(payload);
     }
   } catch (err) {
-    // email.service.js ממומש ב-Issue 3.4 — לא מכשילים את הבקשה אם השלד עדיין ריק
+    // Email delivery is implemented in Issue 3.4.
+    // Allow requests to succeed if the email module is unavailable.
     if (err.code !== 'MODULE_NOT_FOUND') {
       throw err;
     }
@@ -49,13 +51,19 @@ const authService = {
     const trimmedName = name.trim();
 
     const existingUser = await userRepository.findUserByEmail(normalizedEmail);
+
     if (existingUser) {
-      throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'כתובת הדוא"ל כבר רשומה במערכת');
+      throw new AppError(
+        409,
+        'EMAIL_ALREADY_EXISTS',
+        'This email address is already registered'
+      );
     }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
     let newUser;
+
     try {
       newUser = await userRepository.createUser({
         name: trimmedName,
@@ -64,19 +72,24 @@ const authService = {
       });
     } catch (err) {
       if (err && err.code === 11000) {
-        throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'כתובת הדוא"ל כבר רשומה במערכת');
+        throw new AppError(
+          409,
+          'EMAIL_ALREADY_EXISTS',
+          'This email address is already registered'
+        );
       }
+
       throw err;
     }
 
-    // קישור אוטומטי של הזמנות מנויים משותפים הממתינות למייל החדש (מבלי לשנות invitationStatus)
+    // Link pending shared subscription invitations without changing their status.
     try {
       await subscriptionRepository.linkPendingInvitationsByEmail(
         normalizedEmail,
         newUser._id.toString()
       );
     } catch (_linkErr) {
-      // המשתמש כבר נוצר; כשל זמני בקישור הזמנות לא יכשיל את ההרשמה
+      // A temporary invitation linking failure should not prevent registration.
     }
 
     const token = generateAccessToken(newUser._id);
@@ -95,12 +108,21 @@ const authService = {
     });
 
     if (!user || !user.passwordHash) {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'כתובת דוא"ל או סיסמה שגויים');
+      throw new AppError(
+        401,
+        'INVALID_CREDENTIALS',
+        'Invalid email or password'
+      );
     }
 
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+
     if (!isPasswordValid) {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'כתובת דוא"ל או סיסמה שגויים');
+      throw new AppError(
+        401,
+        'INVALID_CREDENTIALS',
+        'Invalid email or password'
+      );
     }
 
     const token = generateAccessToken(user._id);
@@ -117,8 +139,15 @@ const authService = {
 
     if (user) {
       const rawToken = crypto.randomBytes(32).toString('hex');
-      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-      const resetPasswordExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+
+      const tokenHash = crypto
+        .createHash('sha256')
+        .update(rawToken)
+        .digest('hex');
+
+      const resetPasswordExpires = new Date(
+        Date.now() + RESET_TOKEN_TTL_MS
+      );
 
       await userRepository.updateUserById(user._id, {
         resetPasswordToken: tokenHash,
@@ -126,41 +155,56 @@ const authService = {
       });
 
       const resetUrl = `${env.clientUrl}/reset-password?token=${rawToken}`;
+
       await sendEmailIfAvailable({
         to: user.email,
-        subject: 'איפוס סיסמה - WatchDog',
-        text: `לאיפוס הסיסמה שלך היכנס לקישור הבא: ${resetUrl}`,
+        subject: 'Password Reset - WatchDog',
+        text: `To reset your password, please follow this link: ${resetUrl}`,
       });
     }
 
-    // מחזיר תמיד תשובה זהה (200) למניעת חשיפת קיום כתובת מייל במערכת
+    // Return the same response to prevent email enumeration.
     return {
-      message: 'אם הכתובת קיימת במערכת, נשלח אליה קישור לאיפוס סיסמה',
+      message: 'If the email address is registered, a password reset link will be sent to it',
     };
   },
 
   async resetPassword({ token, newPassword }) {
-    const tokenHash = crypto.createHash('sha256').update(token.trim()).digest('hex');
+    const tokenHash = crypto
+      .createHash('sha256')
+      .update(token.trim())
+      .digest('hex');
+
+    // Reject invalid or expired tokens before performing expensive hashing.
     const user = await userRepository.findUserByResetTokenHash(tokenHash);
 
     if (!user) {
       throw new AppError(
         400,
         'INVALID_OR_EXPIRED_TOKEN',
-        'קישור איפוס הסיסמה אינו תקין או שפג תוקפו'
+        'The password reset link is invalid or has expired'
       );
     }
 
     const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
-    await userRepository.updateUserById(user._id, {
-      passwordHash,
-      resetPasswordToken: null,
-      resetPasswordExpires: null,
-    });
+    // Atomically validate and consume the token while updating the password.
+    // This prevents concurrent requests from reusing the same token.
+    const updatedUser = await userRepository.consumeResetToken(
+      tokenHash,
+      passwordHash
+    );
+
+    if (!updatedUser) {
+      throw new AppError(
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+        'The password reset link is invalid or has expired'
+      );
+    }
 
     return {
-      message: 'הסיסמה אופסה בהצלחה',
+      message: 'Password reset successfully',
     };
   },
 };

@@ -12,7 +12,7 @@ const validateRequest = (req, res, next) => {
       field: err.path,
       message: err.msg,
     }));
-    return next(new AppError(400, 'VALIDATION_ERROR', 'נתוני הקלט אינם תקינים', details));
+    return next(new AppError(400, 'VALIDATION_ERROR', 'Invalid input data', details));
   }
   return next();
 };
@@ -20,45 +20,45 @@ const validateRequest = (req, res, next) => {
 const registerValidation = [
   body('name')
     .isString()
-    .withMessage('שם מלא חייב להיות מחרוזת')
+    .withMessage('Full name must be a string')
     .trim()
     .isLength({ min: 2, max: 100 })
-    .withMessage('שם מלא חייב להכיל בין 2 ל-100 תווים'),
+    .withMessage('Full name must contain between 2 and 100 characters'),
   body('email')
     .isString()
-    .withMessage('כתובת דוא"ל חובה')
+    .withMessage('Email address is required')
     .trim()
     .isEmail()
-    .withMessage('כתובת דוא"ל אינה תקינה'),
+    .withMessage('Invalid email address'),
   body('password')
     .isString()
-    .withMessage('סיסמה חובה')
+    .withMessage('Password is required')
     .isLength({ min: 8 })
-    .withMessage('הסיסמה חייבת להכיל לפחות 8 תווים'),
+    .withMessage('Password must contain at least 8 characters'),
   validateRequest,
 ];
 
 const loginValidation = [
   body('email')
     .isString()
-    .withMessage('כתובת דוא"ל חובה')
+    .withMessage('Email address is required')
     .trim()
     .isEmail()
-    .withMessage('כתובת דוא"ל אינה תקינה'),
+    .withMessage('Invalid email address'),
   body('password')
     .isString()
     .notEmpty()
-    .withMessage('יש להזין סיסמה'),
+    .withMessage('Password is required'),
   validateRequest,
 ];
 
 const forgotPasswordValidation = [
   body('email')
     .isString()
-    .withMessage('כתובת דוא"ל חובה')
+    .withMessage('Email address is required')
     .trim()
     .isEmail()
-    .withMessage('כתובת דוא"ל אינה תקינה'),
+    .withMessage('Invalid email address'),
   validateRequest,
 ];
 
@@ -67,12 +67,12 @@ const resetPasswordValidation = [
     .isString()
     .trim()
     .notEmpty()
-    .withMessage('טוקן איפוס חסר'),
+    .withMessage('Reset token is required'),
   body('newPassword')
     .isString()
-    .withMessage('סיסמה חדשה חובה')
+    .withMessage('New password is required')
     .isLength({ min: 8 })
-    .withMessage('הסיסמה החדשה חייבת להכיל לפחות 8 תווים'),
+    .withMessage('New password must contain at least 8 characters'),
   validateRequest,
 ];
 
