@@ -1,7 +1,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
-const Subscription = require('../../../src/models/Subscription.model');
+const Subscription = require('../../../src/models/subscription.model');
 
 const createValidSubscription = (overrides = {}) => ({
   ownerUserId: new mongoose.Types.ObjectId(),

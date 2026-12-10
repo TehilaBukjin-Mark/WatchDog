@@ -336,3 +336,274 @@ test('returns null when updating missing user', async () => {
 
   assert.equal(result, null);
 });
+
+// ==================== consumeResetToken ====================
+
+test('consumeResetToken updates the password and clears the token', async () => {
+  const token = randomUUID();
+
+  const user = await createTestUser({
+    resetPasswordToken: token,
+    resetPasswordExpires: new Date(Date.now() + 60000),
+  });
+
+  const result = await repository.consumeResetToken(
+    token,
+    'new-password-hash'
+  );
+
+  assert.ok(result);
+  assert.equal(result._id.toString(), user._id.toString());
+  assertNoSecrets(result);
+
+  const stored = await repository.findUserById(user._id, {
+    includeSecrets: true,
+  });
+
+  assert.equal(stored.passwordHash, 'new-password-hash');
+  assert.equal(stored.resetPasswordToken, null);
+  assert.equal(stored.resetPasswordExpires, null);
+
+  assert.equal(
+    await repository.consumeResetToken(token, 'another-hash'),
+    null
+  );
+});
+
+test('consumeResetToken rejects an expired token without changing the password', async () => {
+  const token = randomUUID();
+
+  const user = await createTestUser({
+    resetPasswordToken: token,
+    resetPasswordExpires: new Date(Date.now() - 60000),
+  });
+
+  const result = await repository.consumeResetToken(
+    token,
+    'new-password-hash'
+  );
+
+  assert.equal(result, null);
+
+  const stored = await repository.findUserById(user._id, {
+    includeSecrets: true,
+  });
+
+  assert.equal(stored.passwordHash, 'test-password-hash');
+  assert.equal(stored.resetPasswordToken, token);
+});
+
+test('consumeResetToken allows only one concurrent update', async () => {
+  const token = randomUUID();
+
+  const user = await createTestUser({
+    resetPasswordToken: token,
+    resetPasswordExpires: new Date(Date.now() + 60000),
+  });
+
+  const passwordHashes = [
+    'first-password-hash',
+    'second-password-hash',
+  ];
+
+  const results = await Promise.all(
+    passwordHashes.map((passwordHash) =>
+      repository.consumeResetToken(token, passwordHash)
+    )
+  );
+
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(results.filter((result) => result === null).length, 1);
+
+  const winnerIndex = results.findIndex(Boolean);
+
+  const stored = await repository.findUserById(user._id, {
+    includeSecrets: true,
+  });
+
+  assert.equal(
+    stored.passwordHash,
+    passwordHashes[winnerIndex]
+  );
+
+  assert.equal(stored.resetPasswordToken, null);
+  assert.equal(stored.resetPasswordExpires, null);
+});
+
+// ==================== consumeEmailVerificationToken ====================
+
+test('consumeEmailVerificationToken updates the email and preserves the user ID', async () => {
+  const token = randomUUID();
+  const newEmail = `${randomUUID()}@example.com`;
+
+  const user = await createTestUser({
+    pendingEmail: newEmail,
+    emailVerificationToken: token,
+    emailVerificationExpires: new Date(Date.now() + 60000),
+  });
+
+  const result =
+    await repository.consumeEmailVerificationToken(
+      token,
+      `  ${newEmail.toUpperCase()}  `
+    );
+
+  assert.ok(result);
+  assert.equal(result._id.toString(), user._id.toString());
+  assert.equal(result.email, newEmail);
+  assert.equal(result.pendingEmail, null);
+  assertNoSecrets(result);
+
+  const stored = await repository.findUserById(user._id, {
+    includeSecrets: true,
+  });
+
+  assert.equal(stored.email, newEmail);
+  assert.equal(stored.pendingEmail, null);
+  assert.equal(stored.emailVerificationToken, null);
+  assert.equal(stored.emailVerificationExpires, null);
+
+  assert.equal(
+    await repository.consumeEmailVerificationToken(
+      token,
+      newEmail
+    ),
+    null
+  );
+});
+
+test('consumeEmailVerificationToken rejects an expired token', async () => {
+  const token = randomUUID();
+  const newEmail = `${randomUUID()}@example.com`;
+
+  const user = await createTestUser({
+    pendingEmail: newEmail,
+    emailVerificationToken: token,
+    emailVerificationExpires: new Date(Date.now() - 60000),
+  });
+
+  const result =
+    await repository.consumeEmailVerificationToken(
+      token,
+      newEmail
+    );
+
+  assert.equal(result, null);
+
+  const stored = await repository.findUserById(user._id, {
+    includeSecrets: true,
+  });
+
+  assert.equal(stored.email, user.email);
+  assert.equal(stored.pendingEmail, newEmail);
+  assert.equal(stored.emailVerificationToken, token);
+});
+
+test('consumeEmailVerificationToken allows only one concurrent update', async () => {
+  const token = randomUUID();
+  const newEmail = `${randomUUID()}@example.com`;
+
+  const user = await createTestUser({
+    pendingEmail: newEmail,
+    emailVerificationToken: token,
+    emailVerificationExpires: new Date(Date.now() + 60000),
+  });
+
+  const results = await Promise.all([
+    repository.consumeEmailVerificationToken(token, newEmail),
+    repository.consumeEmailVerificationToken(token, newEmail),
+  ]);
+
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(results.filter((result) => result === null).length, 1);
+
+  const stored = await repository.findUserById(user._id, {
+    includeSecrets: true,
+  });
+
+  assert.equal(stored.email, newEmail);
+  assert.equal(stored.pendingEmail, null);
+  assert.equal(stored.emailVerificationToken, null);
+  assert.equal(stored.emailVerificationExpires, null);
+});
+
+test('consumeEmailVerificationToken rejects a replaced token or mismatched pending email', async () => {
+  const oldToken = randomUUID();
+  const newToken = randomUUID();
+
+  const firstEmail = `${randomUUID()}@example.com`;
+  const secondEmail = `${randomUUID()}@example.com`;
+
+  const user = await createTestUser({
+    pendingEmail: firstEmail,
+    emailVerificationToken: oldToken,
+    emailVerificationExpires: new Date(Date.now() + 60000),
+  });
+
+  await repository.updateUserById(user._id, {
+    pendingEmail: secondEmail,
+    emailVerificationToken: newToken,
+    emailVerificationExpires: new Date(Date.now() + 60000),
+  });
+
+  assert.equal(
+    await repository.consumeEmailVerificationToken(
+      oldToken,
+      firstEmail
+    ),
+    null
+  );
+
+  assert.equal(
+    await repository.consumeEmailVerificationToken(
+      newToken,
+      firstEmail
+    ),
+    null
+  );
+
+  const stored = await repository.findUserById(user._id, {
+    includeSecrets: true,
+  });
+
+  assert.equal(stored.email, user.email);
+  assert.equal(stored.pendingEmail, secondEmail);
+  assert.equal(stored.emailVerificationToken, newToken);
+
+  const result =
+    await repository.consumeEmailVerificationToken(
+      newToken,
+      secondEmail
+    );
+
+  assert.ok(result);
+  assert.equal(result.email, secondEmail);
+});
+
+test('consumeEmailVerificationToken rejects duplicate emails without consuming the token', async () => {
+  const existingUser = await createTestUser();
+  const token = randomUUID();
+
+  const user = await createTestUser({
+    pendingEmail: existingUser.email,
+    emailVerificationToken: token,
+    emailVerificationExpires: new Date(Date.now() + 60000),
+  });
+
+  await assert.rejects(
+    () => repository.consumeEmailVerificationToken(
+      token,
+      existingUser.email
+    ),
+    (error) => error.code === 11000
+  );
+
+  const stored = await repository.findUserById(user._id, {
+    includeSecrets: true,
+  });
+
+  assert.equal(stored.email, user.email);
+  assert.equal(stored.pendingEmail, existingUser.email);
+  assert.equal(stored.emailVerificationToken, token);
+  assert.ok(stored.emailVerificationExpires > new Date());
+});

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const mongoose = require('mongoose');
 const { connectDatabase } = require('../../../src/config/db');
-const User = require('../../../src/models/User.model');
+const User = require('../../../src/models/user.model');
 
 const DATABASE_NAME = `watchdog_test_user_${randomUUID()}`;
 const MONGO_URI = `mongodb://localhost:27017/${DATABASE_NAME}`;

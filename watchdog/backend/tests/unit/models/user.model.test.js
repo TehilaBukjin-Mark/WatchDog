@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const User = require('../../../src/models/User.model');
+const User = require('../../../src/models/user.model');
 
 const createValidUser = (overrides = {}) => ({
   name: 'איילה ביטון',

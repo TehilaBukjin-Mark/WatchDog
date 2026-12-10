@@ -307,3 +307,206 @@ test('updateUserById propagates database errors', async (t) => {
     (err) => err === error
   );
 });
+
+// ==================== consumeResetToken ====================
+
+test('consumeResetToken atomically updates the password and clears the token', async (t) => {
+  const before = Date.now();
+
+  const mock = t.mock.method(
+    User,
+    'findOneAndUpdate',
+    async (filter, update, options) => {
+      assert.equal(filter.resetPasswordToken, 'token-hash');
+
+      const cutoff = filter.resetPasswordExpires.$gt;
+
+      assert.ok(cutoff instanceof Date);
+      assert.ok(cutoff.getTime() >= before);
+      assert.ok(cutoff.getTime() <= Date.now());
+
+      assert.deepEqual(update, {
+        $set: {
+          passwordHash: 'new-password-hash',
+          resetPasswordToken: null,
+          resetPasswordExpires: null,
+        },
+      });
+
+      assert.deepEqual(options, {
+        new: true,
+        runValidators: true,
+      });
+
+      return mockUser;
+    }
+  );
+
+  const result = await repository.consumeResetToken(
+    'token-hash',
+    'new-password-hash'
+  );
+
+  assert.deepEqual(result, mockUser);
+  assert.equal(mock.mock.callCount(), 1);
+});
+
+test('consumeResetToken returns null when no valid token matches', async (t) => {
+  t.mock.method(User, 'findOneAndUpdate', async () => null);
+
+  const result = await repository.consumeResetToken(
+    'invalid-token',
+    'new-password-hash'
+  );
+
+  assert.equal(result, null);
+});
+
+test('consumeResetToken rejects empty tokens without querying', async (t) => {
+  const mock = t.mock.method(User, 'findOneAndUpdate', () => {
+    assert.fail('Database should not be queried');
+  });
+
+  for (const token of [null, undefined, '']) {
+    assert.equal(
+      await repository.consumeResetToken(
+        token,
+        'new-password-hash'
+      ),
+      null
+    );
+  }
+
+  assert.equal(mock.mock.callCount(), 0);
+});
+
+test('consumeResetToken propagates database errors', async (t) => {
+  const error = new Error('Database update failed');
+
+  t.mock.method(User, 'findOneAndUpdate', async () => {
+    throw error;
+  });
+
+  await assert.rejects(
+    () => repository.consumeResetToken(
+      'token-hash',
+      'new-password-hash'
+    ),
+    (err) => err === error
+  );
+});
+
+// ==================== consumeEmailVerificationToken ====================
+
+test('consumeEmailVerificationToken atomically updates the email and clears verification fields', async (t) => {
+  const before = Date.now();
+
+  const updatedUser = {
+    ...mockUser,
+    email: 'new@example.com',
+    pendingEmail: null,
+  };
+
+  const mock = t.mock.method(
+    User,
+    'findOneAndUpdate',
+    async (filter, update, options) => {
+      assert.equal(
+        filter.emailVerificationToken,
+        'token-hash'
+      );
+
+      assert.equal(
+        filter.pendingEmail,
+        'new@example.com'
+      );
+
+      const cutoff = filter.emailVerificationExpires.$gt;
+
+      assert.ok(cutoff instanceof Date);
+      assert.ok(cutoff.getTime() >= before);
+      assert.ok(cutoff.getTime() <= Date.now());
+
+      assert.deepEqual(update, {
+        $set: {
+          email: 'new@example.com',
+          pendingEmail: null,
+          emailVerificationToken: null,
+          emailVerificationExpires: null,
+        },
+      });
+
+      assert.deepEqual(options, {
+        new: true,
+        runValidators: true,
+      });
+
+      return updatedUser;
+    }
+  );
+
+  const result =
+    await repository.consumeEmailVerificationToken(
+      'token-hash',
+      '  NEW@EXAMPLE.COM  '
+    );
+
+  assert.deepEqual(result, updatedUser);
+  assert.equal(result._id, USER_ID);
+  assert.equal(mock.mock.callCount(), 1);
+});
+
+test('consumeEmailVerificationToken returns null when no valid token matches', async (t) => {
+  t.mock.method(User, 'findOneAndUpdate', async () => null);
+
+  const result =
+    await repository.consumeEmailVerificationToken(
+      'invalid-token',
+      'new@example.com'
+    );
+
+  assert.equal(result, null);
+});
+
+test('consumeEmailVerificationToken rejects missing arguments without querying', async (t) => {
+  const mock = t.mock.method(User, 'findOneAndUpdate', () => {
+    assert.fail('Database should not be queried');
+  });
+
+  for (const value of [null, undefined, '']) {
+    assert.equal(
+      await repository.consumeEmailVerificationToken(
+        value,
+        'new@example.com'
+      ),
+      null
+    );
+
+    assert.equal(
+      await repository.consumeEmailVerificationToken(
+        'token-hash',
+        value
+      ),
+      null
+    );
+  }
+
+  assert.equal(mock.mock.callCount(), 0);
+});
+
+test('consumeEmailVerificationToken propagates duplicate email errors', async (t) => {
+  const error = new Error('Duplicate email');
+  error.code = 11000;
+
+  t.mock.method(User, 'findOneAndUpdate', async () => {
+    throw error;
+  });
+
+  await assert.rejects(
+    () => repository.consumeEmailVerificationToken(
+      'token-hash',
+      'new@example.com'
+    ),
+    (err) => err === error
+  );
+});
