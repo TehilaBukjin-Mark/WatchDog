@@ -41,19 +41,25 @@ const findUserByEmail = async (email, options = { includeSecrets: false }) => {
 };
 
 const findUserByResetTokenHash = async (tokenHash) => {
-    // guard against matching users with null token fields
-    if (!tokenHash) {
-      return null;
-    }
-    return User.findOne({ resetPasswordToken: tokenHash }).select(SECRET_FIELDS);
+  if (!tokenHash) {
+    return null;
+  }
+
+  return User.findOne({
+    resetPasswordToken: tokenHash,
+    resetPasswordExpires: { $gt: new Date() },
+  }).select(SECRET_FIELDS);
 };
-  
+
 const findUserByEmailVerificationHash = async (tokenHash) => {
-    // guard against matching users with null token fields
-    if (!tokenHash) {
-      return null;
-    }
-    return User.findOne({ emailVerificationToken: tokenHash }).select(SECRET_FIELDS);
+  if (!tokenHash) {
+    return null;
+  }
+
+  return User.findOne({
+    emailVerificationToken: tokenHash,
+    emailVerificationExpires: { $gt: new Date() },
+  }).select(SECRET_FIELDS);
 };
 
 const updateUserById = async (userId, updateFields) => {
