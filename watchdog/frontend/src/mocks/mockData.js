@@ -105,3 +105,12 @@ export const mockUserResponse = {
         }
     }
 };
+
+// default credentials and tokens used by mockClient for local auth/profile testing
+export const mockAuthDefaults = {
+    password: 'Password123!',
+    existingEmails: ['ayala@example.com', 'taken@example.com'],
+    validResetToken: 'mock-reset-token',
+    validEmailVerifyToken: 'mock-verify-email-token',
+    jwtToken: 'mock-jwt-token-674f1a2b3c4d5e6f7a8b9c01'
+};
