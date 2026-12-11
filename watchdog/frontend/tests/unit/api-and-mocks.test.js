@@ -1,0 +1,114 @@
+import { describe, it, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+const storage = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  writable: true,
+  value: {
+    getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, val) => storage.set(key, String(val)),
+    removeItem: (key) => storage.delete(key),
+    clear: () => storage.clear(),
+  },
+});
+
+const { default: apiClient } = await import('../../src/api/apiClient.js');
+const { default: mockClient } = await import('../../src/mocks/mockClient.js');
+const mockData = await import('../../src/mocks/mockData.js');
+
+describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
+  beforeEach(() => {
+    storage.clear();
+  });
+
+  it('configures apiClient with default baseURL and 60s timeout', () => {
+    assert.equal(apiClient.defaults.baseURL, 'http://localhost:5000/api/v1');
+    assert.equal(apiClient.defaults.timeout, 60000);
+  });
+
+  it('injects Bearer token from localStorage in request interceptor when present', () => {
+    const reqHandler = apiClient.interceptors.request.handlers[0].fulfilled;
+
+    const withoutToken = reqHandler({ headers: {} });
+    assert.equal(withoutToken.headers.Authorization, undefined);
+
+    localStorage.setItem('watchdog_token', 'jwt-demo-token');
+    const withToken = reqHandler({ headers: {} });
+    assert.equal(withToken.headers.Authorization, 'Bearer jwt-demo-token');
+  });
+
+  it('unwraps response.data and normalizes API, HTTP and network errors', async () => {
+    const { fulfilled, rejected } = apiClient.interceptors.response.handlers[0];
+
+    const unwrapped = fulfilled({ data: { success: true, data: { ok: 1 } } });
+    assert.deepEqual(unwrapped, { success: true, data: { ok: 1 } });
+
+    const backendEnvelope = {
+      success: false,
+      error: { code: 'UNAUTHORIZED', message: 'Token invalid', details: [] },
+    };
+    await assert.rejects(
+      () => rejected({ response: { data: backendEnvelope } }),
+      (err) => err === backendEnvelope
+    );
+
+    await assert.rejects(
+      () => rejected({ response: { status: 502 }, message: 'Bad Gateway' }),
+      (err) =>
+        err.success === false &&
+        err.error.code === 'REQUEST_ERROR' &&
+        err.error.message === 'Bad Gateway'
+    );
+
+    await assert.rejects(
+      () => rejected({ message: 'Network Error' }),
+      (err) =>
+        err.success === false &&
+        err.error.code === 'NETWORK_ERROR' &&
+        err.error.message === 'Network Error'
+    );
+  });
+
+  it('matches API contract field conventions (_id, ISO 8601 UTC dates, ILS/USD) in mockData', () => {
+    const sub = mockData.mockSubscriptionsResponse.data.subscriptions[0];
+    const prod = mockData.mockProductsResponse.data.products[0];
+    const notif = mockData.mockNotificationsResponse.data.notifications[0];
+    const user = mockData.mockUserResponse.data.user;
+
+    assert.ok(sub._id && prod._id && notif._id && user._id);
+    assert.ok(['ILS', 'USD'].includes(sub.currency));
+    assert.match(sub.nextBillingDate, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.match(prod.warrantyEndDate, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  });
+
+  it('returns cloned responses from mockClient and throws RESOURCE_NOT_FOUND on unknown endpoints', async () => {
+    const first = await mockClient.get('/subscriptions');
+    first.data.subscriptions[0].name = 'Mutated';
+
+    const second = await mockClient.get('/subscriptions');
+    assert.equal(second.data.subscriptions[0].name, 'Netflix');
+
+    const userRes = await mockClient.get('/users/me');
+    assert.equal(userRes.success, true);
+
+    await assert.rejects(
+      () => mockClient.get('/unknown-endpoint'),
+      (err) => err.success === false && err.error.code === 'RESOURCE_NOT_FOUND'
+    );
+  });
+
+  it('switches client.js between mockClient and apiClient based on DEV and VITE_USE_MOCK_API', async () => {
+    globalThis.__VITE_ENV__ = { DEV: true, VITE_USE_MOCK_API: 'true' };
+    const { default: activeMock } = await import('../../src/api/client.js?case=mock');
+    assert.equal(activeMock, mockClient);
+
+    globalThis.__VITE_ENV__ = { DEV: true, VITE_USE_MOCK_API: 'false' };
+    const { default: devReal } = await import('../../src/api/client.js?case=dev-real');
+    assert.equal(devReal, apiClient);
+
+    globalThis.__VITE_ENV__ = { DEV: false, VITE_USE_MOCK_API: 'true' };
+    const { default: prodReal } = await import('../../src/api/client.js?case=prod-real');
+    assert.equal(prodReal, apiClient);
+  });
+});
