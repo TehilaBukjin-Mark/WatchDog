@@ -564,3 +564,30 @@ test('product collection contains required indexes', async () => {
         );
     }
 });
+
+test('deleteProductAndReturnDocument returns deleted product metadata', async () => {
+    const product = await create({
+        documents: createDocuments(2),
+    });
+
+    const unrelated = await create({
+        userId: otherUser._id,
+    });
+
+    const deleted = await repo.deleteProductAndReturnDocument(product._id);
+
+    assert.equal(String(deleted._id), String(product._id));
+
+    assert.deepEqual(
+        deleted.documents.map(doc => doc.storageId),
+        ['storage-1', 'storage-2']
+    );
+
+    assert.equal(await read(product), null);
+    assert.ok(await read(unrelated));
+
+    assert.equal(
+        await repo.deleteProductAndReturnDocument(product._id),
+        null
+    );
+});

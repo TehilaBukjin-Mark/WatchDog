@@ -20,4 +20,12 @@ mongoUri: process.env.MONGO_URI || 'mongodb://localhost:27017/watchdog',
 jwtSecret: process.env.JWT_SECRET || 'dev_secret_change_me',
 jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
 usdToIlsRate: Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 3.65,
+storageDriver: process.env.STORAGE_DRIVER || 'local',
+localStoragePath: path.resolve(
+    process.env.LOCAL_STORAGE_PATH ||
+    path.join(__dirname, '../../uploads')
+),
+cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
+cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
 };
