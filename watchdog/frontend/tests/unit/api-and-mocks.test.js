@@ -49,14 +49,19 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
       error: { code: 'UNAUTHORIZED', message: 'Token invalid', details: [] },
     };
     await assert.rejects(
-      () => rejected({ response: { data: backendEnvelope } }),
-      (err) => err === backendEnvelope
+      () => rejected({ response: { status: 401, data: backendEnvelope } }),
+      (err) =>
+        err.success === false &&
+        err.status === 401 &&
+        err.error.code === backendEnvelope.error.code &&
+        err.error.message === backendEnvelope.error.message
     );
 
     await assert.rejects(
       () => rejected({ response: { status: 502 }, message: 'Bad Gateway' }),
       (err) =>
         err.success === false &&
+        err.status === 502 &&
         err.error.code === 'REQUEST_ERROR' &&
         err.error.message === 'Bad Gateway'
     );
@@ -65,8 +70,17 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
       () => rejected({ message: 'Network Error' }),
       (err) =>
         err.success === false &&
+        err.status === null &&
         err.error.code === 'NETWORK_ERROR' &&
         err.error.message === 'Network Error'
+    );
+
+    await assert.rejects(
+      () => rejected({ code: 'ECONNABORTED', message: 'timeout of 60000ms exceeded' }),
+      (err) =>
+        err.success === false &&
+        err.status === null &&
+        err.error.code === 'REQUEST_TIMEOUT'
     );
   });
 
@@ -89,6 +103,7 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
     const second = await mockClient.get('/subscriptions');
     assert.equal(second.data.subscriptions[0].name, 'Netflix');
 
+    localStorage.setItem('watchdog_token', 'mock-jwt-token');
     const userRes = await mockClient.get('/users/me');
     assert.equal(userRes.success, true);
 
@@ -99,16 +114,10 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
   });
 
   it('switches client.js between mockClient and apiClient based on DEV and VITE_USE_MOCK_API', async () => {
-    globalThis.__VITE_ENV__ = { DEV: true, VITE_USE_MOCK_API: 'true' };
-    const { default: activeMock } = await import('../../src/api/client.js?case=mock');
-    assert.equal(activeMock, mockClient);
+    const { selectClient } = await import('../../src/api/client.js');
 
-    globalThis.__VITE_ENV__ = { DEV: true, VITE_USE_MOCK_API: 'false' };
-    const { default: devReal } = await import('../../src/api/client.js?case=dev-real');
-    assert.equal(devReal, apiClient);
-
-    globalThis.__VITE_ENV__ = { DEV: false, VITE_USE_MOCK_API: 'true' };
-    const { default: prodReal } = await import('../../src/api/client.js?case=prod-real');
-    assert.equal(prodReal, apiClient);
+    assert.equal(selectClient({ DEV: true, VITE_USE_MOCK_API: 'true' }), mockClient);
+    assert.equal(selectClient({ DEV: true, VITE_USE_MOCK_API: 'false' }), apiClient);
+    assert.equal(selectClient({ DEV: false, VITE_USE_MOCK_API: 'true' }), apiClient);
   });
 });
