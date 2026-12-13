@@ -49,8 +49,12 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
       error: { code: 'UNAUTHORIZED', message: 'Token invalid', details: [] },
     };
     await assert.rejects(
-      () => rejected({ response: { data: backendEnvelope } }),
-      (err) => err === backendEnvelope
+      () => rejected({ response: { status: 401, data: backendEnvelope } }),
+      (err) =>
+        err.success === false &&
+        err.status === 401 &&
+        err.error.code === backendEnvelope.error.code &&
+        err.error.message === backendEnvelope.error.message
     );
 
     await assert.rejects(
@@ -89,6 +93,7 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
     const second = await mockClient.get('/subscriptions');
     assert.equal(second.data.subscriptions[0].name, 'Netflix');
 
+    localStorage.setItem('watchdog_token', 'mock-jwt-token');
     const userRes = await mockClient.get('/users/me');
     assert.equal(userRes.success, true);
 

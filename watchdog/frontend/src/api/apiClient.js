@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { TOKEN_STORAGE_KEY } from '../constants/auth.constants.js';
 
-const DEFAULT_TIMEOUT_MS = 15000;
+const DEFAULT_TIMEOUT_MS = 60000;
 
 const apiClient = axios.create({
     baseURL:
