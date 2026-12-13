@@ -5,8 +5,7 @@ const DEFAULT_TIMEOUT_MS = 60000;
 
 const apiClient = axios.create({
     baseURL:
-        import.meta.env.VITE_API_BASE_URL ||
-        'http://localhost:5000/api/v1',
+    import.meta.env?.VITE_API_BASE_URL || 'http://localhost:5000/api/v1',
     // default timeout; individual requests can override via config.timeout
     timeout: DEFAULT_TIMEOUT_MS
 });

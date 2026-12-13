@@ -337,8 +337,8 @@ const mockClient = {
 };
 
 // expose scenario helpers in dev console for manual qa testing
-if (import.meta.env.DEV && typeof window !== 'undefined') {
-    window.__WATCHDOG_MOCK__ = {
+if (import.meta.env?.DEV && typeof window !== 'undefined') {
+        window.__WATCHDOG_MOCK__ = {
         setScenario: mockClient.setScenario,
         clearScenarios: mockClient.clearScenarios,
         resetState: mockClient.resetState
