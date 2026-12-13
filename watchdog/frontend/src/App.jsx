@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Bell, UserCircle } from 'lucide-react';
-import { NavLink, Route, Routes } from 'react-router-dom'; 
+import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 
 import Header from './components/common/Header';
 import Navigation from './components/common/Navigation';
@@ -8,15 +8,19 @@ import StickyAdd from './components/common/StickyAdd';
 import Modal from './components/common/Modal';
 
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx';
+import useAuth from './hooks/useAuth.js';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import RegisterPage from './pages/auth/RegisterPage.jsx';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx';
 import VerifyEmailChangePage from './pages/auth/VerifyEmailChangePage.jsx';
 import ProfilePage from './pages/profile/ProfilePage.jsx';
+import SubscriptionsPage from './pages/subscriptions/SubscriptionsPage.jsx';
 
 export default function App() {
     const [modalTitle, setModalTitle] = useState(null);
+    const { isAuthenticated } = useAuth();
+    const navigate = useNavigate();
 
     return (
         <div dir="ltr">
@@ -39,23 +43,36 @@ export default function App() {
             </Header>
 
             <Routes>
+                <Route path="/" element={<Navigate to="/subscriptions" replace />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/verify-email-change" element={<VerifyEmailChangePage />} />
-                <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+                <Route
+                    path="/subscriptions"
+                    element={
+                        <ProtectedRoute>
+                            <SubscriptionsPage />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/profile"
+                    element={
+                        <ProtectedRoute>
+                            <ProfilePage />
+                        </ProtectedRoute>
+                    }
+                />
             </Routes>
 
-
-            <StickyAdd
-                onAddSubscription={() =>
-                    setModalTitle('Add Subscription')
-                }
-                onAddProduct={() =>
-                    setModalTitle('Add Product')
-                }
-            />
+            {isAuthenticated && (
+                <StickyAdd
+                    onAddSubscription={() => navigate('/subscriptions?add=1')}
+                    onAddProduct={() => setModalTitle('Add Product')}
+                />
+            )}
 
             <Modal
                 isOpen={modalTitle !== null}
