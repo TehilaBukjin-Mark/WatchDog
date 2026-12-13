@@ -1,6 +1,9 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import mockClient, { resetMockStore } from '../../src/mocks/mockClient.js';
+import mockClient, {
+    resetMockStore,
+    setMockSubscriptionState
+} from '../../src/mocks/mockClient.js';
 import {
     filterAndSortSubscriptions,
     buildCategoryChartData,
@@ -16,17 +19,14 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         const res = await mockClient.get('/subscriptions');
         const subs = res.data.subscriptions;
 
-        // Search by name
         const netflixOnly = filterAndSortSubscriptions(subs, { search: 'netf' });
         assert.equal(netflixOnly.length, 1);
         assert.equal(netflixOnly[0].name, 'Netflix');
 
-        // Filter by Canceled status
         const canceledOnly = filterAndSortSubscriptions(subs, { status: 'Canceled' });
         assert.equal(canceledOnly.length, 1);
         assert.equal(canceledOnly[0].name, 'Disney+');
 
-        // Filter by Shared ownership
         const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
         assert.equal(sharedOnly.length, 1);
         assert.equal(sharedOnly[0].isShared, true);
@@ -42,8 +42,8 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
             sortBy: 'currentMonthExpectedILS',
             sortOrder: 'desc'
         });
-        assert.equal(byCostDesc[0].name, 'Adobe Creative Cloud'); // 109.46 ILS
-        assert.equal(byCostDesc[1].name, 'JetBrains All Products'); // 36.50 ILS
+        assert.equal(byCostDesc[0].name, 'Adobe Creative Cloud');
+        assert.equal(byCostDesc[1].name, 'JetBrains All Products');
 
         const byNameAsc = filterAndSortSubscriptions(subs, {
             sortBy: 'name',
@@ -57,7 +57,7 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         const subs = res.data.subscriptions;
 
         const categoryChart = buildCategoryChartData(subs);
-        assert.equal(categoryChart[0].category, 'Software'); // 109.46 + 36.50 = 145.96
+        assert.equal(categoryChart[0].category, 'Software');
         assert.equal(categoryChart[0].amountILS, 145.96);
 
         const statusChart = buildStatusChartData(subs);
@@ -71,7 +71,6 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         const initial = await mockClient.get('/subscriptions');
         assert.equal(initial.meta.summary.totalExpectedILS, 181.16);
 
-        // Create yearly subscription with 12 monthly installments
         const createdRes = await mockClient.post('/subscriptions', {
             name: '1Password Families',
             category: 'Software',
@@ -85,12 +84,10 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(createdRes.success, true);
         assert.equal(createdRes.data.currentMonthExpectedILS, 5);
 
-        // Verify summary updated (+5 ILS)
         const afterCreate = await mockClient.get('/subscriptions');
         assert.equal(afterCreate.meta.summary.totalExpectedILS, 186.16);
         assert.equal(afterCreate.meta.summary.counts.active, 4);
 
-        // Update subscription
         const updatedRes = await mockClient.put(`/subscriptions/${createdRes.data._id}`, {
             name: '1Password Pro',
             price: 120
@@ -98,18 +95,38 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(updatedRes.data.name, '1Password Pro');
         assert.equal(updatedRes.data.currentMonthExpectedILS, 10);
 
-        // Cancel subscription
         const canceledRes = await mockClient.patch(
             `/subscriptions/${createdRes.data._id}/cancel`
         );
         assert.equal(canceledRes.data.status, 'Canceled');
         assert.equal(canceledRes.data.currentMonthExpectedILS, 0);
 
-        // Delete subscription
         const deletedRes = await mockClient.delete(`/subscriptions/${createdRes.data._id}`);
-        assert.equal(deletedRes.success, true);
+        assert.deepEqual(deletedRes, {
+            success: true,
+            message: 'המנוי נמחק בהצלחה'
+        });
 
         const afterDelete = await mockClient.get('/subscriptions');
         assert.equal(afterDelete.meta.summary.totalExpectedILS, 181.16);
+    });
+
+    it('supports empty and error state simulations and query params in mockClient', async () => {
+        const filtered = await mockClient.get('/subscriptions', {
+            params: { status: 'Trial' }
+        });
+        assert.equal(filtered.data.subscriptions.length, 1);
+        assert.equal(filtered.data.subscriptions[0].name, 'Apple TV+');
+
+        setMockSubscriptionState('empty');
+        const emptyRes = await mockClient.get('/subscriptions');
+        assert.equal(emptyRes.data.subscriptions.length, 0);
+        assert.equal(emptyRes.meta.summary.totalExpectedILS, 0);
+
+        setMockSubscriptionState('error');
+        await assert.rejects(
+            () => mockClient.get('/subscriptions'),
+            (err) => err.success === false && err.error.code === 'INTERNAL_SERVER_ERROR'
+        );
     });
 });

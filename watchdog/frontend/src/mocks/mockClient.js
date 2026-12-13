@@ -8,8 +8,10 @@ import {
 const MOCK_RATE = 3.65;
 const MOCK_OWNER_ID = '674f1a2b3c4d5e6f7a8b9c01';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MOCK_SUB_STATE_KEY = 'watchdog_mock_sub_state';
 
 let subscriptionsStore = structuredClone(mockSubscriptionsResponse.data.subscriptions);
+let mockSubscriptionState = 'populated'; // 'populated' | 'empty' | 'error'
 
 const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
@@ -27,6 +29,23 @@ const createMockError = (status, code, message) => ({
         details: []
     }
 });
+
+const getEffectiveMockState = () => {
+    if (typeof localStorage !== 'undefined') {
+        const stored = localStorage.getItem(MOCK_SUB_STATE_KEY);
+        if (stored === 'empty' || stored === 'error' || stored === 'populated') {
+            return stored;
+        }
+    }
+    return mockSubscriptionState;
+};
+
+export const setMockSubscriptionState = (state) => {
+    if (!['populated', 'empty', 'error'].includes(state)) {
+        throw new Error(`Invalid mock subscription state: ${state}`);
+    }
+    mockSubscriptionState = state;
+};
 
 const recomputeSummary = (subs) => {
     const counts = {
@@ -65,6 +84,14 @@ const normalizeMockOffer = (offer, payload) => {
             new Date(startDate).getTime() + Number(offer.durationDays || 14) * MS_PER_DAY
         ).toISOString();
 
+    if (new Date(endDate).getTime() < new Date(startDate).getTime()) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Offer end date must be on or after start date'
+        );
+    }
+
     if (offer.type === 'freeTrial') {
         return {
             status: 'Trial',
@@ -94,11 +121,34 @@ const normalizeMockOffer = (offer, payload) => {
 
 const buildMockSubscriptionRecord = (payload, existing = null) => {
     const price = Number(payload.price ?? existing?.price ?? 0);
+    if (!Number.isFinite(price) || price < 0) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Price must be non-negative');
+    }
+
     const currency = payload.currency ?? existing?.currency ?? 'ILS';
     const frequency = payload.frequency ?? existing?.frequency ?? 'monthly';
     const installmentsCount = Number(
         payload.installmentsCount ?? existing?.installmentsCount ?? 1
     );
+
+    if (!Number.isInteger(installmentsCount) || installmentsCount < 1) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'installmentsCount must be >= 1');
+    }
+    if (installmentsCount > 1 && frequency !== 'yearly') {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Installments are supported only for yearly subscriptions'
+        );
+    }
+    if (frequency === 'yearly' && installmentsCount > 12) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Yearly installments cannot exceed 12'
+        );
+    }
+
     const originalBillingDate =
         payload.originalBillingDate ?? existing?.originalBillingDate ?? new Date().toISOString();
 
@@ -202,6 +252,7 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
 
 export const resetMockStore = () => {
     subscriptionsStore = structuredClone(mockSubscriptionsResponse.data.subscriptions);
+    mockSubscriptionState = 'populated';
 };
 
 const staticGetResponses = {
@@ -211,11 +262,43 @@ const staticGetResponses = {
 };
 
 const mockClient = {
-    async get(url) {
+    async get(url, config = {}) {
         await delay();
 
         if (url === '/subscriptions') {
-            const subscriptions = structuredClone(subscriptionsStore);
+            const state = getEffectiveMockState();
+            if (state === 'error') {
+                throw createMockError(
+                    500,
+                    'INTERNAL_SERVER_ERROR',
+                    'Simulated server error loading subscriptions'
+                );
+            }
+            if (state === 'empty') {
+                return {
+                    success: true,
+                    data: { subscriptions: [] },
+                    meta: { summary: recomputeSummary([]) }
+                };
+            }
+
+            let subscriptions = structuredClone(subscriptionsStore);
+            const params = config?.params || {};
+            if (params.status) {
+                subscriptions = subscriptions.filter((s) => s.status === params.status);
+            }
+            if (params.category) {
+                subscriptions = subscriptions.filter((s) => s.category === params.category);
+            }
+            if (params.search && typeof params.search === 'string') {
+                const q = params.search.trim().toLowerCase();
+                if (q) {
+                    subscriptions = subscriptions.filter((s) =>
+                        s.name.toLowerCase().includes(q)
+                    );
+                }
+            }
+
             return {
                 success: true,
                 data: { subscriptions },
@@ -270,7 +353,11 @@ const mockClient = {
                 throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
             }
             if (subscriptionsStore[idx].status === 'Canceled') {
-                throw createMockError(400, 'BUSINESS_RULE_VIOLATION', 'Cannot edit a canceled subscription');
+                throw createMockError(
+                    400,
+                    'BUSINESS_RULE_VIOLATION',
+                    'Cannot edit a canceled subscription'
+                );
             }
             const updated = buildMockSubscriptionRecord(payload, subscriptionsStore[idx]);
             subscriptionsStore[idx] = updated;
@@ -293,7 +380,11 @@ const mockClient = {
                 throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
             }
             if (subscriptionsStore[idx].status === 'Canceled') {
-                throw createMockError(400, 'BUSINESS_RULE_VIOLATION', 'Subscription is already canceled');
+                throw createMockError(
+                    400,
+                    'BUSINESS_RULE_VIOLATION',
+                    'Subscription is already canceled'
+                );
             }
             const canceled = {
                 ...subscriptionsStore[idx],
@@ -323,7 +414,7 @@ const mockClient = {
             subscriptionsStore.splice(idx, 1);
             return {
                 success: true,
-                data: { deleted: true }
+                message: 'המנוי נמחק בהצלחה'
             };
         }
 
