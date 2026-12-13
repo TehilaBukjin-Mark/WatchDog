@@ -1,3 +1,24 @@
+const mongoose = require('mongoose');
+const subscriptionRepository = require('../../repositories/subscription.repository');
+const userRepository = require('../../repositories/user.repository');
+const { AppError } = require('../../utils/AppError');
+const { roundAmount, convertToILS } = require('../../utils/currency');
+
+const extractIdString = (value) => {
+  if (!value) {
+    return null;
+  }
+  if (typeof value === 'object' && value._id) {
+    return String(value._id);
+  }
+  return String(value);
+};
+
+const ensureValidObjectId = (id) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'מזהה מנוי אינו תקין');
+  }
+};
 
 /**
  * Calculates the cost split between registered
@@ -5,49 +26,520 @@
  * The owner receives the rounding remainder.
  */
 function calculateCostSplit(totalActivePrice, participants) {
-    const totalCents = Math.round(totalActivePrice * 100);
+  const totalCents = Math.round(Number(totalActivePrice || 0) * 100);
+  const plainParticipants = participants.map((participant) =>
+    typeof participant.toObject === 'function'
+      ? participant.toObject()
+      : participant
+  );
 
-    const acceptedParticipants = participants.filter(
-        (participant) =>
-            participant.userId != null &&
-            participant.invitationStatus === 'Accepted'
-    );
+  const acceptedParticipants = plainParticipants.filter(
+    (participant) =>
+      participant.userId != null &&
+      participant.invitationStatus === 'Accepted'
+  );
 
-    const acceptedCount = acceptedParticipants.length;
+  const acceptedCount = acceptedParticipants.length;
 
-    if (acceptedCount === 0) {
-        return participants.map((participant) => ({
-            ...participant,
-            shareAmount: 0
-        }));
+  if (acceptedCount === 0) {
+    return plainParticipants.map((participant) => ({
+      ...participant,
+      shareAmount: 0,
+    }));
+  }
+
+  const shareCents = Math.floor(totalCents / acceptedCount);
+  const remainderCents = totalCents % acceptedCount;
+
+  return plainParticipants.map((participant) => {
+    const isEligible =
+      participant.userId != null &&
+      participant.invitationStatus === 'Accepted';
+
+    if (!isEligible) {
+      return {
+        ...participant,
+        shareAmount: 0,
+      };
     }
 
-    const shareCents = Math.floor(totalCents / acceptedCount);
-    const remainderCents = totalCents % acceptedCount;
+    const participantCents = participant.isOwner
+      ? shareCents + remainderCents
+      : shareCents;
 
-    return participants.map((participant) => {
-        const isEligible =
-            participant.userId != null &&
-            participant.invitationStatus === 'Accepted';
-
-        if (!isEligible) {
-            return {
-                ...participant,
-                shareAmount: 0
-            };
-        }
-
-        const participantCents = participant.isOwner
-            ? shareCents + remainderCents
-            : shareCents;
-
-        return {
-            ...participant,
-            shareAmount: participantCents / 100
-        };
-    });
+    return {
+      ...participant,
+      shareAmount: participantCents / 100,
+    };
+  });
 }
 
+const buildNormalizedParticipantsWithSplit = (subscription, totalActivePrice) => {
+  const rawParticipants = Array.isArray(subscription.participants)
+    ? subscription.participants
+    : [];
+  const ownerIdStr = extractIdString(subscription.ownerUserId);
+
+  const normalized = rawParticipants.map((p) => {
+    const participantUserId = extractIdString(p.userId);
+    const participantName =
+      p.userId && typeof p.userId === 'object' && p.userId.name
+        ? p.userId.name
+        : null;
+
+    return {
+      userId: participantUserId,
+      name: participantName,
+      email: p.email,
+      isOwner: participantUserId !== null && participantUserId === ownerIdStr,
+      invitationStatus: p.invitationStatus,
+      paymentStatus: p.paymentStatus,
+      paidAt: p.paidAt || null,
+    };
+  });
+
+  if (normalized.length === 0) {
+    return [];
+  }
+
+  return calculateCostSplit(totalActivePrice, normalized);
+};
+
+const formatSharedSubscriptionResponse = (
+  subscription,
+  currentUserId,
+  now = new Date()
+) => {
+  // Lazy require avoids circular load issues with subscription.service.js
+  const { getActiveBillingTerms } = require('../subscriptions/subscription.service');
+
+  const ownerIdStr = extractIdString(subscription.ownerUserId);
+  const currentUserIdStr = String(currentUserId);
+  const isOwner = ownerIdStr === currentUserIdStr;
+
+  const activeTerms = getActiveBillingTerms(subscription, now);
+  const totalActivePrice = roundAmount(activeTerms.price);
+  const splitParticipants = buildNormalizedParticipantsWithSplit(
+    subscription,
+    totalActivePrice
+  );
+  const isShared = splitParticipants.length > 0;
+
+  const acceptedParticipantsCount = isShared
+    ? splitParticipants.filter(
+        (p) => p.userId !== null && p.invitationStatus === 'Accepted'
+      ).length
+    : 0;
+
+  let personalShare = totalActivePrice;
+  if (isShared) {
+    const currentParticipant = splitParticipants.find(
+      (p) => p.userId !== null && p.userId === currentUserIdStr
+    );
+    personalShare = currentParticipant
+      ? roundAmount(currentParticipant.shareAmount)
+      : 0;
+  }
+
+  const personalShareILS = convertToILS(personalShare, activeTerms.currency);
+
+  let currentMonthExpectedILS = 0;
+  if (
+    subscription.status !== 'Canceled' &&
+    subscription.status !== 'Trial' &&
+    personalShareILS > 0
+  ) {
+    const activeFrequency = activeTerms.frequency || subscription.frequency;
+    const installments = Number(subscription.installmentsCount || 1);
+    currentMonthExpectedILS =
+      activeFrequency === 'yearly' && installments > 1
+        ? roundAmount(personalShareILS / installments)
+        : personalShareILS;
+  }
+
+  return {
+    _id: extractIdString(subscription._id),
+    ownerUserId: ownerIdStr,
+    name: subscription.name,
+    category: subscription.category,
+    icon: subscription.icon ?? null,
+    price: subscription.price,
+    currency: subscription.currency,
+    frequency: subscription.frequency,
+    installmentsCount: subscription.installmentsCount ?? 1,
+    originalBillingDate: subscription.originalBillingDate,
+    nextBillingDate: subscription.nextBillingDate,
+    status: subscription.status,
+    offer: subscription.offer || null,
+    participants: splitParticipants,
+    isShared,
+    isOwner,
+    acceptedParticipantsCount,
+    totalActivePrice,
+    personalShare,
+    personalShareILS,
+    currentMonthExpectedILS,
+    canceledAt: subscription.canceledAt || null,
+    createdAt: subscription.createdAt,
+    updatedAt: subscription.updatedAt,
+  };
+};
+
+const addParticipants = async (
+  subscriptionId,
+  ownerUserId,
+  emails,
+  now = new Date()
+) => {
+  ensureValidObjectId(subscriptionId);
+
+  if (!Array.isArray(emails) || emails.length === 0) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'יש לספק כתובת דוא"ל אחת לפחות'
+    );
+  }
+
+  const subscription = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+  if (!subscription) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+
+  if (extractIdString(subscription.ownerUserId) !== String(ownerUserId)) {
+    throw new AppError(
+      403,
+      'NOT_SUBSCRIPTION_OWNER',
+      'רק בעל המנוי רשאי להזמין משתתפים'
+    );
+  }
+
+  if (subscription.status === 'Canceled') {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'לא ניתן להוסיף משתתפים למנוי שבוטל'
+    );
+  }
+
+  const ownerUser = await userRepository.findUserById(ownerUserId);
+  if (!ownerUser) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'משתמש אחראי לא נמצא');
+  }
+
+  const ownerEmailNormalized = ownerUser.email.trim().toLowerCase();
+  const normalizedEmails = [
+    ...new Set(
+      emails
+        .filter((email) => typeof email === 'string' && email.trim().length > 0)
+        .map((email) => email.trim().toLowerCase())
+    ),
+  ];
+
+  if (normalizedEmails.length === 0) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'יש לספק כתובת דוא"ל תקינה אחת לפחות'
+    );
+  }
+
+  const existingParticipants = Array.isArray(subscription.participants)
+    ? subscription.participants
+    : [];
+  const existingEmailSet = new Set(
+    existingParticipants.map((p) => p.email.trim().toLowerCase())
+  );
+
+  for (const email of normalizedEmails) {
+    if (email === ownerEmailNormalized || existingEmailSet.has(email)) {
+      throw new AppError(
+        409,
+        'PARTICIPANT_ALREADY_EXISTS',
+        `המשתתף עם כתובת הדוא"ל ${email} כבר קיים במנוי`
+      );
+    }
+  }
+
+  const participantsToAdd = [];
+
+  // If converting a personal subscription into a shared one, include the owner first
+  if (existingParticipants.length === 0) {
+    participantsToAdd.push({
+      userId: ownerUser._id,
+      email: ownerEmailNormalized,
+      invitationStatus: 'Accepted',
+      paymentStatus: 'Unpaid',
+      paidAt: null,
+    });
+  }
+
+  for (const email of normalizedEmails) {
+    const invitedUser = await userRepository.findUserByEmail(email);
+    participantsToAdd.push({
+      userId: invitedUser ? invitedUser._id : null,
+      email,
+      invitationStatus: 'Pending',
+      paymentStatus: 'Unpaid',
+      paidAt: null,
+    });
+  }
+
+  const updatedPopulated = await subscriptionRepository.addParticipants(
+    subscriptionId,
+    participantsToAdd
+  );
+
+  const { getActiveBillingTerms } = require('../subscriptions/subscription.service');
+  const activeTerms = getActiveBillingTerms(updatedPopulated, now);
+  const totalActivePrice = roundAmount(activeTerms.price);
+  const splitParticipants = buildNormalizedParticipantsWithSplit(
+    updatedPopulated,
+    totalActivePrice
+  );
+
+  const acceptedParticipantsCount = splitParticipants.filter(
+    (p) => p.userId !== null && p.invitationStatus === 'Accepted'
+  ).length;
+
+  return {
+    subscriptionId: extractIdString(updatedPopulated._id),
+    totalActivePrice,
+    acceptedParticipantsCount,
+    participants: splitParticipants,
+  };
+};
+
+const removeParticipant = async (
+  subscriptionId,
+  callerUserId,
+  identifier,
+  now = new Date()
+) => {
+  ensureValidObjectId(subscriptionId);
+
+  const subscription = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+  if (!subscription) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+
+  let decodedIdentifier = String(identifier || '').trim();
+  try {
+    decodedIdentifier = decodeURIComponent(decodedIdentifier).trim();
+  } catch (_err) {
+    // Keep already-decoded identifier
+  }
+
+  if (!decodedIdentifier) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'מזהה משתתף נדרש');
+  }
+
+  const participants = Array.isArray(subscription.participants)
+    ? subscription.participants
+    : [];
+
+  const isObjectId = mongoose.Types.ObjectId.isValid(decodedIdentifier);
+  const targetParticipant = participants.find((p) => {
+    if (isObjectId) {
+      return extractIdString(p.userId) === decodedIdentifier;
+    }
+    return p.email.trim().toLowerCase() === decodedIdentifier.toLowerCase();
+  });
+
+  if (!targetParticipant) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המשתתף המבוקש לא נמצא במנוי'
+    );
+  }
+
+  const ownerIdStr = extractIdString(subscription.ownerUserId);
+  const callerIdStr = String(callerUserId);
+  const targetUserIdStr = extractIdString(targetParticipant.userId);
+
+  const isCallerOwner = ownerIdStr === callerIdStr;
+  const isCallerSelf =
+    targetUserIdStr !== null && targetUserIdStr === callerIdStr;
+
+  if (!isCallerOwner && !isCallerSelf) {
+    throw new AppError(
+      403,
+      'FORBIDDEN',
+      'אין לך הרשאה להסיר משתתף זה מהמנוי'
+    );
+  }
+
+  const isTargetOwner =
+    targetUserIdStr !== null && targetUserIdStr === ownerIdStr;
+
+  if (isTargetOwner) {
+    throw new AppError(
+      422,
+      'OWNER_CANNOT_LEAVE',
+      'בעל המנוי אינו יכול להסיר את עצמו; עליו לבטל או למחוק את המנוי'
+    );
+  }
+
+  const repoIdentifier = targetUserIdStr
+    ? { userId: targetUserIdStr }
+    : { email: targetParticipant.email };
+
+  await subscriptionRepository.removeParticipant(
+    subscriptionId,
+    repoIdentifier
+  );
+
+  const updatedPopulated = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+
+  return formatSharedSubscriptionResponse(updatedPopulated, callerUserId, now);
+};
+
+const respondToInvitation = async (
+  subscriptionId,
+  userId,
+  action,
+  now = new Date()
+) => {
+  ensureValidObjectId(subscriptionId);
+
+  if (!['accept', 'decline'].includes(action)) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'הפעולה חייבת להיות accept או decline'
+    );
+  }
+
+  const subscription = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+  if (!subscription) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+
+  const userIdStr = String(userId);
+  const participants = Array.isArray(subscription.participants)
+    ? subscription.participants
+    : [];
+
+  const participant = participants.find(
+    (p) => extractIdString(p.userId) === userIdStr
+  );
+
+  if (!participant) {
+    throw new AppError(
+      403,
+      'NOT_PARTICIPANT',
+      'אינך רשום כמשתתף מוזמן במנוי זה'
+    );
+  }
+
+  const isOwner = extractIdString(subscription.ownerUserId) === userIdStr;
+  if (isOwner && action === 'decline') {
+    throw new AppError(
+      422,
+      'OWNER_CANNOT_LEAVE',
+      'בעל המנוי אינו יכול לדחות או לצאת ממנוי שבבעלותו'
+    );
+  }
+
+  if (participant.invitationStatus !== 'Pending') {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'הזמנה זו כבר אושרה בעבר'
+    );
+  }
+
+  if (action === 'decline') {
+    return removeParticipant(subscriptionId, userIdStr, userIdStr, now);
+  }
+
+  await subscriptionRepository.updateParticipant(
+    subscriptionId,
+    { userId: userIdStr },
+    { invitationStatus: 'Accepted' }
+  );
+
+  const updatedPopulated = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+
+  return formatSharedSubscriptionResponse(updatedPopulated, userId, now);
+};
+
+const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
+  ensureValidObjectId(subscriptionId);
+
+  if (!['Paid', 'Unpaid'].includes(paymentStatus)) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'סטטוס התשלום חייב להיות Paid או Unpaid'
+    );
+  }
+
+  const subscription = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+  if (!subscription) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+
+  const userIdStr = String(userId);
+  const participants = Array.isArray(subscription.participants)
+    ? subscription.participants
+    : [];
+
+  const participant = participants.find(
+    (p) => extractIdString(p.userId) === userIdStr
+  );
+
+  if (!participant || participant.invitationStatus !== 'Accepted') {
+    throw new AppError(
+      403,
+      'NOT_PARTICIPANT',
+      'רק משתתף מאושר במנוי רשאי לעדכן סטטוס תשלום'
+    );
+  }
+
+  const paidAt = paymentStatus === 'Paid' ? new Date() : null;
+
+  await subscriptionRepository.updateParticipant(
+    subscriptionId,
+    { userId: userIdStr },
+    { paymentStatus, paidAt }
+  );
+
+  const updatedPopulated = await subscriptionRepository.findSubscriptionById(
+    subscriptionId
+  );
+  const updatedParticipant = updatedPopulated.participants.find(
+    (p) => extractIdString(p.userId) === userIdStr
+  );
+
+  return {
+    subscriptionId: extractIdString(updatedPopulated._id),
+    participant: {
+      userId: extractIdString(updatedParticipant.userId),
+      email: updatedParticipant.email,
+      paymentStatus: updatedParticipant.paymentStatus,
+      paidAt: updatedParticipant.paidAt || null,
+    },
+  };
+};
+
 module.exports = {
-    calculateCostSplit
+  calculateCostSplit,
+  addParticipants,
+  respondToInvitation,
+  updatePaymentStatus,
+  removeParticipant,
 };

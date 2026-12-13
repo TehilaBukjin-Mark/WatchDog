@@ -3,6 +3,7 @@ const { body, param, query, validationResult } = require('express-validator');
 const { authMiddleware } = require('../../middlewares/auth.middleware');
 const { AppError } = require('../../utils/AppError');
 const { subscriptionController } = require('./subscription.controller');
+const sharedSubscriptionRoutes = require('../shared-subscriptions/shared-subscription.routes');
 
 const router = express.Router();
 
@@ -176,6 +177,7 @@ const updateSubscriptionValidation = [
 ];
 
 router.use(authMiddleware);
+router.use('/', sharedSubscriptionRoutes);
 
 router.get(
   '/',
