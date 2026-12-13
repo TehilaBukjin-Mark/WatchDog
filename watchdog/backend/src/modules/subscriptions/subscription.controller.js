@@ -67,14 +67,14 @@ const subscriptionController = {
   }),
 
   deleteSubscription: asyncHandler(async (req, res) => {
-    const result = await subscriptionService.deleteSubscription(
+    await subscriptionService.deleteSubscription(
       req.params.id,
       getUserId(req)
     );
 
     return res.status(200).json({
       success: true,
-      data: result,
+      message: 'המנוי נמחק בהצלחה',
     });
   }),
 };

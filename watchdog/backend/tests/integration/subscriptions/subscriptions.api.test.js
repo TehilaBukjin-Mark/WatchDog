@@ -76,7 +76,7 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
     }
   });
 
-  it('POST creates personal, trial (durationDays), yearly installment, and shared subscriptions', async () => {
+  it('POST creates personal, trial (durationDays with endDate: null), yearly installment, and shared subscriptions', async () => {
     const sharedRes = await fetch(`${baseUrl}/api/v1/subscriptions`, {
       method: 'POST',
       headers: {
@@ -116,12 +116,14 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
         offer: {
           type: 'freeTrial',
           durationDays: 14,
+          endDate: null,
         },
       }),
     });
     const trialBody = await trialRes.json();
     assert.equal(trialRes.status, 201);
     assert.equal(trialBody.data.status, 'Trial');
+    assert.ok(trialBody.data.offer.endDate);
     assert.equal(trialBody.data.totalActivePrice, 0);
     assert.equal(trialBody.data.currentMonthExpectedILS, 0);
 
@@ -149,9 +151,26 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
       yearlyBody.data.currentMonthExpectedILS,
       Number((expectedAnnualIls / 12).toFixed(2))
     );
+
+    const invalidInstallmentsRes = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({
+        name: 'Invalid Annual Plan',
+        price: 240,
+        currency: 'ILS',
+        frequency: 'yearly',
+        installmentsCount: 15,
+        originalBillingDate: '2026-06-15T00:00:00.000Z',
+      }),
+    });
+    assert.equal(invalidInstallmentsRes.status, 400);
   });
 
-  it('GET /subscriptions returns user subscriptions and accurate meta.summary', async () => {
+  it('GET /subscriptions returns user subscriptions and accurate meta.summary (excluding future starts and counting expired trials)', async () => {
     await fetch(`${baseUrl}/api/v1/subscriptions`, {
       method: 'POST',
       headers: {
@@ -167,19 +186,36 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
       }),
     });
 
+    // Future subscription starting next year should not inflate current month summary
+    const nextYearDate = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 2, 10));
+    await fetch(`${baseUrl}/api/v1/subscriptions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({
+        name: 'Future Cloud',
+        price: 50,
+        currency: 'ILS',
+        frequency: 'monthly',
+        originalBillingDate: nextYearDate.toISOString(),
+      }),
+    });
+
     const listRes = await fetch(`${baseUrl}/api/v1/subscriptions`, {
       headers: { Authorization: `Bearer ${ownerToken}` },
     });
     const listBody = await listRes.json();
 
     assert.equal(listRes.status, 200);
-    assert.equal(listBody.data.subscriptions.length, 1);
+    assert.equal(listBody.data.subscriptions.length, 2);
     assert.equal(
       listBody.meta.summary.totalExpectedILS,
       Number((10 * env.usdToIlsRate).toFixed(2))
     );
     assert.equal(listBody.meta.summary.exchangeRateUsdToIls, env.usdToIlsRate);
-    assert.equal(listBody.meta.summary.counts.active, 1);
+    assert.equal(listBody.meta.summary.counts.active, 2);
   });
 
   it('GET /subscriptions/:id allows Pending invited participant but blocks outsider with 403', async () => {
@@ -266,7 +302,7 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
     assert.equal(putBody.data.participants.length, 2);
   });
 
-  it('PATCH /subscriptions/:id/cancel marks status Canceled with canceledAt without deleting, and DELETE removes it', async () => {
+  it('PATCH /subscriptions/:id/cancel marks status Canceled with canceledAt without deleting, and DELETE matches API contract response', async () => {
     const createRes = await fetch(`${baseUrl}/api/v1/subscriptions`, {
       method: 'POST',
       headers: {
@@ -315,7 +351,14 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
         headers: { Authorization: `Bearer ${ownerToken}` },
       }
     );
+    const deleteBody = await deleteRes.json();
     assert.equal(deleteRes.status, 200);
+    assert.deepEqual(deleteBody, {
+      success: true,
+      message: 'המנוי נמחק בהצלחה',
+    });
+    assert.equal('data' in deleteBody, false);
+
     const deletedInDb = await Subscription.findById(created._id);
     assert.equal(deletedInDb, null);
   });

@@ -23,6 +23,7 @@ const VALID_CATEGORIES = [
 
 const VALID_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly', 'biennial'];
 const VALID_CURRENCIES = ['ILS', 'USD'];
+const MAX_YEARLY_INSTALLMENTS = 12;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const ALLOWED_UPDATE_FIELDS = [
@@ -135,7 +136,7 @@ const computeInitialNextBillingDate = (
 
 /**
  * Returns active { price, currency, frequency } for a subscription at targetDate,
- * accounting for Trial (price 0), Introductory offer terms, or regular Active terms.
+ * accounting for offer start/end boundaries, Trial (price 0), Introductory terms, or regular terms.
  */
 const getActiveBillingTerms = (subscription, targetDate = new Date()) => {
   const target = toValidDate(targetDate, 'targetDate');
@@ -150,7 +151,16 @@ const getActiveBillingTerms = (subscription, targetDate = new Date()) => {
     return regularTerms;
   }
 
-  const offerEnd = offer.endDate ? new Date(offer.endDate) : null;
+  const offerStart = offer.startDate
+    ? toValidDate(offer.startDate, 'offer.startDate')
+    : null;
+  if (offerStart && target.getTime() < offerStart.getTime()) {
+    return regularTerms;
+  }
+
+  const offerEnd = offer.endDate
+    ? toValidDate(offer.endDate, 'offer.endDate')
+    : null;
   const isOfferExpired = offerEnd && target.getTime() > offerEnd.getTime();
   if (isOfferExpired) {
     return regularTerms;
@@ -287,6 +297,14 @@ const validateInstallmentsRule = (frequency, installmentsCount) => {
       'פריסת תשלומים חודשיים (installmentsCount > 1) נתמכת רק במנוי שנתי (yearly)'
     );
   }
+
+  if (frequency === 'yearly' && installmentsCount > MAX_YEARLY_INSTALLMENTS) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      `פריסת תשלומים במנוי שנתי מוגבלת לעד ${MAX_YEARLY_INSTALLMENTS} תשלומים חודשיים`
+    );
+  }
 };
 
 const countOccurrencesInCurrentMonth = (subscription, frequency, now) => {
@@ -343,11 +361,16 @@ const calculateCurrentMonthExpectedILS = (
   personalShareILS,
   now = new Date()
 ) => {
-  if (
-    subscription.status === 'Canceled' ||
-    subscription.status === 'Trial' ||
-    personalShareILS <= 0
-  ) {
+  if (subscription.status === 'Canceled' || personalShareILS <= 0) {
+    return 0;
+  }
+
+  const anchor = toValidDate(subscription.originalBillingDate, 'originalBillingDate');
+  const monthsDiff =
+    (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
+    (now.getUTCMonth() - anchor.getUTCMonth());
+
+  if (monthsDiff < 0) {
     return 0;
   }
 
@@ -359,15 +382,6 @@ const calculateCurrentMonthExpectedILS = (
   }
 
   if (frequency === 'yearly' && installmentsCount > 1) {
-    const anchor = new Date(subscription.originalBillingDate);
-    const monthsDiff =
-      (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
-      (now.getUTCMonth() - anchor.getUTCMonth());
-
-    if (monthsDiff < 0) {
-      return 0;
-    }
-
     const monthInBillingYear = monthsDiff % 12;
     if (monthInBillingYear >= installmentsCount) {
       return 0;
@@ -992,4 +1006,6 @@ module.exports = {
   subscriptionService,
   calculateNextBillingDate,
   getActiveBillingTerms,
+  calculateCurrentMonthExpectedILS,
+  validateInstallmentsRule,
 };

@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const {
   calculateNextBillingDate,
   getActiveBillingTerms,
+  calculateCurrentMonthExpectedILS,
+  validateInstallmentsRule,
 } = require('../../../src/modules/subscriptions/subscription.service');
 const { convertToILS, getUsdToIlsRate } = require('../../../src/utils/currency');
 
@@ -47,7 +49,7 @@ describe('Subscriptions Helpers - Unit Tests (Issue 3.1)', () => {
   });
 
   describe('getActiveBillingTerms', () => {
-    it('returns price 0 during active Trial and regular price after trial ends', () => {
+    it('returns regular terms before Trial starts, price 0 during Trial, and regular terms after Trial ends', () => {
       const sub = {
         price: 49.9,
         currency: 'ILS',
@@ -55,24 +57,32 @@ describe('Subscriptions Helpers - Unit Tests (Issue 3.1)', () => {
         status: 'Trial',
         offer: {
           type: 'freeTrial',
-          startDate: new Date('2026-12-01T00:00:00.000Z'),
+          startDate: new Date('2026-12-05T00:00:00.000Z'),
           endDate: new Date('2026-12-15T00:00:00.000Z'),
           price: 0,
         },
       };
 
+      // Before offer start date -> regular terms
+      assert.deepEqual(
+        getActiveBillingTerms(sub, new Date('2026-12-01T00:00:00.000Z')),
+        { price: 49.9, currency: 'ILS', frequency: 'monthly' }
+      );
+
+      // During offer period -> price 0
       assert.deepEqual(
         getActiveBillingTerms(sub, new Date('2026-12-10T00:00:00.000Z')),
         { price: 0, currency: 'ILS', frequency: 'monthly' }
       );
 
+      // After offer end date -> regular terms
       assert.deepEqual(
         getActiveBillingTerms(sub, new Date('2026-12-20T00:00:00.000Z')),
         { price: 49.9, currency: 'ILS', frequency: 'monthly' }
       );
     });
 
-    it('returns Introductory offer price/currency/frequency while offer is active', () => {
+    it('returns regular terms before Introductory offer starts, intro terms during offer, and regular terms after', () => {
       const sub = {
         price: 20,
         currency: 'USD',
@@ -80,7 +90,7 @@ describe('Subscriptions Helpers - Unit Tests (Issue 3.1)', () => {
         status: 'Introductory',
         offer: {
           type: 'introductoryPrice',
-          startDate: new Date('2026-12-01T00:00:00.000Z'),
+          startDate: new Date('2026-12-05T00:00:00.000Z'),
           endDate: new Date('2027-03-01T00:00:00.000Z'),
           price: 5,
           currency: 'USD',
@@ -89,8 +99,86 @@ describe('Subscriptions Helpers - Unit Tests (Issue 3.1)', () => {
       };
 
       assert.deepEqual(
+        getActiveBillingTerms(sub, new Date('2026-12-01T00:00:00.000Z')),
+        { price: 20, currency: 'USD', frequency: 'yearly' }
+      );
+
+      assert.deepEqual(
         getActiveBillingTerms(sub, new Date('2026-12-10T00:00:00.000Z')),
         { price: 5, currency: 'USD', frequency: 'monthly' }
+      );
+
+      assert.deepEqual(
+        getActiveBillingTerms(sub, new Date('2027-03-05T00:00:00.000Z')),
+        { price: 20, currency: 'USD', frequency: 'yearly' }
+      );
+    });
+  });
+
+  describe('calculateCurrentMonthExpectedILS & validateInstallmentsRule', () => {
+    it('calculates regular expense when stored status is still Trial after offer endDate (regression)', () => {
+      const expiredTrialSub = {
+        price: 49.9,
+        currency: 'ILS',
+        frequency: 'monthly',
+        installmentsCount: 1,
+        status: 'Trial',
+        originalBillingDate: new Date('2026-11-01T00:00:00.000Z'),
+        nextBillingDate: new Date('2026-12-15T00:00:00.000Z'),
+        offer: {
+          type: 'freeTrial',
+          startDate: new Date('2026-11-01T00:00:00.000Z'),
+          endDate: new Date('2026-11-15T00:00:00.000Z'),
+          price: 0,
+        },
+      };
+
+      const now = new Date('2026-12-13T00:00:00.000Z');
+      const activeTerms = getActiveBillingTerms(expiredTrialSub, now);
+      const expected = calculateCurrentMonthExpectedILS(
+        expiredTrialSub,
+        activeTerms,
+        49.9,
+        now
+      );
+
+      assert.equal(expected, 49.9);
+    });
+
+    it('excludes subscriptions starting in a future month from current month expected expenses (regression)', () => {
+      const futureSub = {
+        price: 60,
+        currency: 'ILS',
+        frequency: 'monthly',
+        installmentsCount: 1,
+        status: 'Active',
+        originalBillingDate: new Date('2027-01-10T00:00:00.000Z'),
+        nextBillingDate: new Date('2027-01-10T00:00:00.000Z'),
+        offer: null,
+      };
+
+      const now = new Date('2026-12-13T00:00:00.000Z');
+      const activeTerms = getActiveBillingTerms(futureSub, now);
+      const expected = calculateCurrentMonthExpectedILS(
+        futureSub,
+        activeTerms,
+        60,
+        now
+      );
+
+      assert.equal(expected, 0);
+    });
+
+    it('enforces yearly installments within 1..12 and rejects installments > 12', () => {
+      assert.doesNotThrow(() => validateInstallmentsRule('yearly', 12));
+      assert.doesNotThrow(() => validateInstallmentsRule('yearly', 6));
+      assert.throws(
+        () => validateInstallmentsRule('yearly', 13),
+        (err) => err.code === 'VALIDATION_ERROR'
+      );
+      assert.throws(
+        () => validateInstallmentsRule('monthly', 3),
+        (err) => err.code === 'VALIDATION_ERROR'
       );
     });
   });

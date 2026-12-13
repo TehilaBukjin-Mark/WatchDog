@@ -69,7 +69,7 @@ const offerValidation = [
     .withMessage('offer.startDate חייב להיות תאריך תקין'),
   body('offer.endDate')
     .if(body('offer').isObject())
-    .optional()
+    .optional({ nullable: true })
     .isISO8601()
     .withMessage('offer.endDate חייב להיות תאריך תקין'),
   body('offer.durationDays')
@@ -120,8 +120,8 @@ const createSubscriptionValidation = [
     .withMessage('תדירות חיוב לא תקינה'),
   body('installmentsCount')
     .optional()
-    .isInt({ min: 1 })
-    .withMessage('installmentsCount חייב להיות מספר שלם גדול או שווה ל-1'),
+    .isInt({ min: 1, max: 12 })
+    .withMessage('installmentsCount חייב להיות מספר שלם בין 1 ל-12'),
   body('originalBillingDate')
     .isISO8601()
     .withMessage('תאריך חיוב מקורי חייב להיות בפורמט ISO 8601'),
@@ -166,8 +166,8 @@ const updateSubscriptionValidation = [
     .withMessage('תדירות חיוב לא תקינה'),
   body('installmentsCount')
     .optional()
-    .isInt({ min: 1 })
-    .withMessage('installmentsCount חייב להיות מספר שלם גדול או שווה ל-1'),
+    .isInt({ min: 1, max: 12 })
+    .withMessage('installmentsCount חייב להיות מספר שלם בין 1 ל-12'),
   body('originalBillingDate')
     .optional()
     .isISO8601()
