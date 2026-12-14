@@ -5,6 +5,7 @@ import mockClient, {
     setMockSubscriptionState
 } from '../../src/mocks/mockClient.js';
 import {
+    formatCurrency,
     filterAndSortSubscriptions,
     buildCategoryChartData,
     buildStatusChartData
@@ -13,6 +14,17 @@ import {
 describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
     beforeEach(() => {
         resetMockStore();
+    });
+
+    it('formats valid zero currency values and returns placeholder for missing or invalid amounts', () => {
+        assert.equal(formatCurrency(0, 'ILS'), '₪0.00');
+        assert.equal(formatCurrency(0, 'USD'), '$0.00');
+        assert.equal(formatCurrency(23.3, 'ILS'), '₪23.30');
+        assert.equal(formatCurrency(null, 'ILS'), '—');
+        assert.equal(formatCurrency(undefined, 'ILS'), '—');
+        assert.equal(formatCurrency('', 'ILS'), '—');
+        assert.equal(formatCurrency('   ', 'USD'), '—');
+        assert.equal(formatCurrency(Number.NaN, 'ILS'), '—');
     });
 
     it('filters locally by search query, status, category, and shared/personal ownership', async () => {
@@ -28,13 +40,20 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(canceledOnly[0].name, 'Disney+');
 
         const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
-        assert.equal(sharedOnly.length, 1);
+        assert.equal(sharedOnly.length, 2);
         assert.equal(sharedOnly[0].isShared, true);
+        assert.equal(sharedOnly[0].isOwner, true);
         assert.equal(sharedOnly[0].personalShare, 23.3);
         assert.equal(sharedOnly[0].totalActivePrice, 69.9);
+        assert.equal(sharedOnly[1].name, 'Spotify Family');
+        assert.equal(sharedOnly[1].isOwner, false);
+
+        const personalOnly = filterAndSortSubscriptions(subs, { ownership: 'PERSONAL' });
+        assert.equal(personalOnly.length, 5);
+        assert.ok(personalOnly.every((s) => s.isShared === false));
     });
 
-    it('sorts subscriptions locally by monthly expected ILS cost and by name', async () => {
+    it('sorts subscriptions locally and keeps missing billing dates and Canceled items at the bottom', async () => {
         const res = await mockClient.get('/subscriptions');
         const subs = res.data.subscriptions;
 
@@ -44,12 +63,47 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         });
         assert.equal(byCostDesc[0].name, 'Adobe Creative Cloud');
         assert.equal(byCostDesc[1].name, 'JetBrains All Products');
+        assert.equal(byCostDesc[byCostDesc.length - 1].name, 'Disney+');
+
+        const byCostAsc = filterAndSortSubscriptions(subs, {
+            sortBy: 'currentMonthExpectedILS',
+            sortOrder: 'asc'
+        });
+        assert.equal(byCostAsc[0].name, 'Apple TV+');
+        assert.equal(byCostAsc[byCostAsc.length - 1].name, 'Disney+');
 
         const byNameAsc = filterAndSortSubscriptions(subs, {
             sortBy: 'name',
             sortOrder: 'asc'
         });
         assert.equal(byNameAsc[0].name, 'Adobe Creative Cloud');
+        assert.equal(byNameAsc[byNameAsc.length - 1].name, 'Disney+');
+
+        const edgeItems = [
+            { _id: '1', name: 'A-Canceled', status: 'Canceled', nextBillingDate: '2026-01-01T00:00:00.000Z', currentMonthExpectedILS: 0 },
+            { _id: '2', name: 'NoDate', status: 'Active', nextBillingDate: null, currentMonthExpectedILS: 20 },
+            { _id: '3', name: 'InvalidDate', status: 'Active', nextBillingDate: 'invalid-date', currentMonthExpectedILS: 30 },
+            { _id: '4', name: 'Early', status: 'Active', nextBillingDate: '2026-12-10T00:00:00.000Z', currentMonthExpectedILS: 10 },
+            { _id: '5', name: 'Late', status: 'Active', nextBillingDate: '2027-01-10T00:00:00.000Z', currentMonthExpectedILS: 40 }
+        ];
+
+        const billingAsc = filterAndSortSubscriptions(edgeItems, {
+            sortBy: 'nextBillingDate',
+            sortOrder: 'asc'
+        });
+        assert.deepEqual(
+            billingAsc.map((s) => s.name),
+            ['Early', 'Late', 'NoDate', 'InvalidDate', 'A-Canceled']
+        );
+
+        const billingDesc = filterAndSortSubscriptions(edgeItems, {
+            sortBy: 'nextBillingDate',
+            sortOrder: 'desc'
+        });
+        assert.deepEqual(
+            billingDesc.map((s) => s.name),
+            ['Late', 'Early', 'NoDate', 'InvalidDate', 'A-Canceled']
+        );
     });
 
     it('computes minimal category and status chart aggregations locally from API fields', async () => {
@@ -59,17 +113,46 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         const categoryChart = buildCategoryChartData(subs);
         assert.equal(categoryChart[0].category, 'Software');
         assert.equal(categoryChart[0].amountILS, 145.96);
+        assert.ok(categoryChart.some((c) => c.category === 'Music' && c.amountILS === 19.95));
 
         const statusChart = buildStatusChartData(subs);
         const activeStat = statusChart.find((s) => s.status === 'Active');
         const canceledStat = statusChart.find((s) => s.status === 'Canceled');
-        assert.equal(activeStat.count, 3);
+        assert.equal(activeStat.count, 4);
         assert.equal(canceledStat.count, 1);
     });
 
-    it('supports full CRUD, Trial/Introductory, yearly installments, Cancel and summary updates in mockClient', async () => {
+    it('enforces API contract (participants only on :id) and owner permissions on shared subscriptions', async () => {
+        const listRes = await mockClient.get('/subscriptions');
+        for (const sub of listRes.data.subscriptions) {
+            assert.equal(Object.hasOwn(sub, 'participants'), false);
+        }
+
+        const memberSharedId = '674f20001122334455667794';
+        const detailRes = await mockClient.get(`/subscriptions/${memberSharedId}`);
+        assert.equal(detailRes.data.isOwner, false);
+        assert.equal(Array.isArray(detailRes.data.participants), true);
+        assert.equal(detailRes.data.participants.length, 2);
+
+        await assert.rejects(
+            () => mockClient.put(`/subscriptions/${memberSharedId}`, { name: 'Hacked' }),
+            (err) => err.status === 403 && err.error.code === 'NOT_SUBSCRIPTION_OWNER'
+        );
+
+        await assert.rejects(
+            () => mockClient.patch(`/subscriptions/${memberSharedId}/cancel`),
+            (err) => err.status === 403 && err.error.code === 'NOT_SUBSCRIPTION_OWNER'
+        );
+
+        await assert.rejects(
+            () => mockClient.delete(`/subscriptions/${memberSharedId}`),
+            (err) => err.status === 403 && err.error.code === 'NOT_SUBSCRIPTION_OWNER'
+        );
+    });
+
+    it('supports full CRUD, Trial/Introductory, yearly installments, Cancel and dynamic summary updates in mockClient', async () => {
         const initial = await mockClient.get('/subscriptions');
-        assert.equal(initial.meta.summary.totalExpectedILS, 181.16);
+        assert.equal(initial.meta.summary.totalExpectedILS, 201.11);
 
         const createdRes = await mockClient.post('/subscriptions', {
             name: '1Password Families',
@@ -85,8 +168,8 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(createdRes.data.currentMonthExpectedILS, 5);
 
         const afterCreate = await mockClient.get('/subscriptions');
-        assert.equal(afterCreate.meta.summary.totalExpectedILS, 186.16);
-        assert.equal(afterCreate.meta.summary.counts.active, 4);
+        assert.equal(afterCreate.meta.summary.totalExpectedILS, 206.11);
+        assert.equal(afterCreate.meta.summary.counts.active, 5);
 
         const updatedRes = await mockClient.put(`/subscriptions/${createdRes.data._id}`, {
             name: '1Password Pro',
@@ -95,11 +178,18 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(updatedRes.data.name, '1Password Pro');
         assert.equal(updatedRes.data.currentMonthExpectedILS, 10);
 
+        const afterUpdate = await mockClient.get('/subscriptions');
+        assert.equal(afterUpdate.meta.summary.totalExpectedILS, 211.11);
+
         const canceledRes = await mockClient.patch(
             `/subscriptions/${createdRes.data._id}/cancel`
         );
         assert.equal(canceledRes.data.status, 'Canceled');
         assert.equal(canceledRes.data.currentMonthExpectedILS, 0);
+
+        const afterCancel = await mockClient.get('/subscriptions');
+        assert.equal(afterCancel.meta.summary.totalExpectedILS, 201.11);
+        assert.equal(afterCancel.meta.summary.counts.canceled, 2);
 
         const deletedRes = await mockClient.delete(`/subscriptions/${createdRes.data._id}`);
         assert.deepEqual(deletedRes, {
@@ -108,7 +198,8 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         });
 
         const afterDelete = await mockClient.get('/subscriptions');
-        assert.equal(afterDelete.meta.summary.totalExpectedILS, 181.16);
+        assert.equal(afterDelete.meta.summary.totalExpectedILS, 201.11);
+        assert.equal(afterDelete.meta.summary.counts.canceled, 1);
     });
 
     it('supports empty and error state simulations and query params in mockClient', async () => {

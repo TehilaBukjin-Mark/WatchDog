@@ -43,8 +43,20 @@ export const STATUS_COLORS = {
 };
 
 export const formatCurrency = (amount, currency = 'ILS') => {
+    if (
+        amount === null ||
+        amount === undefined ||
+        (typeof amount === 'string' && amount.trim() === '')
+    ) {
+        return '—';
+    }
+
     const numeric = Number(amount);
-    const safeAmount = Number.isFinite(numeric) ? numeric : 0;
+    if (!Number.isFinite(numeric)) {
+        return '—';
+    }
+
+    const safeAmount = Object.is(numeric, -0) ? 0 : numeric;
     const symbol = currency === 'USD' ? '$' : '₪';
     return `${symbol}${safeAmount.toFixed(2)}`;
 };
@@ -79,6 +91,14 @@ export const toDateInputValue = (isoString) => {
 export const getFrequencyLabel = (frequency) => {
     const found = SUBSCRIPTION_FREQUENCIES.find((item) => item.value === frequency);
     return found ? found.label : frequency;
+};
+
+const getValidTimestamp = (value) => {
+    if (value === null || value === undefined || value === '') {
+        return null;
+    }
+    const timestamp = new Date(value).getTime();
+    return Number.isFinite(timestamp) ? timestamp : null;
 };
 
 export const filterAndSortSubscriptions = (
@@ -120,6 +140,13 @@ export const filterAndSortSubscriptions = (
     const direction = sortOrder === 'desc' ? -1 : 1;
 
     return [...filtered].sort((a, b) => {
+        // Keep Canceled subscriptions consistently at the bottom across all sort options
+        const aCanceled = a.status === 'Canceled';
+        const bCanceled = b.status === 'Canceled';
+        if (aCanceled !== bCanceled) {
+            return aCanceled ? 1 : -1;
+        }
+
         if (sortBy === 'name') {
             return direction * (a.name || '').localeCompare(b.name || '');
         }
@@ -136,13 +163,21 @@ export const filterAndSortSubscriptions = (
                 ((Number(a.personalShareILS) || 0) - (Number(b.personalShareILS) || 0))
             );
         }
-        // Default: nextBillingDate (keep Canceled items at the bottom when sorting ascending)
-        if (sortBy === 'nextBillingDate' && sortOrder === 'asc') {
-            if (a.status === 'Canceled' && b.status !== 'Canceled') return 1;
-            if (a.status !== 'Canceled' && b.status === 'Canceled') return -1;
+
+        // Default: nextBillingDate — missing/invalid billing dates always appear last
+        const dateA = getValidTimestamp(a.nextBillingDate);
+        const dateB = getValidTimestamp(b.nextBillingDate);
+
+        if (dateA === null && dateB === null) {
+            return 0;
         }
-        const dateA = new Date(a.nextBillingDate || 0).getTime();
-        const dateB = new Date(b.nextBillingDate || 0).getTime();
+        if (dateA === null) {
+            return 1;
+        }
+        if (dateB === null) {
+            return -1;
+        }
+
         return direction * (dateA - dateB);
     });
 };

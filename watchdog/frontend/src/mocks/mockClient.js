@@ -1,16 +1,19 @@
 import {
-    mockSubscriptionsResponse,
+    MOCK_REFERENCE_DATE,
+    MOCK_EXCHANGE_RATE,
+    MOCK_CURRENT_USER_ID,
+    mockSubscriptionDetails,
+    toSubscriptionListItem,
+    computeMockSubscriptionsSummary,
     mockProductsResponse,
     mockNotificationsResponse,
     mockUserResponse
 } from './mockData.js';
 
-const MOCK_RATE = 3.65;
-const MOCK_OWNER_ID = '674f1a2b3c4d5e6f7a8b9c01';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MOCK_SUB_STATE_KEY = 'watchdog_mock_sub_state';
 
-let subscriptionsStore = structuredClone(mockSubscriptionsResponse.data.subscriptions);
+let subscriptionsStore = structuredClone(mockSubscriptionDetails);
 let mockSubscriptionState = 'populated'; // 'populated' | 'empty' | 'error'
 
 const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
@@ -45,31 +48,6 @@ export const setMockSubscriptionState = (state) => {
         throw new Error(`Invalid mock subscription state: ${state}`);
     }
     mockSubscriptionState = state;
-};
-
-const recomputeSummary = (subs) => {
-    const counts = {
-        active: 0,
-        trial: 0,
-        introductory: 0,
-        canceled: 0
-    };
-    let totalExpectedILS = 0;
-
-    for (const sub of subs) {
-        totalExpectedILS += Number(sub.currentMonthExpectedILS || 0);
-        if (sub.status === 'Active') counts.active += 1;
-        else if (sub.status === 'Trial') counts.trial += 1;
-        else if (sub.status === 'Introductory') counts.introductory += 1;
-        else if (sub.status === 'Canceled') counts.canceled += 1;
-    }
-
-    return {
-        month: mockSubscriptionsResponse.meta.summary.month,
-        totalExpectedILS: round2(totalExpectedILS),
-        exchangeRateUsdToIls: MOCK_RATE,
-        counts
-    };
 };
 
 const normalizeMockOffer = (offer, payload) => {
@@ -150,7 +128,7 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
     }
 
     const originalBillingDate =
-        payload.originalBillingDate ?? existing?.originalBillingDate ?? new Date().toISOString();
+        payload.originalBillingDate ?? existing?.originalBillingDate ?? MOCK_REFERENCE_DATE;
 
     const hasOfferField = Object.prototype.hasOwnProperty.call(payload, 'offer');
     const offerInput = hasOfferField ? payload.offer : existing?.offer ?? null;
@@ -174,7 +152,7 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
     if (!existing && Array.isArray(payload.participantEmails) && payload.participantEmails.length > 0) {
         participants = [
             {
-                userId: MOCK_OWNER_ID,
+                userId: MOCK_CURRENT_USER_ID,
                 name: 'Ayala Biton',
                 email: 'ayala@example.com',
                 isOwner: true,
@@ -209,7 +187,9 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
     const activeCurrency = normalizedOffer?.currency || currency;
     const activeFrequency = normalizedOffer?.frequency || frequency;
     const personalShareILS =
-        activeCurrency === 'USD' ? round2(personalShare * MOCK_RATE) : round2(personalShare);
+        activeCurrency === 'USD'
+            ? round2(personalShare * MOCK_EXCHANGE_RATE)
+            : round2(personalShare);
 
     let currentMonthExpectedILS = 0;
     if (status !== 'Canceled' && status !== 'Trial' && personalShareILS > 0) {
@@ -222,7 +202,7 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
 
     return {
         _id: existing?._id || `674f2000${Date.now()}`,
-        ownerUserId: existing?.ownerUserId || MOCK_OWNER_ID,
+        ownerUserId: existing?.ownerUserId || MOCK_CURRENT_USER_ID,
         name: (payload.name ?? existing?.name ?? '').trim(),
         category: payload.category ?? existing?.category ?? 'Other',
         icon: payload.icon ?? existing?.icon ?? null,
@@ -239,19 +219,19 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
         offer: normalizedOffer,
         participants,
         isShared,
-        isOwner: true,
+        isOwner: existing ? Boolean(existing.isOwner) : true,
         acceptedParticipantsCount: acceptedCount,
         totalActivePrice,
         personalShare,
         personalShareILS,
         currentMonthExpectedILS,
         canceledAt: existing?.canceledAt ?? null,
-        createdAt: existing?.createdAt ?? new Date().toISOString()
+        createdAt: existing?.createdAt ?? MOCK_REFERENCE_DATE
     };
 };
 
 export const resetMockStore = () => {
-    subscriptionsStore = structuredClone(mockSubscriptionsResponse.data.subscriptions);
+    subscriptionsStore = structuredClone(mockSubscriptionDetails);
     mockSubscriptionState = 'populated';
 };
 
@@ -278,7 +258,7 @@ const mockClient = {
                 return {
                     success: true,
                     data: { subscriptions: [] },
-                    meta: { summary: recomputeSummary([]) }
+                    meta: { summary: computeMockSubscriptionsSummary([]) }
                 };
             }
 
@@ -301,8 +281,12 @@ const mockClient = {
 
             return {
                 success: true,
-                data: { subscriptions },
-                meta: { summary: recomputeSummary(subscriptions) }
+                data: {
+                    subscriptions: subscriptions.map(toSubscriptionListItem)
+                },
+                meta: {
+                    summary: computeMockSubscriptionsSummary(subscriptions)
+                }
             };
         }
 
@@ -352,6 +336,13 @@ const mockClient = {
             if (idx === -1) {
                 throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
             }
+            if (!subscriptionsStore[idx].isOwner) {
+                throw createMockError(
+                    403,
+                    'NOT_SUBSCRIPTION_OWNER',
+                    'Only the subscription owner can edit this subscription'
+                );
+            }
             if (subscriptionsStore[idx].status === 'Canceled') {
                 throw createMockError(
                     400,
@@ -379,6 +370,13 @@ const mockClient = {
             if (idx === -1) {
                 throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
             }
+            if (!subscriptionsStore[idx].isOwner) {
+                throw createMockError(
+                    403,
+                    'NOT_SUBSCRIPTION_OWNER',
+                    'Only the subscription owner can cancel this subscription'
+                );
+            }
             if (subscriptionsStore[idx].status === 'Canceled') {
                 throw createMockError(
                     400,
@@ -389,7 +387,7 @@ const mockClient = {
             const canceled = {
                 ...subscriptionsStore[idx],
                 status: 'Canceled',
-                canceledAt: new Date().toISOString(),
+                canceledAt: MOCK_REFERENCE_DATE,
                 currentMonthExpectedILS: 0
             };
             subscriptionsStore[idx] = canceled;
@@ -410,6 +408,13 @@ const mockClient = {
             const idx = subscriptionsStore.findIndex((s) => s._id === subIdMatch[1]);
             if (idx === -1) {
                 throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+            }
+            if (!subscriptionsStore[idx].isOwner) {
+                throw createMockError(
+                    403,
+                    'NOT_SUBSCRIPTION_OWNER',
+                    'Only the subscription owner can delete this subscription'
+                );
             }
             subscriptionsStore.splice(idx, 1);
             return {
