@@ -45,6 +45,10 @@ function calculateWarrantyEndDate(purchaseDate, durationValue, durationUnit) {
         Math.min(originalDay, lastDayOfMonth.getUTCDate())
     );
 
+    if (Number.isNaN(endDate.getTime())) {
+        throw new RangeError('Warranty end date is out of range');
+    }
+
     return endDate;
 }
 

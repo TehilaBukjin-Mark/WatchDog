@@ -140,6 +140,20 @@ describe('calculateWarrantyEndDate', () => {
         );
     });
 
+        it('rejects dates that become invalid during month-end calculation', () => {
+        assert.throws(
+            () => calculateWarrantyEndDate(
+                '+275760-08-01',
+                1,
+                'months'
+            ),
+            {
+                name: 'RangeError',
+                message: 'Warranty end date is out of range',
+            }
+        );
+    });
+
     it('does not mutate the original purchase date', () => {
         const purchaseDate = new Date(
             '2026-01-31T15:30:00.000Z'

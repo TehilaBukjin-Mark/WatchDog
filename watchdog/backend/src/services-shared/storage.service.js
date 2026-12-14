@@ -1,3 +1,4 @@
+const { setTimeout: delay } = require('node:timers/promises');
 const env = require('../config/env');
 
 const {
@@ -7,6 +8,9 @@ const {
 const {
     createCloudinaryStorage,
 } = require('./storage/cloudinary.storage');
+
+const MAX_DELETE_ATTEMPTS = 3;
+const DELETE_RETRY_DELAY_MS = 200;
 
 function createStorageService(config = env) {
     switch (config.storageDriver) {
@@ -44,7 +48,29 @@ async function readFile(storageId) {
 }
 
 async function deleteFile(storageId) {
-    return getStorage().deleteFile(storageId);
+    const provider = getStorage();
+
+    for (
+        let attempt = 1;
+        attempt <= MAX_DELETE_ATTEMPTS;
+        attempt++
+    ) {
+        try {
+            return await provider.deleteFile(storageId);
+        } catch (error) {
+            if (
+                error instanceof TypeError ||
+                attempt === MAX_DELETE_ATTEMPTS
+            ) {
+                throw error;
+            }
+
+            // Retry failed deletions with exponential backoff.
+            await delay(
+                DELETE_RETRY_DELAY_MS * 2 ** (attempt - 1)
+            );
+        }
+    }
 }
 
 module.exports = {

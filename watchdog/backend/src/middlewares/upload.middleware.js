@@ -7,6 +7,17 @@ const {
     ALLOWED_MIME_TYPES,
 } = require('../constants/product.constants');
 
+const MAX_FILES_MESSAGE =
+    `A product can contain up to ${MAX_PRODUCT_DOCUMENTS} documents`;
+
+const MALFORMED_MULTIPART_ERRORS = new Set([
+    'Multipart: Boundary not found',
+    'Multipart: Malformed part header',
+    'Malformed part header',
+    'Unexpected end of form',
+    'Unexpected end of file',
+]);
+
 const upload = multer({
     storage: multer.memoryStorage(),
 
@@ -46,7 +57,7 @@ function normalizeUploadError(error) {
                 return new AppError(
                     400,
                     'MAX_FILES_EXCEEDED',
-                    'A product can contain up to 5 documents'
+                    MAX_FILES_MESSAGE
                 );
 
             case 'LIMIT_UNEXPECTED_FILE':
@@ -54,7 +65,7 @@ function normalizeUploadError(error) {
                     return new AppError(
                         400,
                         'MAX_FILES_EXCEEDED',
-                        'A product can contain up to 5 documents'
+                        MAX_FILES_MESSAGE
                     );
                 }
 
@@ -71,6 +82,15 @@ function normalizeUploadError(error) {
                     'Invalid file upload'
                 );
         }
+    }
+
+    // Malformed multipart requests are client errors.
+    if (MALFORMED_MULTIPART_ERRORS.has(error.message)) {
+        return new AppError(
+            400,
+            'VALIDATION_ERROR',
+            'Malformed multipart request'
+        );
     }
 
     console.error('Upload processing failed:', error);

@@ -48,6 +48,9 @@ describe('Storage Environment Configuration', () => {
     it('supports Cloudinary storage configuration', () => {
         const env = loadEnv({
             STORAGE_DRIVER: 'cloudinary',
+            CLOUDINARY_CLOUD_NAME: 'test-cloud',
+            CLOUDINARY_API_KEY: 'test-key',
+            CLOUDINARY_API_SECRET: 'test-secret',
         });
 
         assert.equal(env.storageDriver, 'cloudinary');

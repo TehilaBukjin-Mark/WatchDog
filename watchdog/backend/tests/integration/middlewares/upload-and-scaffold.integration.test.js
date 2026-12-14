@@ -120,4 +120,49 @@ describe('Upload Middleware & Issue 1.5 Routers - HTTP Integration', () => {
     assert.equal(body.data.userId, '674f1a2b3c4d5e6f7a8b9c01');
     assert.equal(body.data.routerMounted, true);
   });
+
+
+    it('returns 400 VALIDATION_ERROR when multipart boundary is missing', async () => {
+    const res = await fetch(`${baseUrl}/test-upload`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      body: 'invalid multipart content',
+    });
+
+    const body = await res.json();
+
+    assert.equal(res.status, 400);
+    assert.equal(body.success, false);
+    assert.equal(body.error.code, 'VALIDATION_ERROR');
+    assert.equal(body.error.message, 'Malformed multipart request');
+  });
+
+  it('returns 400 VALIDATION_ERROR when multipart body is incomplete', async () => {
+    const boundary = 'watchdog-test-boundary';
+
+    const incompleteBody = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="files"; filename="test.png"',
+      'Content-Type: image/png',
+      '',
+      'incomplete file content',
+    ].join('\r\n');
+
+    const res = await fetch(`${baseUrl}/test-upload`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+      },
+      body: incompleteBody,
+    });
+
+    const body = await res.json();
+
+    assert.equal(res.status, 400);
+    assert.equal(body.success, false);
+    assert.equal(body.error.code, 'VALIDATION_ERROR');
+    assert.equal(body.error.message, 'Malformed multipart request');
+  });
 });
