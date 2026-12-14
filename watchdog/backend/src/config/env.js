@@ -9,14 +9,27 @@ if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process
 {
     throw new Error('A secure JWT_SECRET is required in production');
 }
-
-
 const parsedRate = Number(process.env.USD_TO_ILS_RATE);
+
 const storageDriver = process.env.STORAGE_DRIVER || 'local';
 
+// Validate storage driver
 if (!['local', 'cloudinary'].includes(storageDriver)) {
     throw new Error('Invalid STORAGE_DRIVER');
 }
+
+// Validate Cloudinary configuration
+if (storageDriver === 'cloudinary') {
+    if (
+        !process.env.CLOUDINARY_CLOUD_NAME ||
+        !process.env.CLOUDINARY_API_KEY ||
+        !process.env.CLOUDINARY_API_SECRET
+    ) {
+        throw new Error('Missing Cloudinary configuration');
+    }
+}
+
+
 module.exports = {
 nodeEnv: process.env.NODE_ENV || 'development',
 port: Number(process.env.PORT) || 5000,
