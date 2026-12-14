@@ -5,6 +5,7 @@ const authRoutes = require('./modules/auth/auth.routes');
 const userRoutes = require('./modules/users/user.routes');
 const subscriptionRoutes = require('./modules/subscriptions/subscription.routes');
 const productRoutes = require('./modules/products/product.routes');
+const notificationRoutes = require('./modules/notifications/notification.routes');
 const { errorMiddleware } = require('./middlewares/error.middleware');
 const { AppError } = require('./utils/AppError');
 const app = express();
@@ -24,6 +25,7 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/subscriptions', subscriptionRoutes);
 app.use('/api/v1/products', productRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 
 app.use((req, res, next) => {
   return next(new AppError(

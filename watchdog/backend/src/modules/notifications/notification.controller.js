@@ -1,18 +1,63 @@
+const { asyncHandler } = require('../../utils/asyncHandler');
+const notificationService = require('./notification.service');
 
-// Notifications controller skeleton.
-// Full implementation will be added in Issue 3.4.
+const listNotifications = asyncHandler(async (req, res) => {
+    const notifications = await notificationService.listNotifications(
+        req.user._id
+    );
 
-async function listNotifications(req, res, next) {
-    // TODO: Handle notifications retrieval.
-}
+    const formattedNotifications = notifications.map((notification) => ({
+        _id: notification._id,
+        type: notification.type,
+        title: notification.title,
+        message: notification.message,
+        relatedEntityId: notification.relatedEntityId,
+        relatedEntityType: notification.relatedEntityType,
+        emailSent: notification.emailSent,
+        createdAt: notification.createdAt
+    }));
 
-async function deleteNotification(req, res, next) {
-    // TODO: Handle deletion of a specific notification.
-}
+    return res.status(200).json({
+        success: true,
+        data: {
+            notifications: formattedNotifications
+        },
+        meta: {
+            totalCount: formattedNotifications.length
+        }
+    });
+});
 
-async function deleteAllNotifications(req, res, next) {
-    // TODO: Handle deletion of all user notifications.
-}
+const deleteNotification = asyncHandler(async (req, res) => {
+    const notificationId = req.params.id;
+    const userId = req.user._id;
+
+    await notificationService.deleteNotification(
+        notificationId,
+        userId
+    );
+
+    return res.status(200).json({
+        success: true,
+        message: 'ההתראה נמחקה'
+    });
+});
+
+const deleteAllNotifications = asyncHandler(async (req, res) => {
+    const userId = req.user._id;
+
+    const deletedCount = await notificationService.deleteAllNotifications(
+        userId
+    );
+
+    return res.status(200).json({
+        success: true,
+        message: 'כל ההתראות נמחקו',
+        data: {
+            deletedCount
+        }
+    });
+});
 
 module.exports = {
     listNotifications,
