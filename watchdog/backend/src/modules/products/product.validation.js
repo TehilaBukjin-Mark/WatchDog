@@ -216,7 +216,7 @@ function validateDocuments(
         throw new AppError(
             400,
             'MAX_FILES_EXCEEDED',
-            'A product can contain up to 5 documents'
+            `A product can contain up to ${MAX_PRODUCT_DOCUMENTS} documents`
         );
     }
 
