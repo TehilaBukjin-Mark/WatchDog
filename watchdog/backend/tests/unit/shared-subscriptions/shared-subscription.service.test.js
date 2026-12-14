@@ -190,3 +190,229 @@ describe('Shared subscription null handling', () => {
   });
 });
 
+
+describe('Shared Subscription Notification Integration', () => {
+  const notificationService = require(
+    '../../../src/modules/notifications/notification.service'
+  );
+
+  const userRepository = require(
+    '../../../src/repositories/user.repository'
+  );
+
+  const subscriptionService = require(
+    '../../../src/modules/subscriptions/subscription.service'
+  );
+
+  const { addParticipants } = require(
+    '../../../src/modules/shared-subscriptions/shared-subscription.service'
+  );
+
+  const subscriptionId = '507f1f77bcf86cd799439011';
+  const ownerId = '507f1f77bcf86cd799439012';
+  const memberId = '507f1f77bcf86cd799439013';
+  const pendingId = '507f1f77bcf86cd799439014';
+
+  const createSubscription = () => ({
+    _id: subscriptionId,
+    ownerUserId: ownerId,
+    name: 'Netflix',
+    price: 60,
+    currency: 'ILS',
+    frequency: 'monthly',
+    status: 'Active',
+    participants: [
+      {
+        userId: ownerId,
+        email: 'owner@test.com',
+        invitationStatus: 'Accepted',
+        paymentStatus: 'Unpaid',
+      },
+      {
+        userId: memberId,
+        email: 'member@test.com',
+        invitationStatus: 'Accepted',
+        paymentStatus: 'Unpaid',
+      },
+      {
+        userId: pendingId,
+        email: 'pending@test.com',
+        invitationStatus: 'Pending',
+        paymentStatus: 'Unpaid',
+      },
+    ],
+  });
+
+  const mockDispatch = (t) =>
+    t.mock.method(
+      notificationService,
+      'dispatchNotification',
+      async () => ({})
+    );
+
+  it('notifies only newly invited participants', async (t) => {
+    const subscription = createSubscription();
+    const newMemberId = '507f1f77bcf86cd799439015';
+    const dispatch = mockDispatch(t);
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => subscription);
+
+    t.mock.method(userRepository, 'findUserById',
+      async () => ({
+        _id: ownerId,
+        email: 'owner@test.com',
+      }));
+
+    t.mock.method(userRepository, 'findUserByEmail',
+      async () => ({ _id: newMemberId }));
+
+    t.mock.method(repository, 'addParticipants',
+      async (id, participants) => ({
+        ...subscription,
+        participants: [
+          ...subscription.participants,
+          ...participants,
+        ],
+      }));
+
+    await addParticipants(
+      subscriptionId,
+      ownerId,
+      ['new@test.com']
+    );
+
+    assert.equal(dispatch.mock.callCount(), 1);
+
+    const notification = dispatch.mock.calls[0].arguments[0];
+
+    assert.equal(notification.userId, newMemberId);
+    assert.equal(notification.type, 'SharedInvite');
+    assert.equal(notification.relatedEntityId, subscriptionId);
+  });
+
+  it('notifies a participant removed by the owner', async (t) => {
+    const subscription = createSubscription();
+    const dispatch = mockDispatch(t);
+
+    const updated = {
+      ...subscription,
+      participants: subscription.participants.filter(
+        p => p.userId !== memberId
+      ),
+    };
+
+    let reads = 0;
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => reads++ === 0 ? subscription : updated);
+
+    t.mock.method(repository, 'removeParticipant',
+      async () => updated);
+
+    t.mock.method(subscriptionService,
+      'formatSubscriptionResponse', () => updated);
+
+    await removeParticipant(subscriptionId, ownerId, memberId);
+
+    assert.equal(dispatch.mock.callCount(), 1);
+
+    const notification = dispatch.mock.calls[0].arguments[0];
+
+    assert.equal(notification.userId, memberId);
+    assert.equal(notification.type, 'SharedUpdate');
+  });
+
+  it('does not send a removal notification when a member leaves', async (t) => {
+    const subscription = createSubscription();
+    const dispatch = mockDispatch(t);
+
+    const updated = {
+      ...subscription,
+      participants: subscription.participants.filter(
+        p => p.userId !== memberId
+      ),
+    };
+
+    let reads = 0;
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => reads++ === 0 ? subscription : updated);
+
+    t.mock.method(repository, 'removeParticipant',
+      async () => updated);
+
+    t.mock.method(subscriptionService,
+      'formatSubscriptionResponse', () => updated);
+
+    await removeParticipant(subscriptionId, memberId, memberId);
+
+    assert.equal(dispatch.mock.callCount(), 0);
+  });
+
+  it('notifies accepted participants after a payment change', async (t) => {
+    const subscription = createSubscription();
+    const dispatch = mockDispatch(t);
+
+    const updated = {
+      ...subscription,
+      participants: subscription.participants.map(p =>
+        p.userId === memberId
+          ? { ...p, paymentStatus: 'Paid' }
+          : p
+      ),
+    };
+
+    let reads = 0;
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => reads++ === 0 ? subscription : updated);
+
+    t.mock.method(repository, 'updateParticipant',
+      async () => updated);
+
+    await updatePaymentStatus(subscriptionId, memberId, 'Paid');
+
+    assert.equal(dispatch.mock.callCount(), 1);
+
+    const notification = dispatch.mock.calls[0].arguments[0];
+
+    assert.equal(notification.userId, ownerId);
+    assert.equal(notification.type, 'SharedUpdate');
+  });
+
+  it('does not notify when payment status is unchanged', async (t) => {
+    const subscription = createSubscription();
+    const dispatch = mockDispatch(t);
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => subscription);
+
+    t.mock.method(repository, 'updateParticipant',
+      async () => subscription);
+
+    await updatePaymentStatus(subscriptionId, memberId, 'Unpaid');
+
+    assert.equal(dispatch.mock.callCount(), 0);
+  });
+
+  it('does not notify when the database update fails', async (t) => {
+    const subscription = createSubscription();
+    const dispatch = mockDispatch(t);
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => subscription);
+
+    t.mock.method(repository, 'updateParticipant',
+      async () => {
+        throw new Error('Database failure');
+      });
+
+    await assert.rejects(
+      () => updatePaymentStatus(subscriptionId, memberId, 'Paid'),
+      /Database failure/
+    );
+
+    assert.equal(dispatch.mock.callCount(), 0);
+  });
+});
