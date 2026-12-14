@@ -1,68 +1,117 @@
-
 const multer = require('multer');
+const { AppError } = require('../utils/AppError');
 
-const MAX_FILES = 5;
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const {
+    MAX_PRODUCT_DOCUMENTS,
+    MAX_FILE_SIZE,
+    ALLOWED_MIME_TYPES,
+} = require('../constants/product.constants');
 
-const ALLOWED_MIME_TYPES = [
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'application/pdf'
-];
+const MAX_FILES_MESSAGE =
+    `A product can contain up to ${MAX_PRODUCT_DOCUMENTS} documents`;
+
+const MALFORMED_MULTIPART_ERRORS = new Set([
+    'Multipart: Boundary not found',
+    'Multipart: Malformed part header',
+    'Malformed part header',
+    'Unexpected end of form',
+    'Unexpected end of file',
+]);
 
 const upload = multer({
     storage: multer.memoryStorage(),
 
     limits: {
-        files: MAX_FILES,
-        fileSize: MAX_FILE_SIZE + 1
+        files: MAX_PRODUCT_DOCUMENTS,
+        fileSize: MAX_FILE_SIZE + 1,
     },
 
     fileFilter: (req, file, cb) => {
         if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-            const error = new Error('Unsupported file type');
-            error.statusCode = 400;
-            error.code = 'INVALID_FILE_TYPE';
-
-            return cb(error);
+            return cb(new AppError(
+                400,
+                'INVALID_FILE_TYPE',
+                'Unsupported file type'
+            ));
         }
 
-        cb(null, true);
+        return cb(null, true);
+    },
+}).array('files', MAX_PRODUCT_DOCUMENTS);
+
+function normalizeUploadError(error) {
+    if (error instanceof AppError) {
+        return error;
     }
-}).array('files', MAX_FILES);
+
+    if (error instanceof multer.MulterError) {
+        switch (error.code) {
+            case 'LIMIT_FILE_SIZE':
+                return new AppError(
+                    400,
+                    'FILE_TOO_LARGE',
+                    'File size exceeds the allowed limit'
+                );
+
+            case 'LIMIT_FILE_COUNT':
+                return new AppError(
+                    400,
+                    'MAX_FILES_EXCEEDED',
+                    MAX_FILES_MESSAGE
+                );
+
+            case 'LIMIT_UNEXPECTED_FILE':
+                if (error.field === 'files') {
+                    return new AppError(
+                        400,
+                        'MAX_FILES_EXCEEDED',
+                        MAX_FILES_MESSAGE
+                    );
+                }
+
+                return new AppError(
+                    400,
+                    'VALIDATION_ERROR',
+                    'Unexpected file field'
+                );
+
+            default:
+                return new AppError(
+                    400,
+                    'VALIDATION_ERROR',
+                    'Invalid file upload'
+                );
+        }
+    }
+
+    // Malformed multipart requests are client errors.
+    if (MALFORMED_MULTIPART_ERRORS.has(error.message)) {
+        return new AppError(
+            400,
+            'VALIDATION_ERROR',
+            'Malformed multipart request'
+        );
+    }
+
+    console.error('Upload processing failed:', error);
+
+    return new AppError(
+        500,
+        'INTERNAL_SERVER_ERROR',
+        'Failed to process file upload'
+    );
+}
 
 function uploadMiddleware(req, res, next) {
-    upload(req, res, (err) => {
-        if (!err) {
-            return next();
+    upload(req, res, (error) => {
+        if (error) {
+            return next(normalizeUploadError(error));
         }
 
-        if (err instanceof multer.MulterError) {
-            err.statusCode = 400;
-
-            if (err.code === 'LIMIT_FILE_SIZE') {
-                err.code = 'FILE_TOO_LARGE';
-                err.message = 'גודל הקובץ חורג מהמותר';
-            } else if (err.code === 'LIMIT_FILE_COUNT') {
-                err.code = 'MAX_FILES_EXCEEDED';
-                err.message = 'ניתן להעלות עד 5 קבצים';
-            } else if (
-                err.code === 'LIMIT_UNEXPECTED_FILE' &&
-                err.field === 'files'
-            ) {
-                err.code = 'MAX_FILES_EXCEEDED';
-                err.message = 'ניתן להעלות עד 5 קבצים';
-            } else {
-                err.code = 'VALIDATION_ERROR';
-                err.message = 'בקשת העלאת קבצים אינה תקינה';
-            }
-        }
-
-        next(err);
+        return next();
     });
 }
 
 module.exports = {
-    uploadMiddleware
+    uploadMiddleware,
 };
