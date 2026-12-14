@@ -1,28 +1,388 @@
+const cron = require('node-cron');
+const subscriptionRepository = require('../repositories/subscription.repository');
+const productRepository = require('../repositories/product.repository');
+const {
+    calculateNextBillingDate,
+    getActiveBillingTerms,
+} = require('../modules/subscriptions/subscription.service');
+const notificationService = require('../modules/notifications/notification.service');
 
-// Scheduler skeleton.
-// Full implementation will be added in Issue 4.1.
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const DEFAULT_DAILY_CRON_EXPRESSION = '0 0 * * *';
+const MAX_ROLLOVER_STEPS = 1000;
 
-async function processExpiredOffers() {
-    // TODO: Transition expired offers to Active.
+let scheduledTask = null;
+
+const extractIdString = (value) => {
+    if (!value) {
+        return null;
+    }
+    if (typeof value === 'object' && value._id) {
+        return String(value._id);
+    }
+    return String(value);
+};
+
+const formatUtcDateKey = (date) => {
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
+const getUtcDayRange = (referenceDate, daysOffset = 0) => {
+    const target = new Date(referenceDate.getTime() + daysOffset * MS_PER_DAY);
+    const year = target.getUTCFullYear();
+    const month = target.getUTCMonth();
+    const day = target.getUTCDate();
+
+    return {
+        startDate: new Date(Date.UTC(year, month, day, 0, 0, 0, 0)),
+        endDate: new Date(Date.UTC(year, month, day, 23, 59, 59, 999)),
+    };
+};
+
+const getEligibleSubscriptionRecipients = (subscription) => {
+    const recipientIds = new Set();
+
+    const ownerId = extractIdString(subscription.ownerUserId);
+    if (ownerId) {
+        recipientIds.add(ownerId);
+    }
+
+    const participants = Array.isArray(subscription.participants)
+        ? subscription.participants
+        : [];
+
+    for (const participant of participants) {
+        const participantUserId = extractIdString(participant?.userId);
+        if (
+            participantUserId &&
+            participant.invitationStatus === 'Accepted'
+        ) {
+            recipientIds.add(participantUserId);
+        }
+    }
+
+    return Array.from(recipientIds);
+};
+
+const computeRolledOverBillingDate = (subscription, now) => {
+    let nextDate = calculateNextBillingDate(
+        subscription.originalBillingDate,
+        subscription.frequency,
+        subscription.nextBillingDate
+    );
+
+    let steps = 1;
+    while (nextDate.getTime() <= now.getTime() && steps < MAX_ROLLOVER_STEPS) {
+        nextDate = calculateNextBillingDate(
+            subscription.originalBillingDate,
+            subscription.frequency,
+            nextDate
+        );
+        steps += 1;
+    }
+
+    return nextDate;
+};
+
+/**
+ * 1. Transitions Trial / Introductory subscriptions whose offer.endDate <= now to Active.
+ */
+async function processExpiredOffers(now = new Date()) {
+    const expiredOffers =
+        await subscriptionRepository.findExpiredOffersToTransition(now);
+
+    let transitionedCount = 0;
+
+    for (const subscription of expiredOffers) {
+        const subId = extractIdString(subscription._id);
+        try {
+            await subscriptionRepository.updateSubscriptionById(subId, {
+                status: 'Active',
+                offer: null,
+            });
+            transitionedCount += 1;
+        } catch (error) {
+            console.error(
+                `[Scheduler] Failed to transition expired offer for subscription ${subId}:`,
+                error.message
+            );
+        }
+    }
+
+    return {
+        matched: expiredOffers.length,
+        transitioned: transitionedCount,
+    };
 }
 
-async function processBillingRollover() {
-    // TODO: Advance billing dates and reset participant payments.
+/**
+ * 2. Advances nextBillingDate for due subscriptions and resets shared participant payment statuses.
+ * Resets payments before advancing nextBillingDate so partial failure retries safely on next run,
+ * while completed rollovers are skipped on repeated runs.
+ */
+async function processBillingRollover(now = new Date()) {
+    const dueSubscriptions =
+        await subscriptionRepository.findSubscriptionsDueForRollover(now);
+
+    let rolledOverCount = 0;
+
+    for (const subscription of dueSubscriptions) {
+        const subId = extractIdString(subscription._id);
+        try {
+            const nextBillingDate = computeRolledOverBillingDate(
+                subscription,
+                now
+            );
+
+            const hasParticipants =
+                Array.isArray(subscription.participants) &&
+                subscription.participants.length > 0;
+
+            if (hasParticipants) {
+                await subscriptionRepository.resetAllParticipantsPayments(subId);
+            }
+
+            await subscriptionRepository.updateSubscriptionById(subId, {
+                nextBillingDate,
+            });
+
+            rolledOverCount += 1;
+        } catch (error) {
+            console.error(
+                `[Scheduler] Failed billing rollover for subscription ${subId}:`,
+                error.message
+            );
+        }
+    }
+
+    return {
+        matched: dueSubscriptions.length,
+        rolledOver: rolledOverCount,
+    };
 }
 
-async function processNotifications() {
-    // TODO: Dispatch billing, offer and warranty notifications.
+async function dispatchSubscriptionBillingAlerts(now, dateKey) {
+    const { startDate, endDate } = getUtcDayRange(now, 1);
+    const subscriptions =
+        await subscriptionRepository.findSubscriptionsBillingBetween(
+            startDate,
+            endDate
+        );
+
+    let sentCount = 0;
+
+    for (const subscription of subscriptions) {
+        const subId = extractIdString(subscription._id);
+        const recipients = getEligibleSubscriptionRecipients(subscription);
+        const billingDate = new Date(subscription.nextBillingDate);
+        const billingDateLabel = formatUtcDateKey(billingDate);
+        const terms = getActiveBillingTerms(subscription, billingDate);
+
+        for (const userId of recipients) {
+            try {
+                const created = await notificationService.dispatchNotification({
+                    userId,
+                    type: 'SubscriptionBilling',
+                    title: `חיוב קרוב: ${subscription.name}`,
+                    message: `המנוי ${subscription.name} יחויב מחר (${billingDateLabel}) בסך ${terms.price} ${terms.currency}.`,
+                    relatedEntityId: subId,
+                    relatedEntityType: 'Subscription',
+                    dedupKey: `billing:${subId}:${userId}:${dateKey}`,
+                });
+
+                if (created) {
+                    sentCount += 1;
+                }
+            } catch (error) {
+                console.error(
+                    `[Scheduler] Failed billing notification for sub ${subId}, user ${userId}:`,
+                    error.message
+                );
+            }
+        }
+    }
+
+    return sentCount;
 }
 
-async function runDailyJobs() {
-    // TODO: Execute all daily jobs.
+async function dispatchOfferEndingAlerts(now, dateKey) {
+    const { startDate, endDate } = getUtcDayRange(now, 1);
+    const subscriptions =
+        await subscriptionRepository.findSubscriptionsOfferEndingBetween(
+            startDate,
+            endDate
+        );
+
+    let sentCount = 0;
+
+    for (const subscription of subscriptions) {
+        const subId = extractIdString(subscription._id);
+        const recipients = getEligibleSubscriptionRecipients(subscription);
+        const offerEndLabel = subscription.offer?.endDate
+            ? formatUtcDateKey(new Date(subscription.offer.endDate))
+            : formatUtcDateKey(startDate);
+
+        for (const userId of recipients) {
+            try {
+                const created = await notificationService.dispatchNotification({
+                    userId,
+                    type: 'OfferEnding',
+                    title: `תקופת ההטבה מסתיימת מחר: ${subscription.name}`,
+                    message: `תקופת ההטבה עבור ${subscription.name} תסתיים מחר (${offerEndLabel}), ולאחריה המנוי יחויב בתעריף הרגיל (${subscription.price} ${subscription.currency}).`,
+                    relatedEntityId: subId,
+                    relatedEntityType: 'Subscription',
+                    dedupKey: `offer_end:${subId}:${userId}:${dateKey}`,
+                });
+
+                if (created) {
+                    sentCount += 1;
+                }
+            } catch (error) {
+                console.error(
+                    `[Scheduler] Failed offer-ending notification for sub ${subId}, user ${userId}:`,
+                    error.message
+                );
+            }
+        }
+    }
+
+    return sentCount;
 }
 
-function startScheduler() {
-    // TODO: Schedule daily jobs using node-cron.
+async function dispatchWarrantyAlertsForOffset(now, dateKey, daysOffset) {
+    const { startDate, endDate } = getUtcDayRange(now, daysOffset);
+    const products =
+        await productRepository.findProductsWarrantyEndingBetween(
+            startDate,
+            endDate
+        );
+
+    const keyPrefix = daysOffset === 30 ? 'warranty_30d' : 'warranty_1d';
+    let sentCount = 0;
+
+    for (const product of products) {
+        const productId = extractIdString(product._id);
+        const userId = extractIdString(product.userId);
+        if (!productId || !userId) {
+            continue;
+        }
+
+        const expiryLabel = formatUtcDateKey(new Date(product.warrantyEndDate));
+        const isOneDay = daysOffset === 1;
+
+        try {
+            const created = await notificationService.dispatchNotification({
+                userId,
+                type: 'WarrantyExpiring',
+                title: isOneDay
+                    ? `האחריות פוקעת מחר: ${product.name}`
+                    : `האחריות פוקעת בעוד 30 יום: ${product.name}`,
+                message: isOneDay
+                    ? `האחריות עבור המוצר ${product.name} תפוג מחר (${expiryLabel}).`
+                    : `האחריות עבור המוצר ${product.name} תפוג בעוד 30 יום (${expiryLabel}).`,
+                relatedEntityId: productId,
+                relatedEntityType: 'Product',
+                dedupKey: `${keyPrefix}:${productId}:${dateKey}`,
+            });
+
+            if (created) {
+                sentCount += 1;
+            }
+        } catch (error) {
+            console.error(
+                `[Scheduler] Failed ${keyPrefix} notification for product ${productId}:`,
+                error.message
+            );
+        }
+    }
+
+    return sentCount;
+}
+
+/**
+ * 3. Dispatches deduplicated internal + email alerts for:
+ *    - Subscriptions billing tomorrow
+ *    - Offers ending tomorrow
+ *    - Product warranties expiring in 30 days and in 1 day
+ */
+async function processNotifications(now = new Date()) {
+    const dateKey = formatUtcDateKey(now);
+
+    const [billingAlerts, offerEndingAlerts, warranty30dAlerts, warranty1dAlerts] =
+        await Promise.all([
+            dispatchSubscriptionBillingAlerts(now, dateKey),
+            dispatchOfferEndingAlerts(now, dateKey),
+            dispatchWarrantyAlertsForOffset(now, dateKey, 30),
+            dispatchWarrantyAlertsForOffset(now, dateKey, 1),
+        ]);
+
+    return {
+        billingAlerts,
+        offerEndingAlerts,
+        warranty30dAlerts,
+        warranty1dAlerts,
+    };
+}
+
+/**
+ * Executes all daily background jobs sequentially in consistency-safe order.
+ */
+async function runDailyJobs(now = new Date()) {
+    const referenceDate =
+        now instanceof Date ? new Date(now.getTime()) : new Date(now);
+
+    const offersResult = await processExpiredOffers(referenceDate);
+    const rolloverResult = await processBillingRollover(referenceDate);
+    const notificationsResult = await processNotifications(referenceDate);
+
+    return {
+        executedAt: referenceDate.toISOString(),
+        offers: offersResult,
+        rollover: rolloverResult,
+        notifications: notificationsResult,
+    };
+}
+
+/**
+ * Starts the daily node-cron scheduler (idempotent).
+ */
+function startScheduler(cronExpression = DEFAULT_DAILY_CRON_EXPRESSION) {
+    if (scheduledTask) {
+        return scheduledTask;
+    }
+
+    scheduledTask = cron.schedule(
+        cronExpression,
+        async () => {
+            try {
+                await runDailyJobs(new Date());
+            } catch (error) {
+                console.error('[Scheduler] Unhandled daily job failure:', error);
+            }
+        },
+        {
+            timezone: 'UTC',
+        }
+    );
+
+    return scheduledTask;
+}
+
+function stopScheduler() {
+    if (scheduledTask) {
+        scheduledTask.stop();
+        scheduledTask = null;
+    }
 }
 
 module.exports = {
     startScheduler,
-    runDailyJobs
+    stopScheduler,
+    runDailyJobs,
+    processExpiredOffers,
+    processBillingRollover,
+    processNotifications,
 };
