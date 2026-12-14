@@ -1,5 +1,20 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+
+const storage = new Map();
+if (typeof globalThis.localStorage === 'undefined') {
+    Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        writable: true,
+        value: {
+            getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+            setItem: (key, val) => storage.set(key, String(val)),
+            removeItem: (key) => storage.delete(key),
+            clear: () => storage.clear()
+        }
+    });
+}
+
 import mockClient, {
     resetMockStore,
     setMockSubscriptionState
@@ -13,6 +28,7 @@ import {
 
 describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
     beforeEach(() => {
+        localStorage.clear();
         resetMockStore();
     });
 
@@ -39,7 +55,7 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(canceledOnly.length, 1);
         assert.equal(canceledOnly[0].name, 'Disney+');
 
-const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
+        const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
         assert.equal(sharedOnly.length, 2);
 
         const netflixShared = sharedOnly.find((s) => s.name === 'Netflix');
@@ -156,6 +172,151 @@ const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
         );
     });
 
+    it('regression: calculates nextBillingDate from MOCK_REFERENCE_DATE with end-of-month clamping', async () => {
+        // Past originalBillingDate on the 31st -> advances past 2026-12-15 to 2026-12-31
+        const pastMonthly = await mockClient.post('/subscriptions', {
+            name: 'Anchor 31 Monthly',
+            category: 'Software',
+            price: 30,
+            currency: 'ILS',
+            frequency: 'monthly',
+            originalBillingDate: '2026-01-31T00:00:00.000Z'
+        });
+        assert.equal(pastMonthly.data.nextBillingDate, '2026-12-31T00:00:00.000Z');
+
+        // Future originalBillingDate stays at that UTC day start
+        const futureYearly = await mockClient.post('/subscriptions', {
+            name: 'Future Yearly',
+            category: 'Cloud',
+            price: 100,
+            currency: 'ILS',
+            frequency: 'yearly',
+            originalBillingDate: '2027-03-15T00:00:00.000Z'
+        });
+        assert.equal(futureYearly.data.nextBillingDate, '2027-03-15T00:00:00.000Z');
+        // Not due in Dec 2026 and without installments -> expected this month is 0
+        assert.equal(futureYearly.data.currentMonthExpectedILS, 0);
+    });
+
+    it('regression: calculates currentMonthExpectedILS for yearly lump-sum, weekly, and installment window', async () => {
+        // Yearly lump-sum due in Dec 2026 -> full amount expected this month
+        const dueYearly = await mockClient.post('/subscriptions', {
+            name: 'Due Yearly',
+            category: 'Software',
+            price: 120,
+            currency: 'ILS',
+            frequency: 'yearly',
+            installmentsCount: 1,
+            originalBillingDate: '2025-12-20T00:00:00.000Z'
+        });
+        assert.equal(dueYearly.data.nextBillingDate, '2026-12-20T00:00:00.000Z');
+        assert.equal(dueYearly.data.currentMonthExpectedILS, 120);
+
+        // Yearly with 3 installments started in Jan 2026 -> Dec 2026 is month 11 (outside 3 installments) -> 0
+        const finishedInstallments = await mockClient.post('/subscriptions', {
+            name: '3 Installments Jan',
+            category: 'Software',
+            price: 300,
+            currency: 'ILS',
+            frequency: 'yearly',
+            installmentsCount: 3,
+            originalBillingDate: '2026-01-10T00:00:00.000Z'
+        });
+        assert.equal(finishedInstallments.data.currentMonthExpectedILS, 0);
+
+        // Weekly subscription starting 2026-12-01 -> billed on Dec 1, 8, 15, 22, 29 (5 occurrences)
+        const weeklySub = await mockClient.post('/subscriptions', {
+            name: 'Weekly News',
+            category: 'News',
+            price: 10,
+            currency: 'ILS',
+            frequency: 'weekly',
+            originalBillingDate: '2026-12-01T00:00:00.000Z'
+        });
+        assert.equal(weeklySub.data.nextBillingDate, '2026-12-22T00:00:00.000Z');
+        assert.equal(weeklySub.data.currentMonthExpectedILS, 50);
+    });
+
+    it('regression: validates offer fields strictly without defaulting durationDays to 14', async () => {
+        // Missing both endDate and durationDays -> rejected
+        await assert.rejects(
+            () =>
+                mockClient.post('/subscriptions', {
+                    name: 'Bad Offer No End',
+                    category: 'Streaming',
+                    price: 40,
+                    currency: 'ILS',
+                    frequency: 'monthly',
+                    originalBillingDate: '2026-12-10T00:00:00.000Z',
+                    offer: { type: 'freeTrial' }
+                }),
+            (err) => err.status === 400 && err.error.code === 'VALIDATION_ERROR'
+        );
+
+        // Invalid offer type -> rejected
+        await assert.rejects(
+            () =>
+                mockClient.post('/subscriptions', {
+                    name: 'Bad Offer Type',
+                    category: 'Streaming',
+                    price: 40,
+                    currency: 'ILS',
+                    frequency: 'monthly',
+                    originalBillingDate: '2026-12-10T00:00:00.000Z',
+                    offer: { type: 'discount50', durationDays: 7 }
+                }),
+            (err) => err.status === 400 && err.error.code === 'VALIDATION_ERROR'
+        );
+
+        // Introductory price without valid non-negative price -> rejected
+        await assert.rejects(
+            () =>
+                mockClient.post('/subscriptions', {
+                    name: 'Bad Intro Price',
+                    category: 'Streaming',
+                    price: 40,
+                    currency: 'ILS',
+                    frequency: 'monthly',
+                    originalBillingDate: '2026-12-10T00:00:00.000Z',
+                    offer: { type: 'introductoryPrice', durationDays: 30, price: -5 }
+                }),
+            (err) => err.status === 400 && err.error.code === 'VALIDATION_ERROR'
+        );
+
+        // Valid durationDays -> computes exact endDate
+        const validTrial = await mockClient.post('/subscriptions', {
+            name: 'Valid 7-Day Trial',
+            category: 'Streaming',
+            price: 40,
+            currency: 'ILS',
+            frequency: 'monthly',
+            originalBillingDate: '2026-12-14T00:00:00.000Z',
+            offer: { type: 'freeTrial', durationDays: 7 }
+        });
+        assert.equal(validTrial.data.status, 'Trial');
+        assert.equal(validTrial.data.offer.endDate, '2026-12-21T00:00:00.000Z');
+        assert.equal(validTrial.data.nextBillingDate, '2026-12-21T00:00:00.000Z');
+    });
+
+    it('regression: recalculates shareAmount for all participants with owner penny remainder on edit', async () => {
+        // Netflix has 3 Accepted participants (Owner Ayala + Dana + Noa)
+        const updatedNetflix = await mockClient.put('/subscriptions/674f20001122334455667788', {
+            price: 100
+        });
+
+        assert.equal(updatedNetflix.data.totalActivePrice, 100);
+        assert.equal(updatedNetflix.data.personalShare, 33.34);
+        assert.equal(updatedNetflix.data.participants.length, 3);
+
+        const ownerParticipant = updatedNetflix.data.participants.find((p) => p.isOwner);
+        const memberParticipants = updatedNetflix.data.participants.filter((p) => !p.isOwner);
+
+        assert.equal(ownerParticipant.shareAmount, 33.34);
+        assert.equal(ownerParticipant.paymentStatus, 'Paid');
+        assert.equal(memberParticipants[0].shareAmount, 33.33);
+        assert.equal(memberParticipants[1].shareAmount, 33.33);
+    });
+
     it('supports full CRUD, Trial/Introductory, yearly installments, Cancel and dynamic summary updates in mockClient', async () => {
         const initial = await mockClient.get('/subscriptions');
         assert.equal(initial.meta.summary.totalExpectedILS, 201.11);
@@ -172,6 +333,7 @@ const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
         });
         assert.equal(createdRes.success, true);
         assert.equal(createdRes.data.currentMonthExpectedILS, 5);
+        assert.equal(createdRes.data.nextBillingDate, '2027-12-10T00:00:00.000Z');
 
         const afterCreate = await mockClient.get('/subscriptions');
         assert.equal(afterCreate.meta.summary.totalExpectedILS, 206.11);
@@ -208,7 +370,7 @@ const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
         assert.equal(afterDelete.meta.summary.counts.canceled, 1);
     });
 
-    it('supports empty and error state simulations and query params in mockClient', async () => {
+    it('supports empty, error state simulations, localStorage reset, and query params in mockClient', async () => {
         const filtered = await mockClient.get('/subscriptions', {
             params: { status: 'Trial' }
         });
@@ -220,10 +382,16 @@ const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
         assert.equal(emptyRes.data.subscriptions.length, 0);
         assert.equal(emptyRes.meta.summary.totalExpectedILS, 0);
 
-        setMockSubscriptionState('error');
+        localStorage.setItem('watchdog_mock_sub_state', 'error');
         await assert.rejects(
             () => mockClient.get('/subscriptions'),
             (err) => err.success === false && err.error.code === 'INTERNAL_SERVER_ERROR'
         );
+
+        // resetMockStore clears both in-memory state and localStorage override
+        resetMockStore();
+        assert.equal(localStorage.getItem('watchdog_mock_sub_state'), null);
+        const restoredRes = await mockClient.get('/subscriptions');
+        assert.equal(restoredRes.data.subscriptions.length, 7);
     });
 });
