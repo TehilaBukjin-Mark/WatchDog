@@ -1,26 +1,71 @@
+const { asyncHandler } = require('../../utils/asyncHandler');
+const sharedSubscriptionService = require('./shared-subscription.service');
 
-// Shared subscription controller skeleton.
-// Full implementation will be added in Issue 3.2.
+const getUserId = (req) => req.user.id || req.user._id;
 
-function addParticipants(req, res, next) {
-    // TODO: Implement adding participants.
-}
+const addParticipants = asyncHandler(async (req, res) => {
+  const data = await sharedSubscriptionService.addParticipants(
+    req.params.id,
+    getUserId(req),
+    req.body.emails
+  );
 
-function respondToInvitation(req, res, next) {
-    // TODO: Implement accepting or declining invitations.
-}
+  return res.status(201).json({
+    success: true,
+    message: 'ההזמנות נשלחו בהצלחה',
+    data,
+  });
+});
 
-function updatePaymentStatus(req, res, next) {
-    // TODO: Implement payment status updates.
-}
+const respondToInvitation = asyncHandler(async (req, res) => {
+  const { action } = req.body;
+  const subscription = await sharedSubscriptionService.respondToInvitation(
+    req.params.id,
+    getUserId(req),
+    action
+  );
 
-function removeParticipant(req, res, next) {
-    // TODO: Implement removing participants.
-}
+  const responsePayload = {
+    success: true,
+    data: subscription,
+  };
+
+  if (action === 'decline') {
+    responsePayload.message = 'ההזמנה נדחתה והוסרת מהמנוי';
+  }
+
+  return res.status(200).json(responsePayload);
+});
+
+const updatePaymentStatus = asyncHandler(async (req, res) => {
+  const data = await sharedSubscriptionService.updatePaymentStatus(
+    req.params.id,
+    getUserId(req),
+    req.body.paymentStatus
+  );
+
+  return res.status(200).json({
+    success: true,
+    data,
+  });
+});
+
+const removeParticipant = asyncHandler(async (req, res) => {
+  const subscription = await sharedSubscriptionService.removeParticipant(
+    req.params.id,
+    getUserId(req),
+    req.params.identifier
+  );
+
+  return res.status(200).json({
+    success: true,
+    data: subscription,
+  });
+});
 
 module.exports = {
-    addParticipants,
-    respondToInvitation,
-    updatePaymentStatus,
-    removeParticipant
+  addParticipants,
+  respondToInvitation,
+  updatePaymentStatus,
+  removeParticipant,
 };

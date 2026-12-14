@@ -1,4 +1,4 @@
-const { test, beforeEach, after } = require('node:test');
+﻿const { test, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 
 const modelPath = require.resolve(
@@ -379,6 +379,13 @@ test('addParticipants appends participants atomically and populates users', asyn
             paymentStatus: 'Unpaid',
             paidAt: null,
         },
+        {
+            userId: 'user-1',
+            email: 'registered@example.com',
+            invitationStatus: 'Pending',
+            paymentStatus: 'Unpaid',
+            paidAt: null,
+        },
     ];
 
     const updatedSubscription = {
@@ -388,7 +395,7 @@ test('addParticipants appends participants atomically and populates users', asyn
 
     const populate = t.mock.fn(async () => updatedSubscription);
 
-    mockSubscription.findByIdAndUpdate = t.mock.fn(() => ({
+    mockSubscription.findOneAndUpdate = t.mock.fn(() => ({
         populate,
     }));
 
@@ -398,14 +405,22 @@ test('addParticipants appends participants atomically and populates users', asyn
     );
 
     assert.equal(
-        mockSubscription.findByIdAndUpdate.mock.callCount(),
+        mockSubscription.findOneAndUpdate.mock.callCount(),
         1
     );
 
     assert.deepEqual(
-        mockSubscription.findByIdAndUpdate.mock.calls[0].arguments,
+        mockSubscription.findOneAndUpdate.mock.calls[0].arguments,
         [
-            subscriptionId,
+            {
+                _id: subscriptionId,
+                'participants.email': {
+                    $nin: ['user@example.com', 'registered@example.com'],
+                },
+                'participants.userId': {
+                    $nin: ['user-1'],
+                },
+            },
             {
                 $push: {
                     participants: {
@@ -428,7 +443,7 @@ test('addParticipants appends participants atomically and populates users', asyn
 });
 
 test('addParticipants returns null when subscription does not exist', async (t) => {
-    mockSubscription.findByIdAndUpdate = t.mock.fn(() => ({
+    mockSubscription.findOneAndUpdate = t.mock.fn(() => ({
         populate: async () => null,
     }));
 
@@ -443,7 +458,7 @@ test('addParticipants returns null when subscription does not exist', async (t) 
 test('addParticipants propagates database errors', async (t) => {
     const error = new Error('Database error');
 
-    mockSubscription.findByIdAndUpdate = t.mock.fn(() => ({
+    mockSubscription.findOneAndUpdate = t.mock.fn(() => ({
         populate: async () => {
             throw error;
         },
@@ -457,7 +472,6 @@ test('addParticipants propagates database errors', async (t) => {
         (receivedError) => receivedError === error
     );
 });
-
 
 test('updateParticipant updates a participant by userId', async (t) => {
     const paidAt = new Date('2026-12-07T10:00:00Z');
@@ -1022,3 +1036,4 @@ for (const { method, args, filter } of schedulerQueryCases) {
         );
     });
 }
+

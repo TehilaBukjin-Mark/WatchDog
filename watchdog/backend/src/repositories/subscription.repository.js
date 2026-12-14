@@ -68,8 +68,20 @@ const deleteSubscriptionById = async (subscriptionId) => {
 };
 
 const addParticipants = async (subscriptionId, newParticipants) => {
-    return Subscription.findByIdAndUpdate(
-        subscriptionId,
+    const emails = newParticipants.map(
+        (participant) => normalizeEmail(participant.email)
+    );
+
+    const userIds = newParticipants
+        .map((participant) => participant.userId)
+        .filter(Boolean);
+
+    return Subscription.findOneAndUpdate(
+        {
+            _id: subscriptionId,
+            'participants.email': { $nin: emails },
+            'participants.userId': { $nin: userIds },
+        },
         {
             $push: {
                 participants: {
