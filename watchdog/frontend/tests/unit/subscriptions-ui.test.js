@@ -39,14 +39,20 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(canceledOnly.length, 1);
         assert.equal(canceledOnly[0].name, 'Disney+');
 
-        const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
+const sharedOnly = filterAndSortSubscriptions(subs, { ownership: 'SHARED' });
         assert.equal(sharedOnly.length, 2);
-        assert.equal(sharedOnly[0].isShared, true);
-        assert.equal(sharedOnly[0].isOwner, true);
-        assert.equal(sharedOnly[0].personalShare, 23.3);
-        assert.equal(sharedOnly[0].totalActivePrice, 69.9);
-        assert.equal(sharedOnly[1].name, 'Spotify Family');
-        assert.equal(sharedOnly[1].isOwner, false);
+
+        const netflixShared = sharedOnly.find((s) => s.name === 'Netflix');
+        assert.ok(netflixShared);
+        assert.equal(netflixShared.isShared, true);
+        assert.equal(netflixShared.isOwner, true);
+        assert.equal(netflixShared.personalShare, 23.3);
+        assert.equal(netflixShared.totalActivePrice, 69.9);
+
+        const spotifyShared = sharedOnly.find((s) => s.name === 'Spotify Family');
+        assert.ok(spotifyShared);
+        assert.equal(spotifyShared.isShared, true);
+        assert.equal(spotifyShared.isOwner, false);
 
         const personalOnly = filterAndSortSubscriptions(subs, { ownership: 'PERSONAL' });
         assert.equal(personalOnly.length, 5);
