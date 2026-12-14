@@ -192,3 +192,37 @@ test('sendEmail rejects when no recipient is accepted', async (t) => {
 
     assert.equal(mockSendMail.mock.callCount(), 1);
 });
+test('sendEmail rejects when SMTP host is missing', async (t) => {
+    mockEnv.smtpHost = '';
+
+    mockNodemailer.createTransport = t.mock.fn();
+
+    await assert.rejects(
+        () => emailService.sendEmail(EMAIL_DATA),
+        {
+            message: 'SMTP host is missing'
+        }
+    );
+
+    assert.equal(mockNodemailer.createTransport.mock.callCount(), 0);
+});
+
+test('sendEmail sets secure=true when smtpPort is 465', async (t) => {
+    mockEnv.smtpPort = 465;
+
+    const mockSendMail = t.mock.fn(async () => ({
+        accepted: [EMAIL_DATA.to],
+        rejected: []
+    }));
+
+    mockNodemailer.createTransport = t.mock.fn(() => ({
+        sendMail: mockSendMail
+    }));
+
+    await emailService.sendEmail(EMAIL_DATA);
+
+    assert.equal(
+        mockNodemailer.createTransport.mock.calls[0].arguments[0].secure,
+        true
+    );
+});

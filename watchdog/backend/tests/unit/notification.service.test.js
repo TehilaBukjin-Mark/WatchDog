@@ -507,3 +507,33 @@ test('dispatchNotification preserves notification when email sending fails', asy
     assert.deepEqual(result, notification);
     assert.equal(result.emailSent, false);
 });
+
+test('dispatchNotification skips email when recipient user is not found', async (t) => {
+    const notification = {
+        ...NOTIFICATION_DATA,
+        _id: NOTIFICATION_ID,
+        emailSent: false
+    };
+
+    mockNotificationRepository.createNotification =
+        t.mock.fn(async () => notification);
+
+    mockUserRepository.findUserById =
+        t.mock.fn(async () => null);
+
+    mockEmailService.sendEmail =
+        t.mock.fn(async () => {});
+
+    mockNotificationRepository.markNotificationEmailSent =
+        t.mock.fn(async () => {});
+
+    const result = await notificationService.dispatchNotification(
+        NOTIFICATION_DATA
+    );
+
+    assert.equal(mockUserRepository.findUserById.mock.callCount(), 1);
+    assert.equal(mockEmailService.sendEmail.mock.callCount(), 0);
+    assert.equal(mockNotificationRepository.markNotificationEmailSent.mock.callCount(), 0);
+    assert.deepEqual(result, notification);
+    assert.equal(result.emailSent, false);
+});

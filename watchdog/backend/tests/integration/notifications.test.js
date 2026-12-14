@@ -272,3 +272,25 @@ test('DELETE /notifications deletes all notifications for the user', async (t) =
         [USER_ID]
     );
 });
+test('DELETE /notifications/:id returns 400 VALIDATION_ERROR for invalid ObjectId', async (t) => {
+    mockNotificationRepository.findNotificationById = t.mock.fn();
+
+    const { status, body } = await request('DELETE', '/invalid-mongo-id');
+
+    assert.equal(status, 400);
+    assert.equal(body.success, false);
+    assert.equal(body.error.code, 'VALIDATION_ERROR');
+    assert.equal(mockNotificationRepository.findNotificationById.mock.callCount(), 0);
+});
+
+test('GET /notifications returns empty list and totalCount 0 when user has no notifications', async (t) => {
+    mockNotificationRepository.findUserNotifications =
+        t.mock.fn(async () => []);
+
+    const { status, body } = await request('GET');
+
+    assert.equal(status, 200);
+    assert.equal(body.success, true);
+    assert.deepEqual(body.data.notifications, []);
+    assert.equal(body.meta.totalCount, 0);
+});
