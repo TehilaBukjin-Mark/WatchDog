@@ -4,6 +4,7 @@ const env = require('./config/env');
 const authRoutes = require('./modules/auth/auth.routes');
 const userRoutes = require('./modules/users/user.routes');
 const subscriptionRoutes = require('./modules/subscriptions/subscription.routes');
+const notificationRoutes = require('./modules/notifications/notification.routes');
 const { errorMiddleware } = require('./middlewares/error.middleware');
 const { AppError } = require('./utils/AppError');
 const app = express();
@@ -22,6 +23,7 @@ app.get('/api/v1/health', (req, res) => {
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/subscriptions', subscriptionRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 
 app.use((req, res, next) => {
   return next(new AppError(

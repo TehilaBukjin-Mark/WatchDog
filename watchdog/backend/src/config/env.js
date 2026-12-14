@@ -20,4 +20,11 @@ mongoUri: process.env.MONGO_URI || 'mongodb://localhost:27017/watchdog',
 jwtSecret: process.env.JWT_SECRET || 'dev_secret_change_me',
 jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
 usdToIlsRate: Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 3.65,
+// Email configuration
+emailProvider: process.env.EMAIL_PROVIDER || 'nodemailer',
+smtpHost: process.env.SMTP_HOST || '',
+smtpPort: Number(process.env.SMTP_PORT || 587),
+smtpUser: process.env.SMTP_USER || '',
+smtpPass: process.env.SMTP_PASS || '',
+emailFrom: process.env.EMAIL_FROM || 'noreply@watchdog.app',
 };
