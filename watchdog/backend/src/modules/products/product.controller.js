@@ -2,7 +2,7 @@ const productService = require('./product.service');
 
 async function createProduct(req, res) {
     const product = await productService.createProduct(
-        req.user.id,
+        req.user._id,
         req.body,
         req.files
     );
@@ -15,7 +15,7 @@ async function createProduct(req, res) {
 
 async function listProducts(req, res) {
     const products = await productService.listProducts(
-        req.user.id
+        req.user._id
     );
 
     return res.status(200).json({
@@ -26,7 +26,7 @@ async function listProducts(req, res) {
 
 async function getProductById(req, res) {
     const product = await productService.getProductById(
-        req.user.id,
+        req.user._id,
         req.params.id
     );
 
@@ -38,7 +38,7 @@ async function getProductById(req, res) {
 
 async function updateProduct(req, res) {
     const product = await productService.updateProduct(
-        req.user.id,
+        req.user._id,
         req.params.id,
         req.body
     );
@@ -51,7 +51,7 @@ async function updateProduct(req, res) {
 
 async function addDocuments(req, res) {
     const product = await productService.addDocuments(
-        req.user.id,
+        req.user._id,
         req.params.id,
         req.files,
         req.body?.documentTypes
@@ -65,7 +65,7 @@ async function addDocuments(req, res) {
 
 async function deleteDocument(req, res) {
     const product = await productService.deleteDocument(
-        req.user.id,
+        req.user._id,
         req.params.id,
         req.params.docId
     );
@@ -78,7 +78,7 @@ async function deleteDocument(req, res) {
 
 async function deleteProduct(req, res) {
     await productService.deleteProduct(
-        req.user.id,
+        req.user._id,
         req.params.id
     );
 
@@ -92,7 +92,7 @@ async function deleteProduct(req, res) {
 
 async function getDocumentFile(req, res) {
     const file = await productService.getDocumentFile(
-        req.user.id,
+        req.user._id,
         req.params.id,
         req.params.docId
     );
