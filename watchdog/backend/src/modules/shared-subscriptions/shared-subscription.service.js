@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+﻿const mongoose = require('mongoose');
 const subscriptionRepository = require('../../repositories/subscription.repository');
 const userRepository = require('../../repositories/user.repository');
 const { AppError } = require('../../utils/AppError');
@@ -110,79 +110,10 @@ const formatSharedSubscriptionResponse = (
   currentUserId,
   now = new Date()
 ) => {
-  // Lazy require avoids circular load issues with subscription.service.js
-  const { getActiveBillingTerms } = require('../subscriptions/subscription.service');
+  const { formatSubscriptionResponse } =
+    require('../subscriptions/subscription.service');
 
-  const ownerIdStr = extractIdString(subscription.ownerUserId);
-  const currentUserIdStr = String(currentUserId);
-  const isOwner = ownerIdStr === currentUserIdStr;
-
-  const activeTerms = getActiveBillingTerms(subscription, now);
-  const totalActivePrice = roundAmount(activeTerms.price);
-  const splitParticipants = buildNormalizedParticipantsWithSplit(
-    subscription,
-    totalActivePrice
-  );
-  const isShared = splitParticipants.length > 0;
-
-  const acceptedParticipantsCount = isShared
-    ? splitParticipants.filter(
-        (p) => p.userId !== null && p.invitationStatus === 'Accepted'
-      ).length
-    : 0;
-
-  let personalShare = totalActivePrice;
-  if (isShared) {
-    const currentParticipant = splitParticipants.find(
-      (p) => p.userId !== null && p.userId === currentUserIdStr
-    );
-    personalShare = currentParticipant
-      ? roundAmount(currentParticipant.shareAmount)
-      : 0;
-  }
-
-  const personalShareILS = convertToILS(personalShare, activeTerms.currency);
-
-  let currentMonthExpectedILS = 0;
-  if (
-    subscription.status !== 'Canceled' &&
-    subscription.status !== 'Trial' &&
-    personalShareILS > 0
-  ) {
-    const activeFrequency = activeTerms.frequency || subscription.frequency;
-    const installments = Number(subscription.installmentsCount || 1);
-    currentMonthExpectedILS =
-      activeFrequency === 'yearly' && installments > 1
-        ? roundAmount(personalShareILS / installments)
-        : personalShareILS;
-  }
-
-  return {
-    _id: extractIdString(subscription._id),
-    ownerUserId: ownerIdStr,
-    name: subscription.name,
-    category: subscription.category,
-    icon: subscription.icon ?? null,
-    price: subscription.price,
-    currency: subscription.currency,
-    frequency: subscription.frequency,
-    installmentsCount: subscription.installmentsCount ?? 1,
-    originalBillingDate: subscription.originalBillingDate,
-    nextBillingDate: subscription.nextBillingDate,
-    status: subscription.status,
-    offer: subscription.offer || null,
-    participants: splitParticipants,
-    isShared,
-    isOwner,
-    acceptedParticipantsCount,
-    totalActivePrice,
-    personalShare,
-    personalShareILS,
-    currentMonthExpectedILS,
-    canceledAt: subscription.canceledAt || null,
-    createdAt: subscription.createdAt,
-    updatedAt: subscription.updatedAt,
-  };
+  return formatSubscriptionResponse(subscription, currentUserId, now);
 };
 
 const addParticipants = async (
@@ -287,10 +218,54 @@ const addParticipants = async (
     });
   }
 
-  const updatedPopulated = await subscriptionRepository.addParticipants(
-    subscriptionId,
-    participantsToAdd
+let updatedPopulated = await subscriptionRepository.addParticipants(
+  subscriptionId,
+  participantsToAdd
+);
+
+if (!updatedPopulated) {
+  const latestSubscription =
+    await subscriptionRepository.findSubscriptionById(subscriptionId);
+
+  if (!latestSubscription) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המנוי המבוקש לא נמצא'
+    );
+  }
+
+  const latestParticipants = latestSubscription.participants || [];
+
+  const invitedParticipants = participantsToAdd.filter(
+    (p) => extractIdString(p.userId) !== String(ownerUserId)
   );
+
+  const hasDuplicate = invitedParticipants.some((invited) =>
+    latestParticipants.some((existing) =>
+      existing.email.trim().toLowerCase() === invited.email ||
+      (
+        invited.userId != null &&
+        extractIdString(existing.userId) === extractIdString(invited.userId)
+      )
+    )
+  );
+
+  if (!hasDuplicate && latestParticipants.length > 0) {
+    updatedPopulated = await subscriptionRepository.addParticipants(
+      subscriptionId,
+      invitedParticipants
+    );
+  }
+
+  if (!updatedPopulated) {
+    throw new AppError(
+      409,
+      'PARTICIPANT_ALREADY_EXISTS',
+      'אחד המשתתפים כבר קיים במנוי'
+    );
+  }
+}
 
   const { getActiveBillingTerms } = require('../subscriptions/subscription.service');
   const activeTerms = getActiveBillingTerms(updatedPopulated, now);
@@ -389,14 +364,29 @@ const removeParticipant = async (
     ? { userId: targetUserIdStr }
     : { email: targetParticipant.email };
 
-  await subscriptionRepository.removeParticipant(
+  const removed = await subscriptionRepository.removeParticipant(
     subscriptionId,
     repoIdentifier
   );
 
+  if (!removed) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המנוי או המשתתף המבוקש לא נמצא'
+    );
+  }
+
   const updatedPopulated = await subscriptionRepository.findSubscriptionById(
     subscriptionId
   );
+  if (!updatedPopulated) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המנוי המבוקש לא נמצא'
+    );
+  }
 
   return formatSharedSubscriptionResponse(updatedPopulated, callerUserId, now);
 };
@@ -462,15 +452,30 @@ const respondToInvitation = async (
     return removeParticipant(subscriptionId, userIdStr, userIdStr, now);
   }
 
-  await subscriptionRepository.updateParticipant(
+  const updated = await subscriptionRepository.updateParticipant(
     subscriptionId,
     { userId: userIdStr },
     { invitationStatus: 'Accepted' }
   );
 
+  if (!updated) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המנוי או המשתתף המבוקש לא נמצא'
+    );
+  }
+
   const updatedPopulated = await subscriptionRepository.findSubscriptionById(
     subscriptionId
   );
+  if (!updatedPopulated) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המנוי המבוקש לא נמצא'
+    );
+  }
 
   return formatSharedSubscriptionResponse(updatedPopulated, userId, now);
 };
@@ -512,18 +517,41 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
 
   const paidAt = paymentStatus === 'Paid' ? new Date() : null;
 
-  await subscriptionRepository.updateParticipant(
+  const updated = await subscriptionRepository.updateParticipant(
     subscriptionId,
     { userId: userIdStr },
     { paymentStatus, paidAt }
   );
 
+  if (!updated) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המנוי או המשתתף המבוקש לא נמצא'
+    );
+  }
+
   const updatedPopulated = await subscriptionRepository.findSubscriptionById(
     subscriptionId
   );
+  if (!updatedPopulated) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המנוי המבוקש לא נמצא'
+    );
+  }
   const updatedParticipant = updatedPopulated.participants.find(
     (p) => extractIdString(p.userId) === userIdStr
   );
+
+  if (!updatedParticipant) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המשתתף המבוקש לא נמצא במנוי'
+    );
+  }
 
   return {
     subscriptionId: extractIdString(updatedPopulated._id),
@@ -543,3 +571,4 @@ module.exports = {
   updatePaymentStatus,
   removeParticipant,
 };
+

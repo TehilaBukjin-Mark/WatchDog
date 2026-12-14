@@ -1,6 +1,6 @@
-const express = require('express');
+﻿const express = require('express');
 const { body, param, validationResult } = require('express-validator');
-const { authMiddleware } = require('../../middlewares/auth.middleware');
+
 const { AppError } = require('../../utils/AppError');
 const sharedSubscriptionController = require('./shared-subscription.controller');
 
@@ -59,7 +59,7 @@ const removeParticipantValidation = [
     .withMessage('מזהה משתתף (userId או email) נדרש'),
 ];
 
-router.use(authMiddleware);
+
 
 router.post(
   '/:id/participants',

@@ -1,4 +1,4 @@
-const { describe, it, before, after, beforeEach } = require('node:test');
+﻿const { describe, it, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const mongoose = require('mongoose');
@@ -390,4 +390,374 @@ describe('Shared Subscriptions API Integration Tests (/api/v1/subscriptions/:id/
     assert.equal(selfLeaveBody.data.participants[0].shareAmount, 50);
     assert.equal(selfLeaveBody.data.participants[1].shareAmount, 50);
   });
+
+
+  it('prevents duplicate participants during concurrent invitations', async () => {
+  const sub = await createBaseSubscription([]);
+
+  const invite = () =>
+    fetch(`${baseUrl}/api/v1/subscriptions/${sub._id}/participants`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({
+        emails: ['dana@example.com'],
+      }),
+    });
+
+  const responses = await Promise.all([
+    invite(),
+    invite(),
+  ]);
+
+  const statuses = responses.map((res) => res.status).sort();
+
+  assert.deepEqual(statuses, [201, 409]);
+
+  const updated = await Subscription.findById(sub._id);
+
+  assert.equal(updated.participants.length, 2);
+
+  assert.equal(
+    updated.participants.filter(
+      (p) => p.email === 'dana@example.com'
+    ).length,
+    1
+  );
+
+  assert.equal(
+    updated.participants.filter(
+      (p) => String(p.userId) === String(owner._id)
+    ).length,
+    1
+  );
 });
+
+
+it('supports concurrent invitations to different participants', async () => {
+  const sub = await createBaseSubscription([]);
+
+  const invite = (email) =>
+    fetch(`${baseUrl}/api/v1/subscriptions/${sub._id}/participants`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({ emails: [email] }),
+    });
+
+  const responses = await Promise.all([
+    invite('dana@example.com'),
+    invite('noa@example.com'),
+  ]);
+
+  assert.deepEqual(
+    responses.map((res) => res.status),
+    [201, 201]
+  );
+
+  const updated = await Subscription.findById(sub._id);
+
+  assert.equal(updated.participants.length, 3);
+
+  assert.equal(
+    updated.participants.filter(
+      (p) => String(p.userId) === String(owner._id)
+    ).length,
+    1
+  );
+
+  assert.equal(
+    updated.participants.filter(
+      (p) => p.email === 'dana@example.com'
+    ).length,
+    1
+  );
+
+  assert.equal(
+    updated.participants.filter(
+      (p) => p.email === 'noa@example.com'
+    ).length,
+    1
+  );
+});
+
+
+  it('updates one participant payment without affecting others', async () => {
+    const sub = await createBaseSubscription([
+      'dana@example.com',
+      'noa@example.com',
+    ]);
+
+    const request = (endpoint, token, body) =>
+      fetch(`${baseUrl}/api/v1/subscriptions/${sub._id}/participants/${endpoint}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+
+    for (const token of [danaToken, noaToken]) {
+      const res = await request('invitation', token, { action: 'accept' });
+      assert.equal(res.status, 200);
+    }
+
+    const before = await Subscription.findById(sub._id).lean();
+
+    const res = await request('payment', danaToken, {
+      paymentStatus: 'Paid',
+    });
+
+    assert.equal(res.status, 200);
+
+    const updated = await Subscription.findById(sub._id).lean();
+
+    const danaEntry = updated.participants.find(
+      (p) => String(p.userId) === String(dana._id)
+    );
+
+    assert.equal(danaEntry.paymentStatus, 'Paid');
+    assert.ok(danaEntry.paidAt);
+
+    assert.deepEqual(
+      updated.participants.filter(
+        (p) => String(p.userId) !== String(dana._id)
+      ),
+      before.participants.filter(
+        (p) => String(p.userId) !== String(dana._id)
+      )
+    );
+  });
+
+  it('preserves concurrent payment updates by different participants', async () => {
+    const sub = await createBaseSubscription([
+      'dana@example.com',
+      'noa@example.com',
+    ]);
+
+    const request = (endpoint, token, body) =>
+      fetch(`${baseUrl}/api/v1/subscriptions/${sub._id}/participants/${endpoint}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+
+    for (const token of [danaToken, noaToken]) {
+      const res = await request('invitation', token, { action: 'accept' });
+      assert.equal(res.status, 200);
+    }
+
+    const responses = await Promise.all([
+      request('payment', danaToken, { paymentStatus: 'Paid' }),
+      request('payment', noaToken, { paymentStatus: 'Paid' }),
+    ]);
+
+    assert.deepEqual(responses.map((res) => res.status), [200, 200]);
+
+    const updated = await Subscription.findById(sub._id);
+
+    assert.equal(updated.participants.length, 3);
+
+    for (const user of [dana, noa]) {
+      const participant = updated.participants.find(
+        (p) => String(p.userId) === String(user._id)
+      );
+
+      assert.equal(participant.paymentStatus, 'Paid');
+      assert.ok(participant.paidAt);
+    }
+
+    const ownerEntry = updated.participants.find(
+      (p) => String(p.userId) === String(owner._id)
+    );
+
+    assert.equal(ownerEntry.paymentStatus, 'Unpaid');
+    assert.equal(ownerEntry.paidAt, null);
+  });
+
+  it('rejects payment updates by an outsider', async () => {
+    const sub = await createBaseSubscription(['dana@example.com']);
+
+    const before = await Subscription.findById(sub._id).lean();
+
+    const res = await fetch(
+      `${baseUrl}/api/v1/subscriptions/${sub._id}/participants/payment`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${outsiderToken}`,
+        },
+        body: JSON.stringify({ paymentStatus: 'Paid' }),
+      }
+    );
+
+    const body = await res.json();
+
+    assert.equal(res.status, 403);
+    assert.equal(body.error.code, 'NOT_PARTICIPANT');
+
+    const updated = await Subscription.findById(sub._id).lean();
+    assert.deepEqual(updated.participants, before.participants);
+  });
+
+  it('rejects accepting an already accepted invitation', async () => {
+    const sub = await createBaseSubscription(['dana@example.com']);
+
+    const accept = () =>
+      fetch(`${baseUrl}/api/v1/subscriptions/${sub._id}/participants/invitation`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${danaToken}`,
+        },
+        body: JSON.stringify({ action: 'accept' }),
+      });
+
+    const first = await accept();
+    assert.equal(first.status, 200);
+
+    const second = await accept();
+    const body = await second.json();
+
+    assert.equal(second.status, 400);
+    assert.equal(body.error.code, 'BUSINESS_RULE_VIOLATION');
+
+    const updated = await Subscription.findById(sub._id);
+
+    assert.equal(updated.participants.length, 2);
+
+    const participant = updated.participants.find(
+      (p) => String(p.userId) === String(dana._id)
+    );
+
+    assert.equal(participant.invitationStatus, 'Accepted');
+  });
+
+  it('rejects invalid participant request payloads', async () => {
+    const sub = await createBaseSubscription(['dana@example.com']);
+
+    const before = await Subscription.findById(sub._id).lean();
+
+    const cases = [
+      ['POST', '', ownerToken, { emails: [] }],
+      ['POST', '', ownerToken, { emails: ['invalid-email'] }],
+      ['POST', '', ownerToken, { emails: 'dana@example.com' }],
+      ['PATCH', '/invitation', danaToken, { action: 'invalid' }],
+      ['PATCH', '/payment', danaToken, { paymentStatus: 'invalid' }],
+    ];
+
+    for (const [method, endpoint, token, payload] of cases) {
+      const res = await fetch(
+        `${baseUrl}/api/v1/subscriptions/${sub._id}/participants${endpoint}`,
+        {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const body = await res.json();
+
+      assert.equal(res.status, 400);
+      assert.equal(body.error.code, 'VALIDATION_ERROR');
+    }
+
+    const updated = await Subscription.findById(sub._id).lean();
+    assert.deepEqual(updated.participants, before.participants);
+  });
+
+
+
+  it('requires authentication on all participant endpoints', async () => {
+    const sub = await createBaseSubscription(['dana@example.com']);
+
+    const before = await Subscription.findById(sub._id).lean();
+
+    const cases = [
+      ['POST', '', { emails: ['noa@example.com'] }],
+      ['PATCH', '/invitation', { action: 'accept' }],
+      ['PATCH', '/payment', { paymentStatus: 'Paid' }],
+      ['DELETE', `/${dana._id}`, undefined],
+    ];
+
+    for (const [method, endpoint, payload] of cases) {
+      const res = await fetch(
+        `${baseUrl}/api/v1/subscriptions/${sub._id}/participants${endpoint}`,
+        {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      assert.equal(res.status, 401, `${method} ${endpoint}`);
+    }
+
+    const updated = await Subscription.findById(sub._id).lean();
+    assert.deepEqual(updated.participants, before.participants);
+  });
+
+
+
+  it('keeps billing calculations consistent between participant updates and subscription GET', async () => {
+    for (const frequency of ['daily', 'weekly', 'monthly', 'yearly', 'biennial']) {
+      const sub = await createBaseSubscription(['dana@example.com']);
+
+      await Subscription.findByIdAndUpdate(sub._id, {
+        frequency,
+      }, { runValidators: true });
+
+      const url = `${baseUrl}/api/v1/subscriptions/${sub._id}`;
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${danaToken}`,
+      };
+
+      const acceptRes = await fetch(`${url}/participants/invitation`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ action: 'accept' }),
+      });
+
+      assert.equal(acceptRes.status, 200);
+      const accepted = (await acceptRes.json()).data;
+
+      const getRes = await fetch(url, { headers });
+      assert.equal(getRes.status, 200);
+      const retrieved = (await getRes.json()).data;
+
+      assert.equal(accepted.personalShare, 50);
+
+      for (const field of [
+        'totalActivePrice',
+        'personalShare',
+        'personalShareILS',
+        'currentMonthExpectedILS',
+        'acceptedParticipantsCount',
+      ]) {
+        assert.equal(
+          accepted[field],
+          retrieved[field],
+          `${frequency}: ${field}`
+        );
+      }
+
+      assert.deepEqual(accepted.participants, retrieved.participants);
+    }
+  });
+
+});
+
+
