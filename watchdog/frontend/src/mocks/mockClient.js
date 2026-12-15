@@ -1,348 +1,851 @@
-import { TOKEN_STORAGE_KEY } from '../constants/auth.constants.js';
 import {
-    mockSubscriptionsResponse,
+    MOCK_REFERENCE_DATE,
+    MOCK_EXCHANGE_RATE,
+    MOCK_CURRENT_USER_ID,
+    mockSubscriptionDetails,
+    toSubscriptionListItem,
+    computeMockSubscriptionsSummary,
     mockProductsResponse,
     mockNotificationsResponse,
-    mockUserResponse,
-    mockAuthDefaults
+    mockUserResponse
 } from './mockData.js';
 
-const mockResponses = {
-    '/subscriptions': mockSubscriptionsResponse,
-    '/products': mockProductsResponse,
-    '/notifications': mockNotificationsResponse,
-    '/users/me': mockUserResponse
-};
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MOCK_SUB_STATE_KEY = 'watchdog_mock_sub_state';
 
-// in-memory auth/profile state for local dev testing
-let currentUser = structuredClone(mockUserResponse.data.user);
-let currentPassword = mockAuthDefaults.password;
-let registeredEmails = new Set(mockAuthDefaults.existingEmails);
+const VALID_CATEGORIES = [
+    'Streaming',
+    'Music',
+    'Cloud',
+    'Software',
+    'Fitness',
+    'Gaming',
+    'News',
+    'Other'
+];
+const VALID_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly', 'biennial'];
+const VALID_CURRENCIES = ['ILS', 'USD'];
+const MAX_YEARLY_INSTALLMENTS = 12;
 
-// optional scenario overrides keyed by "METHOD /path"
-const scenarioOverrides = new Map();
+let subscriptionsStore = structuredClone(mockSubscriptionDetails);
+let mockSubscriptionState = 'populated'; // 'populated' | 'empty' | 'error'
 
-const normalizeEmail = (email) => (
-    typeof email === 'string' ? email.toLowerCase().trim() : ''
-);
+const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
-const createMockError = (status, code, message, details = []) => ({
+const delay = (ms = 200) =>
+    new Promise((resolve) => {
+        setTimeout(resolve, ms);
+    });
+
+const createMockError = (status, code, message) => ({
     success: false,
     status,
     error: {
         code,
         message,
-        details
+        details: []
     }
 });
 
-const delay = (ms = 500) => new Promise((resolve) => {
-    setTimeout(resolve, ms);
-});
-
-const requireAuth = () => {
-    if (!localStorage.getItem(TOKEN_STORAGE_KEY)) {
-        throw createMockError(401, 'UNAUTHORIZED', 'Authentication required');
+const toValidDate = (value, fieldName = 'date') => {
+    if (value === null || value === undefined || value === '') {
+        throw createMockError(400, 'VALIDATION_ERROR', `Invalid date in field ${fieldName}`);
     }
+    const parsed = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+        throw createMockError(400, 'VALIDATION_ERROR', `Invalid date in field ${fieldName}`);
+    }
+    return parsed;
 };
 
-// check per-request or global scenario override before running default mock logic
-const runScenarioIfConfigured = (method, url, config = {}) => {
-    const scenario = config.mockScenario || scenarioOverrides.get(`${method} ${url}`);
-    if (!scenario) {
-        return null;
+const getUtcDayStart = (date) =>
+    new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+
+/**
+ * Matches Backend Issue 3.1 calculateNextBillingDate:
+ * Advances one cycle from referenceDate while preserving originalBillingDate's day-of-month anchor.
+ */
+const calculateNextBillingDate = (originalBillingDate, frequency, referenceDate) => {
+    if (!VALID_FREQUENCIES.includes(frequency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', `Invalid billing frequency: ${frequency}`);
     }
 
-    if (scenario.type === 'error') {
-        throw createMockError(
-            scenario.status ?? 500,
-            scenario.code || 'INTERNAL_SERVER_ERROR',
-            scenario.message || 'Simulated mock error',
-            scenario.details || []
+    const anchor = toValidDate(originalBillingDate, 'originalBillingDate');
+    const target = toValidDate(referenceDate, 'referenceDate');
+    const anchorDay = anchor.getUTCDate();
+
+    if (frequency === 'daily') {
+        return new Date(
+            Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate() + 1)
         );
     }
 
-    if (scenario.type === 'network_error') {
-        throw createMockError(null, 'NETWORK_ERROR', scenario.message || 'Network Error');
+    if (frequency === 'weekly') {
+        return new Date(
+            Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate() + 7)
+        );
     }
 
-    if (scenario.type === 'success' && scenario.response) {
-        return structuredClone(scenario.response);
+    if (frequency === 'monthly') {
+        const nextMonth = target.getUTCMonth() + 1;
+        const year = target.getUTCFullYear() + Math.floor(nextMonth / 12);
+        const month = nextMonth % 12;
+        const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        return new Date(Date.UTC(year, month, Math.min(anchorDay, lastDayOfTargetMonth)));
     }
 
-    return null;
+    if (frequency === 'yearly') {
+        const year = target.getUTCFullYear() + 1;
+        const month = anchor.getUTCMonth();
+        const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        return new Date(Date.UTC(year, month, Math.min(anchorDay, lastDayOfTargetMonth)));
+    }
+
+    // biennial (every 2 years)
+    const year = target.getUTCFullYear() + 2;
+    const month = anchor.getUTCMonth();
+    const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(anchorDay, lastDayOfTargetMonth)));
 };
 
-// handles POST / PUT / PATCH / DELETE mock endpoints according to the api contract
-const handleMutationRequest = async (method, url, data = null, config = {}) => {
-    await delay(config.delayMs);
+/**
+ * Matches Backend Issue 3.1 computeInitialNextBillingDate:
+ * Returns future originalBillingDate day start, or advances cycle-by-cycle until strictly after referenceDate.
+ */
+const computeInitialNextBillingDate = (
+    originalBillingDate,
+    frequency,
+    referenceDate = MOCK_REFERENCE_DATE
+) => {
+    const anchorDayStart = getUtcDayStart(
+        toValidDate(originalBillingDate, 'originalBillingDate')
+    );
+    const todayDayStart = getUtcDayStart(toValidDate(referenceDate, 'referenceDate'));
 
-    const overrideResponse = runScenarioIfConfigured(method, url, config);
-    if (overrideResponse) {
-        return overrideResponse;
+    if (anchorDayStart.getTime() > todayDayStart.getTime()) {
+        return anchorDayStart;
     }
 
-    if (method === 'POST' && url === '/auth/register') {
-        const name = (data?.name || '').trim();
-        const email = normalizeEmail(data?.email);
-        const password = data?.password || '';
+    let candidate = anchorDayStart;
+    while (candidate.getTime() <= todayDayStart.getTime()) {
+        candidate = calculateNextBillingDate(anchorDayStart, frequency, candidate);
+    }
+    return candidate;
+};
 
-        if (!name || !email || password.length < 8) {
-            throw createMockError(400, 'VALIDATION_ERROR', 'Please provide a valid name, email, and password (min 8 characters)');
-        }
-        if (registeredEmails.has(email)) {
-            throw createMockError(409, 'EMAIL_ALREADY_EXISTS', 'An account with this email already exists');
-        }
+/**
+ * Matches Backend Issue 3.1 getActiveBillingTerms:
+ * Resolves active { price, currency, frequency } at targetDate considering offer start/end boundaries.
+ */
+const getActiveBillingTerms = (subscription, targetDate = MOCK_REFERENCE_DATE) => {
+    const target = toValidDate(targetDate, 'targetDate');
+    const regularTerms = {
+        price: subscription.price,
+        currency: subscription.currency,
+        frequency: subscription.frequency
+    };
 
-        registeredEmails.add(email);
-        currentPassword = password;
-        currentUser = {
-            _id: '674f1a2b3c4d5e6f7a8b9c01',
-            name,
-            email,
-            emailNotificationsEnabled: true,
-            pendingEmail: null,
-            createdAt: new Date().toISOString()
+    const offer = subscription.offer;
+    if (!offer) {
+        return regularTerms;
+    }
+
+    const offerStart = offer.startDate ? toValidDate(offer.startDate, 'offer.startDate') : null;
+    if (offerStart && target.getTime() < offerStart.getTime()) {
+        return regularTerms;
+    }
+
+    const offerEnd = offer.endDate ? toValidDate(offer.endDate, 'offer.endDate') : null;
+    const isOfferExpired = offerEnd && target.getTime() > offerEnd.getTime();
+    if (isOfferExpired) {
+        return regularTerms;
+    }
+
+    if (subscription.status === 'Trial' || offer.type === 'freeTrial') {
+        return {
+            price: 0,
+            currency: offer.currency || subscription.currency,
+            frequency: offer.frequency || subscription.frequency
         };
+    }
+
+    if (subscription.status === 'Introductory' || offer.type === 'introductoryPrice') {
+        return {
+            price: offer.price != null ? offer.price : subscription.price,
+            currency: offer.currency || subscription.currency,
+            frequency: offer.frequency || subscription.frequency
+        };
+    }
+
+    return regularTerms;
+};
+
+const countOccurrencesInCurrentMonth = (subscription, frequency, referenceDate) => {
+    const now = toValidDate(referenceDate, 'referenceDate');
+    const year = now.getUTCFullYear();
+    const month = now.getUTCMonth();
+    const monthStart = new Date(Date.UTC(year, month, 1));
+    const monthEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+
+    if (frequency === 'daily') {
+        const start = getUtcDayStart(
+            new Date(
+                Math.max(
+                    monthStart.getTime(),
+                    getUtcDayStart(new Date(subscription.originalBillingDate)).getTime()
+                )
+            )
+        );
+        if (start.getTime() > monthEnd.getTime()) {
+            return 0;
+        }
+        const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        return daysInMonth - start.getUTCDate() + 1;
+    }
+
+    if (frequency === 'weekly') {
+        let cursor = getUtcDayStart(new Date(subscription.nextBillingDate));
+        const originalStart = getUtcDayStart(new Date(subscription.originalBillingDate));
+
+        while (cursor.getTime() - 7 * MS_PER_DAY >= monthStart.getTime()) {
+            const prev = new Date(cursor.getTime() - 7 * MS_PER_DAY);
+            if (prev.getTime() < originalStart.getTime()) {
+                break;
+            }
+            cursor = prev;
+        }
+
+        let count = 0;
+        while (cursor.getTime() <= monthEnd.getTime()) {
+            if (cursor.getTime() >= monthStart.getTime()) {
+                count += 1;
+            }
+            cursor = new Date(cursor.getTime() + 7 * MS_PER_DAY);
+        }
+        return count;
+    }
+
+    return 0;
+};
+
+/**
+ * Matches Backend Issue 3.1 calculateCurrentMonthExpectedILS.
+ */
+const calculateCurrentMonthExpectedILS = (
+    subscription,
+    activeTerms,
+    personalShareILS,
+    referenceDate = MOCK_REFERENCE_DATE
+) => {
+    if (subscription.status === 'Canceled' || personalShareILS <= 0) {
+        return 0;
+    }
+
+    const now = toValidDate(referenceDate, 'referenceDate');
+    const anchor = toValidDate(subscription.originalBillingDate, 'originalBillingDate');
+    const monthsDiff =
+        (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
+        (now.getUTCMonth() - anchor.getUTCMonth());
+
+    if (monthsDiff < 0) {
+        return 0;
+    }
+
+    const frequency = activeTerms.frequency;
+    const installmentsCount = subscription.installmentsCount || 1;
+
+    if (frequency === 'monthly') {
+        return round2(personalShareILS);
+    }
+
+    if (frequency === 'yearly' && installmentsCount > 1) {
+        const monthInBillingYear = monthsDiff % 12;
+        if (monthInBillingYear >= installmentsCount) {
+            return 0;
+        }
+        return round2(personalShareILS / installmentsCount);
+    }
+
+    if (frequency === 'yearly' || frequency === 'biennial') {
+        const nextBilling = new Date(subscription.nextBillingDate);
+        const isDueThisMonth =
+            nextBilling.getUTCFullYear() === now.getUTCFullYear() &&
+            nextBilling.getUTCMonth() === now.getUTCMonth();
+        return isDueThisMonth ? round2(personalShareILS) : 0;
+    }
+
+    if (frequency === 'daily' || frequency === 'weekly') {
+        const occurrences = countOccurrencesInCurrentMonth(subscription, frequency, now);
+        return round2(personalShareILS * occurrences);
+    }
+
+    return 0;
+};
+
+/**
+ * Matches Backend Issue 1.4 / 3.2 calculateCostSplit:
+ * Splits totalActivePrice among registered Accepted participants; Owner receives penny remainder.
+ */
+const calculateMockCostSplit = (totalActivePrice, participants) => {
+    const totalCents = Math.round(Number(totalActivePrice || 0) * 100);
+    const acceptedParticipants = participants.filter(
+        (participant) =>
+            participant.userId != null && participant.invitationStatus === 'Accepted'
+    );
+    const acceptedCount = acceptedParticipants.length;
+
+    if (acceptedCount === 0) {
+        return participants.map((participant) => ({
+            ...participant,
+            shareAmount: 0
+        }));
+    }
+
+    const shareCents = Math.floor(totalCents / acceptedCount);
+    const remainderCents = totalCents % acceptedCount;
+
+    return participants.map((participant) => {
+        const isEligible =
+            participant.userId != null && participant.invitationStatus === 'Accepted';
+
+        if (!isEligible) {
+            return {
+                ...participant,
+                shareAmount: 0
+            };
+        }
+
+        const participantCents = participant.isOwner
+            ? shareCents + remainderCents
+            : shareCents;
 
         return {
-            success: true,
-            message: 'Registration completed successfully',
-            data: {
-                token: mockAuthDefaults.jwtToken,
-                user: structuredClone(currentUser)
+            ...participant,
+            shareAmount: participantCents / 100
+        };
+    });
+};
+
+const getEffectiveMockState = () => {
+    if (typeof localStorage !== 'undefined') {
+        const stored = localStorage.getItem(MOCK_SUB_STATE_KEY);
+        if (stored === 'empty' || stored === 'error' || stored === 'populated') {
+            return stored;
+        }
+    }
+    return mockSubscriptionState;
+};
+
+export const setMockSubscriptionState = (state) => {
+    if (!['populated', 'empty', 'error'].includes(state)) {
+        throw new Error(`Invalid mock subscription state: ${state}`);
+    }
+    mockSubscriptionState = state;
+};
+
+/**
+ * Matches Backend Issue 3.1 normalizeAndValidateOffer:
+ * Enforces valid offer type, start/end dates, required endDate or durationDays (no 14-day fallback),
+ * valid currency/frequency, and non-negative price for introductoryPrice.
+ */
+const normalizeMockOffer = (offer, { originalBillingDate, currency, frequency }) => {
+    if (offer === null || offer === undefined) {
+        return { normalizedOffer: null, status: 'Active' };
+    }
+
+    if (typeof offer !== 'object' || Array.isArray(offer)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer object structure');
+    }
+
+    const { type } = offer;
+    if (!['freeTrial', 'introductoryPrice'].includes(type)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer type');
+    }
+
+    const startDateObj =
+        offer.startDate !== undefined && offer.startDate !== null
+            ? toValidDate(offer.startDate, 'offer.startDate')
+            : toValidDate(originalBillingDate, 'originalBillingDate');
+
+    let endDateObj;
+    if (offer.endDate !== undefined && offer.endDate !== null) {
+        endDateObj = toValidDate(offer.endDate, 'offer.endDate');
+    } else if (offer.durationDays !== undefined && offer.durationDays !== null) {
+        const durationDays = Number(offer.durationDays);
+        if (!Number.isInteger(durationDays) || durationDays < 1) {
+            throw createMockError(
+                400,
+                'VALIDATION_ERROR',
+                'durationDays must be a positive integer'
+            );
+        }
+        endDateObj = new Date(startDateObj.getTime() + durationDays * MS_PER_DAY);
+    } else {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Offer must include either endDate or durationDays'
+        );
+    }
+
+    if (endDateObj.getTime() < startDateObj.getTime()) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Offer end date must be on or after start date'
+        );
+    }
+
+    const offerCurrency = offer.currency || currency;
+    if (!VALID_CURRENCIES.includes(offerCurrency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer currency');
+    }
+
+    const offerFrequency = offer.frequency || frequency;
+    if (!VALID_FREQUENCIES.includes(offerFrequency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer frequency');
+    }
+
+    const startDate = startDateObj.toISOString();
+    const endDate = endDateObj.toISOString();
+
+    if (type === 'freeTrial') {
+        return {
+            status: 'Trial',
+            normalizedOffer: {
+                type: 'freeTrial',
+                startDate,
+                endDate,
+                price: 0,
+                currency: offerCurrency,
+                frequency: offerFrequency
             }
         };
     }
 
-    if (method === 'POST' && url === '/auth/login') {
-        const email = normalizeEmail(data?.email);
-        const password = data?.password || '';
-
-        if (!email || !password) {
-            throw createMockError(400, 'VALIDATION_ERROR', 'Email and password are required');
-        }
-        if (email !== currentUser.email || password !== currentPassword) {
-            throw createMockError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
-        }
-
-        return {
-            success: true,
-            message: 'Logged in successfully',
-            data: {
-                token: mockAuthDefaults.jwtToken,
-                user: structuredClone(currentUser)
-            }
-        };
+    const introPrice = Number(offer.price);
+    if (offer.price === null || offer.price === undefined || !Number.isFinite(introPrice) || introPrice < 0) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Introductory offer price must be a non-negative number'
+        );
     }
 
-    if (method === 'POST' && url === '/auth/forgot-password') {
-        if (!normalizeEmail(data?.email)) {
-            throw createMockError(400, 'VALIDATION_ERROR', 'Email is required');
+    return {
+        status: 'Introductory',
+        normalizedOffer: {
+            type: 'introductoryPrice',
+            startDate,
+            endDate,
+            price: round2(introPrice),
+            currency: offerCurrency,
+            frequency: offerFrequency
         }
+    };
+};
 
-        // generic response to avoid revealing registered emails
-        return {
-            success: true,
-            message: 'If this email exists in our system, a password reset link has been sent'
-        };
+const buildMockSubscriptionRecord = (payload, existing = null) => {
+    const trimmedName = (payload.name ?? existing?.name ?? '').trim();
+    if (!trimmedName) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Subscription name is required');
     }
 
-    if (method === 'POST' && url === '/auth/reset-password') {
-        const token = (data?.token || '').trim();
-        const newPassword = data?.newPassword || '';
-
-        if (!token || token !== mockAuthDefaults.validResetToken) {
-            throw createMockError(400, 'INVALID_OR_EXPIRED_TOKEN', 'Reset token is invalid or has expired');
-        }
-        if (newPassword.length < 8) {
-            throw createMockError(400, 'VALIDATION_ERROR', 'New password must be at least 8 characters');
-        }
-
-        currentPassword = newPassword;
-
-        return {
-            success: true,
-            message: 'Password has been reset successfully'
-        };
+    const category = payload.category ?? existing?.category ?? 'Other';
+    if (!VALID_CATEGORIES.includes(category)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid subscription category');
     }
 
-    if (method === 'PATCH' && url === '/users/me') {
-        requireAuth();
-
-        if (data?.name !== undefined) {
-            const trimmedName = String(data.name).trim();
-            if (!trimmedName) {
-                throw createMockError(400, 'VALIDATION_ERROR', 'Name cannot be empty');
-            }
-            currentUser.name = trimmedName;
-        }
-        if (typeof data?.emailNotificationsEnabled === 'boolean') {
-            currentUser.emailNotificationsEnabled = data.emailNotificationsEnabled;
-        }
-
-        return {
-            success: true,
-            message: 'Profile updated successfully',
-            data: {
-                user: structuredClone(currentUser)
-            }
-        };
+    const rawPrice = payload.price ?? existing?.price;
+    const price = Number(rawPrice);
+    if (rawPrice === null || rawPrice === undefined || !Number.isFinite(price) || price < 0) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Price must be non-negative');
     }
 
-    if (method === 'PATCH' && url === '/users/me/password') {
-        requireAuth();
-
-        const oldPassword = data?.currentPassword || '';
-        const newPassword = data?.newPassword || '';
-
-        if (!oldPassword || !newPassword) {
-            throw createMockError(400, 'VALIDATION_ERROR', 'Current and new passwords are required');
-        }
-        if (oldPassword !== currentPassword) {
-            throw createMockError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect');
-        }
-        if (newPassword.length < 8) {
-            throw createMockError(400, 'VALIDATION_ERROR', 'New password must be at least 8 characters');
-        }
-
-        currentPassword = newPassword;
-
-        return {
-            success: true,
-            message: 'Password updated successfully'
-        };
+    const currency = payload.currency ?? existing?.currency ?? 'ILS';
+    if (!VALID_CURRENCIES.includes(currency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid currency');
     }
 
-    if (method === 'POST' && url === '/users/me/email-change') {
-        requireAuth();
-
-        const newEmail = normalizeEmail(data?.newEmail);
-        const password = data?.currentPassword || '';
-
-        if (!newEmail || !password) {
-            throw createMockError(400, 'VALIDATION_ERROR', 'New email and current password are required');
-        }
-        if (password !== currentPassword) {
-            throw createMockError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect');
-        }
-        if (registeredEmails.has(newEmail)) {
-            throw createMockError(409, 'EMAIL_ALREADY_EXISTS', 'This email address is already in use');
-        }
-
-        currentUser.pendingEmail = newEmail;
-
-        return {
-            success: true,
-            message: 'Verification email sent to the new address',
-            data: {
-                pendingEmail: newEmail
-            }
-        };
+    const frequency = payload.frequency ?? existing?.frequency ?? 'monthly';
+    if (!VALID_FREQUENCIES.includes(frequency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid billing frequency');
     }
 
-    if (method === 'POST' && url === '/users/verify-email-change') {
-        const token = (data?.token || '').trim();
-
-        if (!token || token !== mockAuthDefaults.validEmailVerifyToken || !currentUser.pendingEmail) {
-            throw createMockError(400, 'INVALID_OR_EXPIRED_TOKEN', 'Verification token is invalid or has expired');
-        }
-
-        registeredEmails.delete(currentUser.email);
-        currentUser.email = currentUser.pendingEmail;
-        registeredEmails.add(currentUser.email);
-        currentUser.pendingEmail = null;
-
-        return {
-            success: true,
-            message: 'Email verified and updated successfully',
-            data: {
-                email: currentUser.email
-            }
-        };
+    const installmentsCount = Number(
+        payload.installmentsCount ?? existing?.installmentsCount ?? 1
+    );
+    if (!Number.isInteger(installmentsCount) || installmentsCount < 1) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'installmentsCount must be >= 1');
+    }
+    if (installmentsCount > 1 && frequency !== 'yearly') {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Installments are supported only for yearly subscriptions'
+        );
+    }
+    if (frequency === 'yearly' && installmentsCount > MAX_YEARLY_INSTALLMENTS) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Yearly installments cannot exceed 12'
+        );
     }
 
-    throw createMockError(404, 'RESOURCE_NOT_FOUND', `Mock endpoint not found: ${method} ${url}`);
+    const rawOriginalDate =
+        payload.originalBillingDate ?? existing?.originalBillingDate ?? MOCK_REFERENCE_DATE;
+    const parsedOriginalDate = toValidDate(rawOriginalDate, 'originalBillingDate');
+    const originalBillingDate = parsedOriginalDate.toISOString();
+
+    const hasOfferField = Object.prototype.hasOwnProperty.call(payload, 'offer');
+    const offerInput = hasOfferField ? payload.offer : (existing?.offer ?? null);
+    const { normalizedOffer, status } =
+        existing?.status === 'Canceled'
+            ? { normalizedOffer: existing.offer, status: 'Canceled' }
+            : normalizeMockOffer(offerInput, {
+                  originalBillingDate: parsedOriginalDate,
+                  currency,
+                  frequency
+              });
+
+    const referenceNow = toValidDate(MOCK_REFERENCE_DATE, 'MOCK_REFERENCE_DATE');
+    const shouldRecomputeBilling =
+        !existing ||
+        payload.originalBillingDate !== undefined ||
+        payload.frequency !== undefined ||
+        hasOfferField;
+
+    let nextBillingDate = existing?.nextBillingDate;
+    if (shouldRecomputeBilling) {
+        if (status === 'Trial' && normalizedOffer?.endDate) {
+            const trialEndDay = getUtcDayStart(new Date(normalizedOffer.endDate));
+            const todayDay = getUtcDayStart(referenceNow);
+            nextBillingDate = (
+                trialEndDay.getTime() > todayDay.getTime()
+                    ? trialEndDay
+                    : computeInitialNextBillingDate(parsedOriginalDate, frequency, referenceNow)
+            ).toISOString();
+        } else if (status === 'Introductory' && normalizedOffer) {
+            nextBillingDate = computeInitialNextBillingDate(
+                parsedOriginalDate,
+                normalizedOffer.frequency || frequency,
+                referenceNow
+            ).toISOString();
+        } else {
+            nextBillingDate = computeInitialNextBillingDate(
+                parsedOriginalDate,
+                frequency,
+                referenceNow
+            ).toISOString();
+        }
+    }
+
+    const draftSubscription = {
+        price: round2(price),
+        currency,
+        frequency,
+        installmentsCount,
+        originalBillingDate,
+        nextBillingDate,
+        status,
+        offer: normalizedOffer
+    };
+
+    const activeTerms = getActiveBillingTerms(draftSubscription, referenceNow);
+    const totalActivePrice = round2(activeTerms.price);
+
+    let rawParticipants = existing?.participants
+        ? structuredClone(existing.participants)
+        : [];
+    if (!existing && Array.isArray(payload.participantEmails) && payload.participantEmails.length > 0) {
+        const ownerEmail = 'ayala@example.com';
+        const uniqueOtherEmails = [
+            ...new Set(
+                payload.participantEmails
+                    .filter((email) => typeof email === 'string' && email.trim().length > 0)
+                    .map((email) => email.trim().toLowerCase())
+                    .filter((email) => email !== ownerEmail)
+            )
+        ];
+
+        if (uniqueOtherEmails.length > 0) {
+            rawParticipants = [
+                {
+                    userId: MOCK_CURRENT_USER_ID,
+                    name: 'Ayala Biton',
+                    email: ownerEmail,
+                    isOwner: true,
+                    invitationStatus: 'Accepted',
+                    paymentStatus: 'Unpaid',
+                    paidAt: null,
+                    shareAmount: totalActivePrice
+                },
+                ...uniqueOtherEmails.map((email) => ({
+                    userId: null,
+                    name: null,
+                    email,
+                    isOwner: false,
+                    invitationStatus: 'Pending',
+                    paymentStatus: 'Unpaid',
+                    paidAt: null,
+                    shareAmount: 0
+                }))
+            ];
+        }
+    }
+
+    const isShared = rawParticipants.length > 0;
+    const participants = isShared
+        ? calculateMockCostSplit(totalActivePrice, rawParticipants)
+        : [];
+
+    const acceptedCount = isShared
+        ? participants.filter((p) => p.userId != null && p.invitationStatus === 'Accepted').length
+        : 0;
+
+    let personalShare = totalActivePrice;
+    if (isShared) {
+        const currentParticipant = participants.find(
+            (p) => p.userId != null && p.userId === MOCK_CURRENT_USER_ID
+        );
+        personalShare = currentParticipant ? round2(currentParticipant.shareAmount) : 0;
+    }
+
+    const personalShareILS =
+        activeTerms.currency === 'USD'
+            ? round2(personalShare * MOCK_EXCHANGE_RATE)
+            : round2(personalShare);
+
+    const currentMonthExpectedILS = calculateCurrentMonthExpectedILS(
+        draftSubscription,
+        activeTerms,
+        personalShareILS,
+        referenceNow
+    );
+
+    return {
+        _id: existing?._id || `674f2000${Date.now()}`,
+        ownerUserId: existing?.ownerUserId || MOCK_CURRENT_USER_ID,
+        name: trimmedName,
+        category,
+        icon: payload.icon ?? existing?.icon ?? null,
+        price: round2(price),
+        currency,
+        frequency,
+        installmentsCount,
+        originalBillingDate,
+        nextBillingDate,
+        status,
+        offer: normalizedOffer,
+        participants,
+        isShared,
+        isOwner: existing ? Boolean(existing.isOwner) : true,
+        acceptedParticipantsCount: acceptedCount,
+        totalActivePrice,
+        personalShare,
+        personalShareILS,
+        currentMonthExpectedILS,
+        canceledAt: existing?.canceledAt ?? null,
+        createdAt: existing?.createdAt ?? MOCK_REFERENCE_DATE
+    };
+};
+
+export const resetMockStore = () => {
+    subscriptionsStore = structuredClone(mockSubscriptionDetails);
+    mockSubscriptionState = 'populated';
+    if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(MOCK_SUB_STATE_KEY);
+    }
+};
+
+const staticGetResponses = {
+    '/products': mockProductsResponse,
+    '/notifications': mockNotificationsResponse,
+    '/users/me': mockUserResponse
 };
 
 const mockClient = {
     async get(url, config = {}) {
-        await new Promise((resolve) => {
-            setTimeout(resolve, config.delayMs ?? 500);
-        });
+        await delay();
 
-        // check per-request or global scenario override before running default mock logic
-        const overrideResponse = runScenarioIfConfigured('GET', url, config);
-        if (overrideResponse) {
-            return overrideResponse;
-        }
+        if (url === '/subscriptions') {
+            const state = getEffectiveMockState();
+            if (state === 'error') {
+                throw createMockError(
+                    500,
+                    'INTERNAL_SERVER_ERROR',
+                    'Simulated server error loading subscriptions'
+                );
+            }
+            if (state === 'empty') {
+                return {
+                    success: true,
+                    data: { subscriptions: [] },
+                    meta: { summary: computeMockSubscriptionsSummary([]) }
+                };
+            }
 
-        // return the updated user from memory + token check
-        if (url === '/users/me') {
-            requireAuth();
+            let subscriptions = structuredClone(subscriptionsStore);
+            const params = config?.params || {};
+            if (params.status) {
+                subscriptions = subscriptions.filter((s) => s.status === params.status);
+            }
+            if (params.category) {
+                subscriptions = subscriptions.filter((s) => s.category === params.category);
+            }
+            if (params.search && typeof params.search === 'string') {
+                const q = params.search.trim().toLowerCase();
+                if (q) {
+                    subscriptions = subscriptions.filter((s) =>
+                        s.name.toLowerCase().includes(q)
+                    );
+                }
+            }
+
             return {
                 success: true,
                 data: {
-                    user: structuredClone(currentUser)
+                    subscriptions: subscriptions.map(toSubscriptionListItem)
+                },
+                meta: {
+                    summary: computeMockSubscriptionsSummary(subscriptions)
                 }
             };
         }
 
-        if (!Object.hasOwn(mockResponses, url)) {
-            throw {
-                success: false,
-                status: 404,
-                error: {
-                    code: 'RESOURCE_NOT_FOUND',
-                    message: 'Mock endpoint not found',
-                    details: []
-                }
+        const subIdMatch = url.match(/^\/subscriptions\/([^/]+)$/);
+        if (subIdMatch) {
+            const found = subscriptionsStore.find((s) => s._id === subIdMatch[1]);
+            if (!found) {
+                throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+            }
+            return {
+                success: true,
+                data: structuredClone(found)
             };
         }
 
-        return structuredClone(mockResponses[url]);
+        if (!Object.hasOwn(staticGetResponses, url)) {
+            throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock endpoint not found');
+        }
+
+        return structuredClone(staticGetResponses[url]);
     },
 
-    post(url, data, config) {
-        return handleMutationRequest('POST', url, data, config);
+    async post(url, payload) {
+        await delay();
+
+        if (url === '/subscriptions') {
+            const created = buildMockSubscriptionRecord(payload || {}, null);
+            subscriptionsStore = [created, ...subscriptionsStore];
+            return {
+                success: true,
+                data: structuredClone(created)
+            };
+        }
+
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock POST endpoint not found');
     },
 
-    put(url, data, config) {
-        return handleMutationRequest('PUT', url, data, config);
+    async put(url, payload) {
+        await delay();
+
+        const subIdMatch = url.match(/^\/subscriptions\/([^/]+)$/);
+        if (subIdMatch) {
+            const idx = subscriptionsStore.findIndex((s) => s._id === subIdMatch[1]);
+            if (idx === -1) {
+                throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+            }
+            if (!subscriptionsStore[idx].isOwner) {
+                throw createMockError(
+                    403,
+                    'NOT_SUBSCRIPTION_OWNER',
+                    'Only the subscription owner can edit this subscription'
+                );
+            }
+            if (subscriptionsStore[idx].status === 'Canceled') {
+                throw createMockError(
+                    400,
+                    'BUSINESS_RULE_VIOLATION',
+                    'Cannot edit a canceled subscription'
+                );
+            }
+            const updated = buildMockSubscriptionRecord(payload || {}, subscriptionsStore[idx]);
+            subscriptionsStore[idx] = updated;
+            return {
+                success: true,
+                data: structuredClone(updated)
+            };
+        }
+
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock PUT endpoint not found');
     },
 
-    patch(url, data, config) {
-        return handleMutationRequest('PATCH', url, data, config);
+    async patch(url) {
+        await delay();
+
+        const cancelMatch = url.match(/^\/subscriptions\/([^/]+)\/cancel$/);
+        if (cancelMatch) {
+            const idx = subscriptionsStore.findIndex((s) => s._id === cancelMatch[1]);
+            if (idx === -1) {
+                throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+            }
+            if (!subscriptionsStore[idx].isOwner) {
+                throw createMockError(
+                    403,
+                    'NOT_SUBSCRIPTION_OWNER',
+                    'Only the subscription owner can cancel this subscription'
+                );
+            }
+            if (subscriptionsStore[idx].status === 'Canceled') {
+                throw createMockError(
+                    400,
+                    'BUSINESS_RULE_VIOLATION',
+                    'Subscription is already canceled'
+                );
+            }
+            const canceled = {
+                ...subscriptionsStore[idx],
+                status: 'Canceled',
+                canceledAt: MOCK_REFERENCE_DATE,
+                currentMonthExpectedILS: 0
+            };
+            subscriptionsStore[idx] = canceled;
+            return {
+                success: true,
+                data: structuredClone(canceled)
+            };
+        }
+
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock PATCH endpoint not found');
     },
 
-    delete(url, config) {
-        return handleMutationRequest('DELETE', url, null, config);
-    },
+    async delete(url) {
+        await delay();
 
-    // helper methods to configure mock scenarios during development and testing
-    setScenario(method, url, scenario) {
-        scenarioOverrides.set(`${method.toUpperCase()} ${url}`, scenario);
-    },
+        const subIdMatch = url.match(/^\/subscriptions\/([^/]+)$/);
+        if (subIdMatch) {
+            const idx = subscriptionsStore.findIndex((s) => s._id === subIdMatch[1]);
+            if (idx === -1) {
+                throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+            }
+            if (!subscriptionsStore[idx].isOwner) {
+                throw createMockError(
+                    403,
+                    'NOT_SUBSCRIPTION_OWNER',
+                    'Only the subscription owner can delete this subscription'
+                );
+            }
+            subscriptionsStore.splice(idx, 1);
+            return {
+                success: true,
+                message: 'המנוי נמחק בהצלחה'
+            };
+        }
 
-    clearScenarios() {
-        scenarioOverrides.clear();
-    },
-
-    resetState() {
-        currentUser = structuredClone(mockUserResponse.data.user);
-        currentPassword = mockAuthDefaults.password;
-        registeredEmails = new Set(mockAuthDefaults.existingEmails);
-        scenarioOverrides.clear();
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock DELETE endpoint not found');
     }
 };
-
-// expose scenario helpers in dev console for manual qa testing
-if (import.meta.env?.DEV && typeof window !== 'undefined') {
-        window.__WATCHDOG_MOCK__ = {
-        setScenario: mockClient.setScenario,
-        clearScenarios: mockClient.clearScenarios,
-        resetState: mockClient.resetState
-    };
-}
 
 export default mockClient;
