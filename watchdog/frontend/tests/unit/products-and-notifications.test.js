@@ -1,0 +1,180 @@
+import { describe, it, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+const storage = new Map();
+if (typeof globalThis.localStorage === 'undefined') {
+    Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        writable: true,
+        value: {
+            getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+            setItem: (key, val) => storage.set(key, String(val)),
+            removeItem: (key) => storage.delete(key),
+            clear: () => storage.clear(),
+        },
+    });
+}
+
+import mockClient, {
+    resetMockStore,
+    setMockProductState,
+} from '../../src/mocks/mockClient.js';
+import {
+    calculateWarrantyEndDateFromDuration,
+    getWarrantyDisplayMeta,
+    computeProductsSummary,
+    filterAndSortProducts,
+    validateSingleDocumentFile,
+} from '../../src/utils/products.utils.js';
+
+describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        resetMockStore();
+    });
+
+    it('calculates warranty end date accurately with end-of-month clamping', () => {
+        const oneYear = calculateWarrantyEndDateFromDuration('2026-01-31', 1, 'years');
+        assert.equal(oneYear.toISOString(), '2027-01-31T00:00:00.000Z');
+
+        // Leap/short month clamping: Jan 31 + 1 month -> Feb 28
+        const oneMonthClamped = calculateWarrantyEndDateFromDuration('2026-01-31', 1, 'months');
+        assert.equal(oneMonthClamped.toISOString(), '2026-02-28T00:00:00.000Z');
+
+        assert.equal(calculateWarrantyEndDateFromDuration('2026-01-31', 0, 'months'), null);
+        assert.equal(calculateWarrantyEndDateFromDuration('2026-01-31', 12, 'days'), null);
+    });
+
+    it('classifies warranty status badges (active, expiringSoon <= 30d, expired) and computes KPI summary', async () => {
+        const res = await mockClient.get('/products');
+        const products = res.data.products;
+
+        const summary = computeProductsSummary(products);
+        assert.equal(summary.total, 3);
+        assert.equal(summary.active, 1);
+        assert.equal(summary.expiringSoon, 1);
+        assert.equal(summary.expired, 1);
+
+        const macbook = products.find((p) => p.name.includes('MacBook'));
+        assert.equal(getWarrantyDisplayMeta(macbook).key, 'expiringSoon');
+        assert.equal(getWarrantyDisplayMeta(macbook).variant, 'warning');
+
+        const sony = products.find((p) => p.name.includes('Sony'));
+        assert.equal(getWarrantyDisplayMeta(sony).key, 'expired');
+        assert.equal(getWarrantyDisplayMeta(sony).variant, 'danger');
+    });
+
+    it('filters and sorts products locally by search, status, and dates', async () => {
+        const res = await mockClient.get('/products');
+        const products = res.data.products;
+
+        const byStore = filterAndSortProducts(products, { search: 'ksp' });
+        assert.equal(byStore.length, 1);
+        assert.equal(byStore[0].storeName, 'KSP');
+
+        const expiredOnly = filterAndSortProducts(products, { status: 'EXPIRED' });
+        assert.equal(expiredOnly.length, 1);
+        assert.equal(expiredOnly[0].isWarrantyExpired, true);
+
+        const sortedByWarrantyAsc = filterAndSortProducts(products, {
+            sortBy: 'warrantyEndDate',
+            sortOrder: 'asc',
+        });
+        assert.equal(sortedByWarrantyAsc[0].name, 'אוזניות Sony WH-1000XM5');
+        assert.equal(sortedByWarrantyAsc[2].name, 'מכונת קפה DeLonghi Magnifica');
+    });
+
+    it('validates document file size, mime type, and ProductImage image-only constraint', () => {
+        const validPdf = { name: 'receipt.pdf', size: 1024, type: 'application/pdf' };
+        assert.equal(validateSingleDocumentFile(validPdf, 'Receipt'), null);
+        assert.ok(validateSingleDocumentFile(validPdf, 'ProductImage'));
+
+        const oversized = { name: 'huge.png', size: 6 * 1024 * 1024, type: 'image/png' };
+        assert.ok(validateSingleDocumentFile(oversized, 'ProductImage'));
+
+        const unsupported = { name: 'doc.exe', size: 500, type: 'application/x-msdownload' };
+        assert.ok(validateSingleDocumentFile(unsupported, 'Receipt'));
+    });
+
+    it('supports full Product CRUD, multipart document upload/download/delete, and state simulations in mockClient', async () => {
+        const initial = await mockClient.get('/products');
+        assert.equal(initial.data.products.length, 3);
+        // List endpoint returns documentsCount and thumbnailUrl, not full documents array
+        assert.equal(Object.hasOwn(initial.data.products[0], 'documents'), false);
+
+        // Create with FormData + File attachment
+        const formData = new FormData();
+        formData.append('name', 'שואב אבק Dyson V15');
+        formData.append('purchaseDate', '2026-12-01');
+        formData.append('warrantyDurationValue', '2');
+        formData.append('warrantyDurationUnit', 'years');
+        formData.append('storeName', 'א.ל.מ');
+        formData.append('notes', 'אחריות שנתיים יבואן');
+        const sampleFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'dyson.png', {
+            type: 'image/png',
+        });
+        formData.append('files', sampleFile);
+        formData.append('documentTypes', JSON.stringify(['ProductImage']));
+
+        const created = await mockClient.post('/products', formData);
+        assert.equal(created.success, true);
+        assert.equal(created.data.product.name, 'שואב אבק Dyson V15');
+        assert.equal(created.data.product.warrantyEndDate, '2028-12-01T00:00:00.000Z');
+        assert.equal(created.data.product.documents.length, 1);
+
+        const productId = created.data.product._id;
+        const docId = created.data.product.documents[0]._id;
+
+        // Fetch binary blob for preview/download
+        const blob = await mockClient.get(`/products/${productId}/documents/${docId}/file`, {
+            responseType: 'blob',
+        });
+        assert.equal(blob instanceof Blob, true);
+
+        // Update product metadata
+        const updated = await mockClient.put(`/products/${productId}`, {
+            storeName: 'מחסני חשמל',
+            notes: 'עודכן',
+        });
+        assert.equal(updated.data.product.storeName, 'מחסני חשמל');
+
+        // Delete document
+        const afterDocDelete = await mockClient.delete(`/products/${productId}/documents/${docId}`);
+        assert.equal(afterDocDelete.data.product.documents.length, 0);
+
+        // Delete product
+        const deleted = await mockClient.delete(`/products/${productId}`);
+        assert.equal(deleted.success, true);
+
+        // Empty & error state simulations
+        setMockProductState('empty');
+        const emptyRes = await mockClient.get('/products');
+        assert.equal(emptyRes.data.products.length, 0);
+
+        setMockProductState('error');
+        await assert.rejects(
+            () => mockClient.get('/products'),
+            (err) => err.status === 500 && err.error.code === 'INTERNAL_SERVER_ERROR'
+        );
+    });
+
+    it('supports listing, deleting one, and clearing all notifications in mockClient', async () => {
+        const listRes = await mockClient.get('/notifications');
+        assert.equal(listRes.data.notifications.length, 3);
+        assert.equal(listRes.meta.totalCount, 3);
+
+        const firstId = listRes.data.notifications[0]._id;
+        const delOne = await mockClient.delete(`/notifications/${firstId}`);
+        assert.equal(delOne.success, true);
+
+        const afterOne = await mockClient.get('/notifications');
+        assert.equal(afterOne.data.notifications.length, 2);
+
+        const delAll = await mockClient.delete('/notifications');
+        assert.equal(delAll.success, true);
+        assert.equal(delAll.data.deletedCount, 2);
+
+        const afterAll = await mockClient.get('/notifications');
+        assert.equal(afterAll.data.notifications.length, 0);
+    });
+});
