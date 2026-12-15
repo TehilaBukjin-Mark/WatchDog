@@ -3,6 +3,7 @@ const subscriptionRepository = require('../repositories/subscription.repository'
 const productRepository = require('../repositories/product.repository');
 const {
     calculateNextBillingDate,
+    computeInitialNextBillingDate,
     getActiveBillingTerms,
 } = require('../modules/subscriptions/subscription.service');
 const notificationService = require('../modules/notifications/notification.service');
@@ -12,6 +13,7 @@ const DEFAULT_DAILY_CRON_EXPRESSION = '0 0 * * *';
 const MAX_ROLLOVER_STEPS = 1000;
 
 let scheduledTask = null;
+let activeDailyJobPromise = null;
 
 const extractIdString = (value) => {
     if (!value) {
@@ -67,7 +69,15 @@ const getEligibleSubscriptionRecipients = (subscription) => {
     return Array.from(recipientIds);
 };
 
-const computeRolledOverBillingDate = (subscription, now) => {
+/**
+ * Advances billing date cycle-by-cycle until strictly after `now`.
+ * Returns null if MAX_ROLLOVER_STEPS is exceeded without reaching a date > now.
+ */
+const computeRolledOverBillingDate = (
+    subscription,
+    now,
+    maxSteps = MAX_ROLLOVER_STEPS
+) => {
     let nextDate = calculateNextBillingDate(
         subscription.originalBillingDate,
         subscription.frequency,
@@ -75,7 +85,7 @@ const computeRolledOverBillingDate = (subscription, now) => {
     );
 
     let steps = 1;
-    while (nextDate.getTime() <= now.getTime() && steps < MAX_ROLLOVER_STEPS) {
+    while (nextDate.getTime() <= now.getTime() && steps < maxSteps) {
         nextDate = calculateNextBillingDate(
             subscription.originalBillingDate,
             subscription.frequency,
@@ -84,11 +94,16 @@ const computeRolledOverBillingDate = (subscription, now) => {
         steps += 1;
     }
 
+    if (nextDate.getTime() <= now.getTime()) {
+        return null;
+    }
+
     return nextDate;
 };
 
 /**
  * 1. Transitions Trial / Introductory subscriptions whose offer.endDate <= now to Active.
+ * Recalculates nextBillingDate using regular subscription frequency if offer frequency differed.
  */
 async function processExpiredOffers(now = new Date()) {
     const expiredOffers =
@@ -99,11 +114,35 @@ async function processExpiredOffers(now = new Date()) {
     for (const subscription of expiredOffers) {
         const subId = extractIdString(subscription._id);
         try {
-            await subscriptionRepository.updateSubscriptionById(subId, {
-                status: 'Active',
-                offer: null,
-            });
-            transitionedCount += 1;
+            const updateFields = {};
+            const offerFrequency = subscription.offer?.frequency;
+            const regularFrequency = subscription.frequency;
+
+            if (
+                offerFrequency &&
+                regularFrequency &&
+                offerFrequency !== regularFrequency &&
+                subscription.nextBillingDate &&
+                new Date(subscription.nextBillingDate).getTime() > now.getTime() &&
+                subscription.originalBillingDate
+            ) {
+                updateFields.nextBillingDate = computeInitialNextBillingDate(
+                    subscription.originalBillingDate,
+                    regularFrequency,
+                    now
+                );
+            }
+
+            const updated =
+                await subscriptionRepository.transitionExpiredOfferAtomically(
+                    subId,
+                    now,
+                    updateFields
+                );
+
+            if (updated) {
+                transitionedCount += 1;
+            }
         } catch (error) {
             console.error(
                 `[Scheduler] Failed to transition expired offer for subscription ${subId}:`,
@@ -119,9 +158,8 @@ async function processExpiredOffers(now = new Date()) {
 }
 
 /**
- * 2. Advances nextBillingDate for due subscriptions and resets shared participant payment statuses.
- * Resets payments before advancing nextBillingDate so partial failure retries safely on next run,
- * while completed rollovers are skipped on repeated runs.
+ * 2. Atomically advances nextBillingDate for due subscriptions and resets shared participant payments
+ * in a single guarded DB operation.
  */
 async function processBillingRollover(now = new Date()) {
     const dueSubscriptions =
@@ -137,19 +175,28 @@ async function processBillingRollover(now = new Date()) {
                 now
             );
 
+            if (!nextBillingDate) {
+                console.error(
+                    `[Scheduler] Max rollover steps (${MAX_ROLLOVER_STEPS}) exceeded for subscription ${subId}; skipping rollover.`
+                );
+                continue;
+            }
+
             const hasParticipants =
                 Array.isArray(subscription.participants) &&
                 subscription.participants.length > 0;
 
-            if (hasParticipants) {
-                await subscriptionRepository.resetAllParticipantsPayments(subId);
+            const updated =
+                await subscriptionRepository.rolloverSubscriptionCycle(
+                    subId,
+                    subscription.nextBillingDate,
+                    nextBillingDate,
+                    hasParticipants
+                );
+
+            if (updated) {
+                rolledOverCount += 1;
             }
-
-            await subscriptionRepository.updateSubscriptionById(subId, {
-                nextBillingDate,
-            });
-
-            rolledOverCount += 1;
         } catch (error) {
             console.error(
                 `[Scheduler] Failed billing rollover for subscription ${subId}:`,
@@ -303,40 +350,84 @@ async function dispatchWarrantyAlertsForOffset(now, dateKey, daysOffset) {
 }
 
 /**
- * 3. Dispatches deduplicated internal + email alerts for:
- *    - Subscriptions billing tomorrow
- *    - Offers ending tomorrow
- *    - Product warranties expiring in 30 days and in 1 day
+ * 3. Dispatches deduplicated internal + email alerts with full failure isolation
+ * across independent notification streams.
  */
 async function processNotifications(now = new Date()) {
     const dateKey = formatUtcDateKey(now);
 
-    const [billingAlerts, offerEndingAlerts, warranty30dAlerts, warranty1dAlerts] =
-        await Promise.all([
-            dispatchSubscriptionBillingAlerts(now, dateKey),
-            dispatchOfferEndingAlerts(now, dateKey),
-            dispatchWarrantyAlertsForOffset(now, dateKey, 30),
-            dispatchWarrantyAlertsForOffset(now, dateKey, 1),
-        ]);
+    const results = await Promise.allSettled([
+        dispatchSubscriptionBillingAlerts(now, dateKey),
+        dispatchOfferEndingAlerts(now, dateKey),
+        dispatchWarrantyAlertsForOffset(now, dateKey, 30),
+        dispatchWarrantyAlertsForOffset(now, dateKey, 1),
+    ]);
 
-    return {
-        billingAlerts,
-        offerEndingAlerts,
-        warranty30dAlerts,
-        warranty1dAlerts,
+    const taskNames = [
+        'billingAlerts',
+        'offerEndingAlerts',
+        'warranty30dAlerts',
+        'warranty1dAlerts',
+    ];
+
+    const summary = {
+        billingAlerts: 0,
+        offerEndingAlerts: 0,
+        warranty30dAlerts: 0,
+        warranty1dAlerts: 0,
     };
+
+    results.forEach((result, idx) => {
+        if (result.status === 'fulfilled') {
+            summary[taskNames[idx]] = result.value;
+        } else {
+            console.error(
+                `[Scheduler] Notification sub-task ${taskNames[idx]} failed:`,
+                result.reason?.message || result.reason
+            );
+        }
+    });
+
+    return summary;
 }
 
-/**
- * Executes all daily background jobs sequentially in consistency-safe order.
- */
-async function runDailyJobs(now = new Date()) {
-    const referenceDate =
-        now instanceof Date ? new Date(now.getTime()) : new Date(now);
+async function executeDailyJobsInternal(referenceDate) {
+    let offersResult = { matched: 0, transitioned: 0, error: null };
+    let rolloverResult = { matched: 0, rolledOver: 0, error: null };
+    let notificationsResult = {
+        billingAlerts: 0,
+        offerEndingAlerts: 0,
+        warranty30dAlerts: 0,
+        warranty1dAlerts: 0,
+        error: null,
+    };
 
-    const offersResult = await processExpiredOffers(referenceDate);
-    const rolloverResult = await processBillingRollover(referenceDate);
-    const notificationsResult = await processNotifications(referenceDate);
+    try {
+        offersResult = await processExpiredOffers(referenceDate);
+    } catch (error) {
+        console.error('[Scheduler] processExpiredOffers failed:', error.message);
+        offersResult = { matched: 0, transitioned: 0, error: error.message };
+    }
+
+    try {
+        rolloverResult = await processBillingRollover(referenceDate);
+    } catch (error) {
+        console.error('[Scheduler] processBillingRollover failed:', error.message);
+        rolloverResult = { matched: 0, rolledOver: 0, error: error.message };
+    }
+
+    try {
+        notificationsResult = await processNotifications(referenceDate);
+    } catch (error) {
+        console.error('[Scheduler] processNotifications failed:', error.message);
+        notificationsResult = {
+            billingAlerts: 0,
+            offerEndingAlerts: 0,
+            warranty30dAlerts: 0,
+            warranty1dAlerts: 0,
+            error: error.message,
+        };
+    }
 
     return {
         executedAt: referenceDate.toISOString(),
@@ -344,6 +435,27 @@ async function runDailyJobs(now = new Date()) {
         rollover: rolloverResult,
         notifications: notificationsResult,
     };
+}
+
+/**
+ * Executes all daily background jobs sequentially in consistency-safe order,
+ * preventing overlapping executions within the same process.
+ */
+async function runDailyJobs(now = new Date()) {
+    if (activeDailyJobPromise) {
+        return activeDailyJobPromise;
+    }
+
+    const referenceDate =
+        now instanceof Date ? new Date(now.getTime()) : new Date(now);
+
+    activeDailyJobPromise = executeDailyJobsInternal(referenceDate).finally(
+        () => {
+            activeDailyJobPromise = null;
+        }
+    );
+
+    return activeDailyJobPromise;
 }
 
 /**
@@ -385,4 +497,5 @@ module.exports = {
     processExpiredOffers,
     processBillingRollover,
     processNotifications,
+    computeRolledOverBillingDate,
 };

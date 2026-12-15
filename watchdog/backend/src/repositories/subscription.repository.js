@@ -1,4 +1,3 @@
-
 const Subscription = require('../models/subscription.model');
 
 const UPDATE_OPTIONS = {
@@ -188,7 +187,63 @@ const resetAllParticipantsPayments = async (subscriptionId) => {
     );
 };
 
+/**
+ * Atomically transitions an expired Trial/Introductory subscription to Active,
+ * guarded by status and offer.endDate <= now to prevent concurrent overwrite.
+ */
+const transitionExpiredOfferAtomically = async (
+    subscriptionId,
+    now,
+    updateFields = {}
+) => {
+    return Subscription.findOneAndUpdate(
+        {
+            _id: subscriptionId,
+            status: { $in: ['Trial', 'Introductory'] },
+            'offer.endDate': { $lte: now },
+        },
+        {
+            $set: {
+                ...updateFields,
+                status: 'Active',
+                offer: null,
+            },
+        },
+        UPDATE_OPTIONS
+    );
+};
 
+/**
+ * Atomically advances nextBillingDate and resets all participant payments in a single DB write.
+ * Guarded by status and previous nextBillingDate to prevent double-rollover or updating canceled subs.
+ */
+const rolloverSubscriptionCycle = async (
+    subscriptionId,
+    expectedNextBillingDate,
+    newNextBillingDate,
+    hasParticipants = false
+) => {
+    const setPayload = {
+        nextBillingDate: newNextBillingDate,
+    };
+
+    if (hasParticipants) {
+        setPayload['participants.$[].paymentStatus'] = 'Unpaid';
+        setPayload['participants.$[].paidAt'] = null;
+    }
+
+    return Subscription.findOneAndUpdate(
+        {
+            _id: subscriptionId,
+            status: { $in: ['Active', 'Introductory'] },
+            nextBillingDate: expectedNextBillingDate,
+        },
+        {
+            $set: setPayload,
+        },
+        UPDATE_OPTIONS
+    );
+};
 
 const findSubscriptionsBillingBetween = async (startDate, endDate) => {
     return Subscription.find({
@@ -224,7 +279,6 @@ const findExpiredOffersToTransition = async (now) => {
     });
 };
 
-
 module.exports = {
     createSubscription,
     findSubscriptionById,
@@ -236,6 +290,8 @@ module.exports = {
     removeParticipant,
     linkPendingInvitationsByEmail,
     resetAllParticipantsPayments,
+    transitionExpiredOfferAtomically,
+    rolloverSubscriptionCycle,
     findSubscriptionsBillingBetween,
     findSubscriptionsDueForRollover,
     findSubscriptionsOfferEndingBetween,

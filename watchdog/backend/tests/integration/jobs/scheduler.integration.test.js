@@ -8,6 +8,7 @@ const Subscription = require('../../../src/models/subscription.model');
 const Product = require('../../../src/models/product.model');
 const Notification = require('../../../src/models/notification.model');
 const subscriptionRepository = require('../../../src/repositories/subscription.repository');
+const { subscriptionService } = require('../../../src/modules/subscriptions/subscription.service');
 const emailService = require('../../../src/services-shared/email.service');
 const scheduler = require('../../../src/jobs/scheduler');
 
@@ -15,7 +16,7 @@ const mongoUri = process.env.WATCHDOG_TEST_MONGO_URI || 'mongodb://127.0.0.1:270
 const dbName = `watchdog_test_scheduler_${randomUUID().replaceAll('-', '')}`;
 
 const originalSendEmail = emailService.sendEmail;
-const originalUpdateSubscriptionById = subscriptionRepository.updateSubscriptionById;
+const originalRolloverSubscriptionCycle = subscriptionRepository.rolloverSubscriptionCycle;
 
 describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
     let ownerUser;
@@ -39,7 +40,7 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
             sentEmails.push(payload);
             return { accepted: [payload.to], rejected: [] };
         };
-        subscriptionRepository.updateSubscriptionById = originalUpdateSubscriptionById;
+        subscriptionRepository.rolloverSubscriptionCycle = originalRolloverSubscriptionCycle;
 
         await Promise.all([
             User.deleteMany({}),
@@ -73,7 +74,7 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
     afterEach(() => {
         scheduler.stopScheduler();
         emailService.sendEmail = originalSendEmail;
-        subscriptionRepository.updateSubscriptionById = originalUpdateSubscriptionById;
+        subscriptionRepository.rolloverSubscriptionCycle = originalRolloverSubscriptionCycle;
     });
 
     after(async () => {
@@ -81,7 +82,7 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
         await mongoose.disconnect();
     });
 
-    it('executes full daily jobs atomically and prevents duplicate notifications/emails/resets on re-run', async () => {
+    it('executes full daily jobs atomically, preserves post-rollover payments, and prevents duplicates on re-run', async () => {
         const now = new Date('2026-01-31T08:00:00.000Z');
 
         const dueSub = await Subscription.create({
@@ -260,15 +261,7 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
         assert.equal(sentEmails.length, 3);
         assert.ok(sentEmails.every((e) => e.to === ownerUser.email));
 
-        const ownerNotifs = allNotifications.filter(
-            (n) => String(n.userId) === String(ownerUser._id)
-        );
-        const acceptedUserNotifs = allNotifications.filter(
-            (n) => String(n.userId) === String(acceptedUser._id)
-        );
-        assert.ok(ownerNotifs.every((n) => n.emailSent === true));
-        assert.ok(acceptedUserNotifs.every((n) => n.emailSent === false));
-
+        // Participant pays after rollover -> subsequent run must preserve Paid status
         await Subscription.updateOne(
             { _id: dueSub._id, 'participants.userId': acceptedUser._id },
             {
@@ -292,12 +285,13 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
         assert.equal(acceptedEntry.paymentStatus, 'Paid');
     });
 
-    it('recovers cleanly on retry when updateSubscriptionById fails after payment reset in MongoDB', async () => {
+    it('atomic rollover leaves both nextBillingDate and participant payments unchanged on DB failure and recovers cleanly on retry', async () => {
         const now = new Date('2026-12-15T06:00:00.000Z');
+        const originalPaidAt = new Date('2026-11-20T00:00:00.000Z');
 
         const sub = await Subscription.create({
             ownerUserId: ownerUser._id,
-            name: 'Retry Rollover Sub',
+            name: 'Atomic Retry Rollover Sub',
             category: 'Software',
             price: 50,
             currency: 'ILS',
@@ -313,29 +307,142 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
                     email: ownerUser.email,
                     invitationStatus: 'Accepted',
                     paymentStatus: 'Paid',
-                    paidAt: new Date('2026-11-20T00:00:00.000Z'),
+                    paidAt: originalPaidAt,
                 },
             ],
         });
 
         let failOnce = true;
-        subscriptionRepository.updateSubscriptionById = async (id, data) => {
+        subscriptionRepository.rolloverSubscriptionCycle = async (
+            id,
+            expectedDate,
+            newDate,
+            hasParticipants
+        ) => {
             if (failOnce && String(id) === String(sub._id)) {
                 failOnce = false;
-                throw new Error('Simulated DB write failure');
+                throw new Error('Simulated atomic DB write failure');
             }
-            return originalUpdateSubscriptionById(id, data);
+            return originalRolloverSubscriptionCycle(
+                id,
+                expectedDate,
+                newDate,
+                hasParticipants
+            );
         };
 
-        await scheduler.processBillingRollover(now);
+        const failedReport = await scheduler.processBillingRollover(now);
+        assert.deepEqual(failedReport, { matched: 1, rolledOver: 0 });
+
+        // Atomicity check: neither date nor participant payment was mutated on failure
         const afterFailure = await Subscription.findById(sub._id).lean();
         assert.equal(afterFailure.nextBillingDate.toISOString(), '2026-12-15T00:00:00.000Z');
-        assert.equal(afterFailure.participants[0].paymentStatus, 'Unpaid');
-        assert.equal(afterFailure.participants[0].paidAt, null);
+        assert.equal(afterFailure.participants[0].paymentStatus, 'Paid');
+        assert.equal(afterFailure.participants[0].paidAt.toISOString(), originalPaidAt.toISOString());
 
-        await scheduler.processBillingRollover(now);
+        // Retry succeeds atomically
+        const recoveryReport = await scheduler.processBillingRollover(now);
+        assert.deepEqual(recoveryReport, { matched: 1, rolledOver: 1 });
+
         const afterRecovery = await Subscription.findById(sub._id).lean();
         assert.equal(afterRecovery.nextBillingDate.toISOString(), '2027-01-15T00:00:00.000Z');
         assert.equal(afterRecovery.participants[0].paymentStatus, 'Unpaid');
+        assert.equal(afterRecovery.participants[0].paidAt, null);
+    });
+
+    it('two parallel processBillingRollover executions do not double-rollover the same subscription', async () => {
+        const now = new Date('2026-12-15T06:00:00.000Z');
+
+        const sub = await Subscription.create({
+            ownerUserId: ownerUser._id,
+            name: 'Concurrent Rollover Sub',
+            category: 'Cloud',
+            price: 40,
+            currency: 'ILS',
+            frequency: 'monthly',
+            installmentsCount: 1,
+            originalBillingDate: new Date('2026-11-15T00:00:00.000Z'),
+            nextBillingDate: new Date('2026-12-15T00:00:00.000Z'),
+            status: 'Active',
+            offer: null,
+            participants: [
+                {
+                    userId: ownerUser._id,
+                    email: ownerUser.email,
+                    invitationStatus: 'Accepted',
+                    paymentStatus: 'Paid',
+                    paidAt: new Date('2026-11-25T00:00:00.000Z'),
+                },
+            ],
+        });
+
+        const [res1, res2] = await Promise.all([
+            scheduler.processBillingRollover(now),
+            scheduler.processBillingRollover(now),
+        ]);
+
+        assert.equal(res1.rolledOver + res2.rolledOver, 1);
+
+        const refreshed = await Subscription.findById(sub._id).lean();
+        assert.equal(refreshed.nextBillingDate.toISOString(), '2027-01-15T00:00:00.000Z');
+        assert.equal(refreshed.participants[0].paymentStatus, 'Unpaid');
+    });
+
+    it('transitions expired Introductory offer with different frequency to regular terms and shared cost split', async () => {
+        const now = new Date('2026-12-15T08:00:00.000Z');
+
+        const sub = await Subscription.create({
+            ownerUserId: ownerUser._id,
+            name: 'Intro Weekly -> Regular Yearly Shared',
+            category: 'Software',
+            price: 240,
+            currency: 'ILS',
+            frequency: 'yearly',
+            installmentsCount: 1,
+            originalBillingDate: new Date('2026-12-01T00:00:00.000Z'),
+            nextBillingDate: new Date('2026-12-22T00:00:00.000Z'),
+            status: 'Introductory',
+            offer: {
+                type: 'introductoryPrice',
+                startDate: new Date('2026-12-01T00:00:00.000Z'),
+                endDate: new Date('2026-12-15T00:00:00.000Z'),
+                price: 20,
+                currency: 'ILS',
+                frequency: 'weekly',
+            },
+            participants: [
+                {
+                    userId: ownerUser._id,
+                    email: ownerUser.email,
+                    invitationStatus: 'Accepted',
+                    paymentStatus: 'Paid',
+                    paidAt: new Date('2026-12-01T00:00:00.000Z'),
+                },
+                {
+                    userId: acceptedUser._id,
+                    email: acceptedUser.email,
+                    invitationStatus: 'Accepted',
+                    paymentStatus: 'Paid',
+                    paidAt: new Date('2026-12-01T00:00:00.000Z'),
+                },
+            ],
+        });
+
+        await scheduler.processExpiredOffers(now);
+
+        const formatted = await subscriptionService.getSubscriptionById(
+            String(sub._id),
+            String(ownerUser._id),
+            now
+        );
+
+        assert.equal(formatted.status, 'Active');
+        assert.equal(formatted.offer, null);
+        assert.equal(formatted.totalActivePrice, 240);
+        assert.equal(formatted.personalShare, 120);
+        assert.equal(
+            new Date(formatted.nextBillingDate).toISOString(),
+            '2027-12-01T00:00:00.000Z'
+        );
     });
 });

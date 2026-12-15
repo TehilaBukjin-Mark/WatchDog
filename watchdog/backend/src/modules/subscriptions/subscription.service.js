@@ -1,4 +1,4 @@
-﻿const mongoose = require('mongoose');
+const mongoose = require('mongoose');
 const subscriptionRepository = require('../../repositories/subscription.repository');
 const userRepository = require('../../repositories/user.repository');
 const { AppError } = require('../../utils/AppError');
@@ -1006,7 +1006,9 @@ module.exports = {
   formatSubscriptionResponse,
   subscriptionService,
   calculateNextBillingDate,
+  computeInitialNextBillingDate,
   getActiveBillingTerms,
   calculateCurrentMonthExpectedILS,
   validateInstallmentsRule,
 };
+

@@ -10,11 +10,11 @@ const notificationService = require('../../../src/modules/notifications/notifica
 const originals = {
     cronSchedule: cron.schedule,
     findExpiredOffersToTransition: subscriptionRepository.findExpiredOffersToTransition,
+    transitionExpiredOfferAtomically: subscriptionRepository.transitionExpiredOfferAtomically,
     findSubscriptionsDueForRollover: subscriptionRepository.findSubscriptionsDueForRollover,
+    rolloverSubscriptionCycle: subscriptionRepository.rolloverSubscriptionCycle,
     findSubscriptionsBillingBetween: subscriptionRepository.findSubscriptionsBillingBetween,
     findSubscriptionsOfferEndingBetween: subscriptionRepository.findSubscriptionsOfferEndingBetween,
-    updateSubscriptionById: subscriptionRepository.updateSubscriptionById,
-    resetAllParticipantsPayments: subscriptionRepository.resetAllParticipantsPayments,
     findProductsWarrantyEndingBetween: productRepository.findProductsWarrantyEndingBetween,
     dispatchNotification: notificationService.dispatchNotification,
 };
@@ -23,11 +23,11 @@ afterEach(() => {
     scheduler.stopScheduler();
     cron.schedule = originals.cronSchedule;
     subscriptionRepository.findExpiredOffersToTransition = originals.findExpiredOffersToTransition;
+    subscriptionRepository.transitionExpiredOfferAtomically = originals.transitionExpiredOfferAtomically;
     subscriptionRepository.findSubscriptionsDueForRollover = originals.findSubscriptionsDueForRollover;
+    subscriptionRepository.rolloverSubscriptionCycle = originals.rolloverSubscriptionCycle;
     subscriptionRepository.findSubscriptionsBillingBetween = originals.findSubscriptionsBillingBetween;
     subscriptionRepository.findSubscriptionsOfferEndingBetween = originals.findSubscriptionsOfferEndingBetween;
-    subscriptionRepository.updateSubscriptionById = originals.updateSubscriptionById;
-    subscriptionRepository.resetAllParticipantsPayments = originals.resetAllParticipantsPayments;
     productRepository.findProductsWarrantyEndingBetween = originals.findProductsWarrantyEndingBetween;
     notificationService.dispatchNotification = originals.dispatchNotification;
 });
@@ -59,35 +59,67 @@ describe('Scheduler Unit Tests (Issue 4.1)', () => {
         assert.equal(stopped, true);
     });
 
-    it('transitions expired Trial and Introductory offers to Active and clears offer', async () => {
+    it('transitions expired Trial and Introductory offers atomically and recalculates nextBillingDate when offer frequency differs', async () => {
         const now = new Date('2026-12-15T08:00:00.000Z');
-        const updates = [];
+        const transitions = [];
 
         subscriptionRepository.findExpiredOffersToTransition = async (passedNow) => {
             assert.equal(passedNow.getTime(), now.getTime());
             return [
-                { _id: 'sub-trial-1', status: 'Trial', offer: { endDate: new Date('2026-12-15T00:00:00.000Z') } },
-                { _id: 'sub-intro-2', status: 'Introductory', offer: { endDate: new Date('2026-12-10T00:00:00.000Z') } },
+                {
+                    _id: 'sub-trial-1',
+                    status: 'Trial',
+                    frequency: 'monthly',
+                    originalBillingDate: new Date('2026-11-15T00:00:00.000Z'),
+                    nextBillingDate: new Date('2026-12-15T00:00:00.000Z'),
+                    offer: {
+                        type: 'freeTrial',
+                        endDate: new Date('2026-12-15T00:00:00.000Z'),
+                        frequency: 'monthly',
+                    },
+                },
+                {
+                    _id: 'sub-intro-diff-freq',
+                    status: 'Introductory',
+                    frequency: 'yearly',
+                    originalBillingDate: new Date('2026-12-01T00:00:00.000Z'),
+                    nextBillingDate: new Date('2026-12-22T00:00:00.000Z'),
+                    offer: {
+                        type: 'introductoryPrice',
+                        endDate: new Date('2026-12-15T00:00:00.000Z'),
+                        frequency: 'weekly',
+                        price: 5,
+                    },
+                },
             ];
         };
 
-        subscriptionRepository.updateSubscriptionById = async (id, data) => {
-            updates.push({ id, data });
-            return { _id: id, ...data };
+        subscriptionRepository.transitionExpiredOfferAtomically = async (
+            id,
+            passedNow,
+            updateFields
+        ) => {
+            transitions.push({ id, passedNow, updateFields });
+            return { _id: id, status: 'Active', offer: null, ...updateFields };
         };
 
         const result = await scheduler.processExpiredOffers(now);
 
         assert.deepEqual(result, { matched: 2, transitioned: 2 });
-        assert.deepEqual(updates, [
-            { id: 'sub-trial-1', data: { status: 'Active', offer: null } },
-            { id: 'sub-intro-2', data: { status: 'Active', offer: null } },
-        ]);
+        assert.equal(transitions.length, 2);
+        assert.equal(transitions[0].id, 'sub-trial-1');
+        assert.deepEqual(transitions[0].updateFields, {});
+
+        assert.equal(transitions[1].id, 'sub-intro-diff-freq');
+        assert.equal(
+            transitions[1].updateFields.nextBillingDate.toISOString(),
+            '2027-12-01T00:00:00.000Z'
+        );
     });
 
-    it('rolls over nextBillingDate with end-of-month clamping and resets participant payments before updating date', async () => {
+    it('performs atomic billing rollover with end-of-month clamping and counts only actual updates', async () => {
         const now = new Date('2026-01-31T10:00:00.000Z');
-        const callOrder = [];
+        const rolloverCalls = [];
 
         subscriptionRepository.findSubscriptionsDueForRollover = async () => [
             {
@@ -109,83 +141,149 @@ describe('Scheduler Unit Tests (Issue 4.1)', () => {
                 status: 'Active',
                 participants: [],
             },
+            {
+                _id: 'sub-canceled-concurrently',
+                originalBillingDate: new Date('2026-01-15T00:00:00.000Z'),
+                nextBillingDate: new Date('2026-01-31T00:00:00.000Z'),
+                frequency: 'monthly',
+                status: 'Active',
+                participants: [],
+            },
         ];
 
-        subscriptionRepository.resetAllParticipantsPayments = async (subId) => {
-            callOrder.push({ step: 'resetPayments', subId });
-        };
-
-        subscriptionRepository.updateSubscriptionById = async (subId, data) => {
-            callOrder.push({
-                step: 'updateBillingDate',
+        subscriptionRepository.rolloverSubscriptionCycle = async (
+            subId,
+            expectedNextBillingDate,
+            newNextBillingDate,
+            hasParticipants
+        ) => {
+            rolloverCalls.push({
                 subId,
-                nextBillingDate: data.nextBillingDate.toISOString(),
+                expectedNextBillingDate: expectedNextBillingDate.toISOString(),
+                newNextBillingDate: newNextBillingDate.toISOString(),
+                hasParticipants,
             });
+            if (subId === 'sub-canceled-concurrently') {
+                return null;
+            }
+            return { _id: subId, nextBillingDate: newNextBillingDate };
         };
 
         const result = await scheduler.processBillingRollover(now);
 
-        assert.deepEqual(result, { matched: 2, rolledOver: 2 });
-        assert.deepEqual(callOrder, [
-            { step: 'resetPayments', subId: 'sub-shared-jan31' },
+        assert.deepEqual(result, { matched: 3, rolledOver: 2 });
+        assert.deepEqual(rolloverCalls, [
             {
-                step: 'updateBillingDate',
                 subId: 'sub-shared-jan31',
-                nextBillingDate: '2026-02-28T00:00:00.000Z',
+                expectedNextBillingDate: '2026-01-31T00:00:00.000Z',
+                newNextBillingDate: '2026-02-28T00:00:00.000Z',
+                hasParticipants: true,
             },
             {
-                step: 'updateBillingDate',
                 subId: 'sub-personal',
-                nextBillingDate: '2026-02-10T00:00:00.000Z',
+                expectedNextBillingDate: '2026-01-31T00:00:00.000Z',
+                newNextBillingDate: '2026-02-10T00:00:00.000Z',
+                hasParticipants: false,
+            },
+            {
+                subId: 'sub-canceled-concurrently',
+                expectedNextBillingDate: '2026-01-31T00:00:00.000Z',
+                newNextBillingDate: '2026-02-15T00:00:00.000Z',
+                hasParticipants: false,
             },
         ]);
     });
 
-    it('recovers cleanly on retry if updateSubscriptionById fails after resetAllParticipantsPayments', async () => {
-        const now = new Date('2026-12-15T06:00:00.000Z');
-        let nextBillingInDb = new Date('2026-12-15T00:00:00.000Z');
-        let failUpdateOnce = true;
-        let resetCalls = 0;
+    it('skips rollover and does not reset payments when MAX_ROLLOVER_STEPS is exceeded without passing now', async () => {
+        const now = new Date('2026-12-15T00:00:00.000Z');
+        let rolloverCalled = false;
 
-        subscriptionRepository.findSubscriptionsDueForRollover = async (currentNow) => {
-            if (nextBillingInDb.getTime() <= currentNow.getTime()) {
+        subscriptionRepository.findSubscriptionsDueForRollover = async () => [
+            {
+                _id: 'sub-ancient-daily',
+                originalBillingDate: new Date('2020-01-01T00:00:00.000Z'),
+                nextBillingDate: new Date('2020-01-01T00:00:00.000Z'),
+                frequency: 'daily',
+                status: 'Active',
+                participants: [
+                    { userId: 'u1', invitationStatus: 'Accepted', paymentStatus: 'Paid' },
+                ],
+            },
+        ];
+
+        subscriptionRepository.rolloverSubscriptionCycle = async () => {
+            rolloverCalled = true;
+            return {};
+        };
+
+        const result = await scheduler.processBillingRollover(now);
+
+        assert.deepEqual(result, { matched: 1, rolledOver: 0 });
+        assert.equal(rolloverCalled, false);
+    });
+
+    it('isolates failures across independent jobs and notification streams', async () => {
+        const now = new Date('2026-12-04T09:00:00.000Z');
+        const dispatched = [];
+
+        subscriptionRepository.findExpiredOffersToTransition = async () => {
+            throw new Error('Offers query DB timeout');
+        };
+        subscriptionRepository.findSubscriptionsDueForRollover = async () => [];
+        subscriptionRepository.findSubscriptionsBillingBetween = async () => {
+            throw new Error('Billing alerts query DB timeout');
+        };
+        subscriptionRepository.findSubscriptionsOfferEndingBetween = async () => [];
+        productRepository.findProductsWarrantyEndingBetween = async (start) => {
+            if (start.toISOString() === '2026-12-05T00:00:00.000Z') {
                 return [
                     {
-                        _id: 'sub-retry',
-                        originalBillingDate: new Date('2026-11-15T00:00:00.000Z'),
-                        nextBillingDate: nextBillingInDb,
-                        frequency: 'monthly',
-                        status: 'Active',
-                        participants: [{ userId: 'u1', invitationStatus: 'Accepted', paymentStatus: 'Paid' }],
+                        _id: '674f3001',
+                        userId: '674f1002',
+                        name: 'Coffee Machine',
+                        warrantyEndDate: new Date('2026-12-05T00:00:00.000Z'),
                     },
                 ];
             }
             return [];
         };
 
-        subscriptionRepository.resetAllParticipantsPayments = async () => {
-            resetCalls += 1;
+        notificationService.dispatchNotification = async (payload) => {
+            dispatched.push(payload);
+            return payload;
         };
 
-        subscriptionRepository.updateSubscriptionById = async (_id, data) => {
-            if (failUpdateOnce) {
-                failUpdateOnce = false;
-                throw new Error('Transient DB write failure');
-            }
-            nextBillingInDb = data.nextBillingDate;
+        const report = await scheduler.runDailyJobs(now);
+
+        assert.equal(report.offers.error, 'Offers query DB timeout');
+        assert.equal(report.rollover.rolledOver, 0);
+        assert.equal(report.notifications.billingAlerts, 0);
+        assert.equal(report.notifications.warranty1dAlerts, 1);
+        assert.equal(dispatched.length, 1);
+        assert.equal(dispatched[0].dedupKey, 'warranty_1d:674f3001:2026-12-04');
+    });
+
+    it('guards against overlapping runDailyJobs invocations within the same process', async () => {
+        const now = new Date('2026-12-15T00:00:00.000Z');
+        let offersCalls = 0;
+
+        subscriptionRepository.findExpiredOffersToTransition = async () => {
+            offersCalls += 1;
+            await new Promise((resolve) => setTimeout(resolve, 25));
+            return [];
         };
+        subscriptionRepository.findSubscriptionsDueForRollover = async () => [];
+        subscriptionRepository.findSubscriptionsBillingBetween = async () => [];
+        subscriptionRepository.findSubscriptionsOfferEndingBetween = async () => [];
+        productRepository.findProductsWarrantyEndingBetween = async () => [];
 
-        const firstRun = await scheduler.processBillingRollover(now);
-        assert.deepEqual(firstRun, { matched: 1, rolledOver: 0 });
-        assert.equal(nextBillingInDb.toISOString(), '2026-12-15T00:00:00.000Z');
+        const [res1, res2] = await Promise.all([
+            scheduler.runDailyJobs(now),
+            scheduler.runDailyJobs(now),
+        ]);
 
-        const secondRun = await scheduler.processBillingRollover(now);
-        assert.deepEqual(secondRun, { matched: 1, rolledOver: 1 });
-        assert.equal(nextBillingInDb.toISOString(), '2027-01-15T00:00:00.000Z');
-
-        const thirdRun = await scheduler.processBillingRollover(now);
-        assert.deepEqual(thirdRun, { matched: 0, rolledOver: 0 });
-        assert.equal(resetCalls, 2);
+        assert.equal(offersCalls, 1);
+        assert.deepEqual(res1, res2);
     });
 
     it('dispatches billing, offer-ending, and 30d/1d warranty notifications only to registered & linked recipients with exact dedupKeys', async () => {
