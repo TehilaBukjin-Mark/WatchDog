@@ -282,6 +282,53 @@ export const mockSubscriptionDetails = [
     }
 ];
 
+export const mockPendingSubscription = {
+    _id: '674f20001122334455667795',
+    ownerUserId: '674f1a2b3c4d5e6f7a8b9c02',
+    name: 'YouTube Premium',
+    category: 'Streaming',
+    icon: null,
+    price: 47.90,
+    currency: 'ILS',
+    frequency: 'monthly',
+    installmentsCount: 1,
+    originalBillingDate: '2026-12-01T00:00:00.000Z',
+    nextBillingDate: '2027-01-01T00:00:00.000Z',
+    status: 'Active',
+    offer: null,
+    participants: [
+        {
+            userId: '674f1a2b3c4d5e6f7a8b9c02',
+            name: 'Dana Cohen',
+            email: 'dana@example.com',
+            isOwner: true,
+            invitationStatus: 'Accepted',
+            paymentStatus: 'Paid',
+            paidAt: '2026-12-01T10:00:00.000Z',
+            shareAmount: 47.90
+        },
+        {
+            userId: MOCK_CURRENT_USER_ID,
+            name: 'Ayala Biton',
+            email: 'ayala@example.com',
+            isOwner: false,
+            invitationStatus: 'Pending',
+            paymentStatus: 'Unpaid',
+            paidAt: null,
+            shareAmount: 0
+        }
+    ],
+    isShared: true,
+    isOwner: false,
+    acceptedParticipantsCount: 1,
+    totalActivePrice: 47.90,
+    personalShare: 0,
+    personalShareILS: 0,
+    currentMonthExpectedILS: 0,
+    canceledAt: null,
+    createdAt: '2026-12-01T09:00:00.000Z'
+};
+
 export const mockSubscriptionsResponse = {
     success: true,
     data: {
@@ -327,11 +374,21 @@ export const mockNotificationsResponse = {
                 relatedEntityType: 'Subscription',
                 emailSent: true,
                 createdAt: '2026-12-30T08:00:00.000Z'
+            },
+            {
+                _id: '674f40001122334455667701',
+                type: 'SharedInvite',
+                title: 'Shared subscription invitation',
+                message: 'Dana Cohen invited you to join YouTube Premium.',
+                relatedEntityId: mockPendingSubscription._id,
+                relatedEntityType: 'Subscription',
+                emailSent: true,
+                createdAt: '2026-12-15T09:00:00.000Z'
             }
         ]
     },
     meta: {
-        totalCount: 1
+        totalCount: 2
     }
 };
 

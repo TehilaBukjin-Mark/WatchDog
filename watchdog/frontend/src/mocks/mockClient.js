@@ -3,6 +3,7 @@ import {
     MOCK_EXCHANGE_RATE,
     MOCK_CURRENT_USER_ID,
     mockSubscriptionDetails,
+    mockPendingSubscription,
     toSubscriptionListItem,
     computeMockSubscriptionsSummary,
     mockProductsResponse,
@@ -27,7 +28,7 @@ const VALID_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly', 'biennial'];
 const VALID_CURRENCIES = ['ILS', 'USD'];
 const MAX_YEARLY_INSTALLMENTS = 12;
 
-let subscriptionsStore = structuredClone(mockSubscriptionDetails);
+let subscriptionsStore = structuredClone([...mockSubscriptionDetails, mockPendingSubscription]);
 let mockSubscriptionState = 'populated'; // 'populated' | 'empty' | 'error'
 
 const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
@@ -445,6 +446,79 @@ const normalizeMockOffer = (offer, { originalBillingDate, currency, frequency })
     };
 };
 
+const mockRegisteredUsers = new Map(
+    mockSubscriptionDetails
+        .flatMap((subscription) => subscription.participants)
+        .filter((participant) => participant.userId != null)
+        .map(({ userId, name, email }) => [
+            email.toLowerCase(),
+            { userId, name, email }
+        ])
+);
+
+const createMockPendingParticipant = (email) => {
+    const registeredUser = mockRegisteredUsers.get(email);
+
+    return {
+        userId: registeredUser?.userId ?? null,
+        name: registeredUser?.name ?? null,
+        email,
+        isOwner: false,
+        invitationStatus: 'Pending',
+        paymentStatus: 'Unpaid',
+        paidAt: null,
+        shareAmount: 0
+    };
+};
+
+const calculateMockParticipantFields = (
+    subscription,
+    rawParticipants,
+    activeTerms,
+    referenceNow
+) => {
+    const totalActivePrice = round2(activeTerms.price);
+    const isShared = rawParticipants.length > 0;
+
+    const participants = isShared
+        ? calculateMockCostSplit(totalActivePrice, rawParticipants)
+        : [];
+
+    const acceptedParticipantsCount = participants.filter(
+        (p) => p.userId != null && p.invitationStatus === 'Accepted'
+    ).length;
+
+    const currentParticipant = participants.find(
+        (p) => p.userId != null && p.userId === MOCK_CURRENT_USER_ID
+    );
+
+    const personalShare = isShared
+        ? round2(currentParticipant?.shareAmount ?? 0)
+        : totalActivePrice;
+
+    const personalShareILS =
+        activeTerms.currency === 'USD'
+            ? round2(personalShare * MOCK_EXCHANGE_RATE)
+            : round2(personalShare);
+
+    const currentMonthExpectedILS = calculateCurrentMonthExpectedILS(
+        subscription,
+        activeTerms,
+        personalShareILS,
+        referenceNow
+    );
+
+    return {
+        participants,
+        isShared,
+        acceptedParticipantsCount,
+        totalActivePrice,
+        personalShare,
+        personalShareILS,
+        currentMonthExpectedILS
+    };
+};
+
 const buildMockSubscriptionRecord = (payload, existing = null) => {
     const trimmedName = (payload.name ?? existing?.name ?? '').trim();
     if (!trimmedName) {
@@ -595,35 +669,12 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
         }
     }
 
-    const isShared = rawParticipants.length > 0;
-    const participants = isShared
-        ? calculateMockCostSplit(totalActivePrice, rawParticipants)
-        : [];
-
-    const acceptedCount = isShared
-        ? participants.filter((p) => p.userId != null && p.invitationStatus === 'Accepted').length
-        : 0;
-
-    let personalShare = totalActivePrice;
-    if (isShared) {
-        const currentParticipant = participants.find(
-            (p) => p.userId != null && p.userId === MOCK_CURRENT_USER_ID
-        );
-        personalShare = currentParticipant ? round2(currentParticipant.shareAmount) : 0;
-    }
-
-    const personalShareILS =
-        activeTerms.currency === 'USD'
-            ? round2(personalShare * MOCK_EXCHANGE_RATE)
-            : round2(personalShare);
-
-    const currentMonthExpectedILS = calculateCurrentMonthExpectedILS(
+    const participantFields = calculateMockParticipantFields(
         draftSubscription,
+        rawParticipants,
         activeTerms,
-        personalShareILS,
         referenceNow
     );
-
     return {
         _id: existing?._id || `674f2000${Date.now()}`,
         ownerUserId: existing?.ownerUserId || MOCK_CURRENT_USER_ID,
@@ -638,21 +689,15 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
         nextBillingDate,
         status,
         offer: normalizedOffer,
-        participants,
-        isShared,
+        ...participantFields,
         isOwner: existing ? Boolean(existing.isOwner) : true,
-        acceptedParticipantsCount: acceptedCount,
-        totalActivePrice,
-        personalShare,
-        personalShareILS,
-        currentMonthExpectedILS,
         canceledAt: existing?.canceledAt ?? null,
         createdAt: existing?.createdAt ?? MOCK_REFERENCE_DATE
     };
 };
 
 export const resetMockStore = () => {
-    subscriptionsStore = structuredClone(mockSubscriptionDetails);
+    subscriptionsStore = structuredClone([...mockSubscriptionDetails, mockPendingSubscription]);
     mockSubscriptionState = 'populated';
     if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(MOCK_SUB_STATE_KEY);
@@ -663,6 +708,357 @@ const staticGetResponses = {
     '/products': mockProductsResponse,
     '/notifications': mockNotificationsResponse,
     '/users/me': mockUserResponse
+};
+
+const addMockParticipants = (id, emails) => {
+    if (
+        !Array.isArray(emails) ||
+        emails.length === 0 ||
+        emails.some(
+            (email) =>
+                typeof email !== 'string' ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+        )
+    ) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Valid participant emails are required'
+        );
+    }
+
+    const index = subscriptionsStore.findIndex(
+        (subscription) => subscription._id === id
+    );
+
+    if (index === -1) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Subscription not found'
+        );
+    }
+
+    const subscription = subscriptionsStore[index];
+
+    if (!subscription.isOwner) {
+        throw createMockError(
+            403,
+            'NOT_SUBSCRIPTION_OWNER',
+            'Only the owner can invite participants'
+        );
+    }
+
+    if (subscription.status === 'Canceled') {
+        throw createMockError(
+            400,
+            'BUSINESS_RULE_VIOLATION',
+            'Cannot invite participants to a canceled subscription'
+        );
+    }
+
+    const ownerEmail = 'ayala@example.com';
+    const normalizedEmails = [
+        ...new Set(emails.map((email) => email.trim().toLowerCase()))
+    ];
+
+    const participants = structuredClone(subscription.participants);
+
+    const existingEmails = new Set([
+        ownerEmail,
+        ...participants.map((participant) => participant.email.toLowerCase())
+    ]);
+
+    if (normalizedEmails.some((email) => existingEmails.has(email))) {
+        throw createMockError(
+            409,
+            'PARTICIPANT_ALREADY_EXISTS',
+            'Participant already exists'
+        );
+    }
+
+    if (participants.length === 0) {
+        participants.push({
+            ...mockRegisteredUsers.get(ownerEmail),
+            isOwner: true,
+            invitationStatus: 'Accepted',
+            paymentStatus: 'Unpaid',
+            paidAt: null,
+            shareAmount: subscription.totalActivePrice
+        });
+    }
+
+    participants.push(
+        ...normalizedEmails.map(createMockPendingParticipant)
+    );
+
+    const referenceNow = new Date(MOCK_REFERENCE_DATE);
+    const activeTerms = getActiveBillingTerms(
+        subscription,
+        referenceNow
+    );
+
+    const updated = {
+        ...subscription,
+        ...calculateMockParticipantFields(
+            subscription,
+            participants,
+            activeTerms,
+            referenceNow
+        )
+    };
+
+    subscriptionsStore[index] = updated;
+
+    return {
+        success: true,
+        message: 'Participants invited successfully',
+        data: {
+            subscriptionId: updated._id,
+            totalActivePrice: updated.totalActivePrice,
+            acceptedParticipantsCount: updated.acceptedParticipantsCount,
+            participants: structuredClone(updated.participants)
+        }
+    };
+};
+
+const removeMockParticipant = (id, identifier) => {
+    const index = subscriptionsStore.findIndex(
+        (subscription) => subscription._id === id
+    );
+
+    if (index === -1) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Subscription not found'
+        );
+    }
+
+    const subscription = subscriptionsStore[index];
+    const normalizedIdentifier = identifier.trim().toLowerCase();
+
+    const target = subscription.participants.find(
+        (participant) =>
+            participant.userId === normalizedIdentifier ||
+            participant.email.toLowerCase() === normalizedIdentifier
+    );
+
+    if (!target) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Participant not found'
+        );
+    }
+
+    if (!subscription.isOwner && target.userId !== MOCK_CURRENT_USER_ID) {
+        throw createMockError(
+            403,
+            'FORBIDDEN',
+            'Participants can only remove themselves'
+        );
+    }
+
+    if (target.isOwner) {
+        throw createMockError(
+            422,
+            'OWNER_CANNOT_LEAVE',
+            'The subscription owner cannot leave'
+        );
+    }
+
+    const participants = subscription.participants.filter(
+        (participant) => participant !== target
+    );
+
+    const referenceNow = new Date(MOCK_REFERENCE_DATE);
+    const activeTerms = getActiveBillingTerms(
+        subscription,
+        referenceNow
+    );
+
+    const updated = {
+        ...subscription,
+        ...calculateMockParticipantFields(
+            subscription,
+            participants,
+            activeTerms,
+            referenceNow
+        )
+    };
+
+    subscriptionsStore[index] = updated;
+
+    return {
+        success: true,
+        data: structuredClone(updated)
+    };
+};
+
+const respondToMockInvitation = (id, action) => {
+    if (!['accept', 'decline'].includes(action)) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Invitation action must be accept or decline'
+        );
+    }
+
+    const index = subscriptionsStore.findIndex(
+        (subscription) => subscription._id === id
+    );
+
+    if (index === -1) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Subscription not found'
+        );
+    }
+
+    const subscription = subscriptionsStore[index];
+
+    const participant = subscription.participants.find(
+        (p) => p.userId === MOCK_CURRENT_USER_ID
+    );
+
+    if (!participant) {
+        throw createMockError(
+            403,
+            'FORBIDDEN',
+            'You are not invited to this subscription'
+        );
+    }
+
+    if (participant.isOwner && action === 'decline') {
+        throw createMockError(
+            422,
+            'OWNER_CANNOT_LEAVE',
+            'The subscription owner cannot leave'
+        );
+    }
+
+    if (participant.invitationStatus !== 'Pending') {
+        throw createMockError(
+            400,
+            'BUSINESS_RULE_VIOLATION',
+            'Invitation is not pending'
+        );
+    }
+
+    if (action === 'decline') {
+        const response = removeMockParticipant(
+            id,
+            MOCK_CURRENT_USER_ID
+        );
+
+        return {
+            ...response,
+            message: 'Invitation declined successfully'
+        };
+    }
+
+    const participants = subscription.participants.map(
+        (p) =>
+            p.userId === MOCK_CURRENT_USER_ID
+                ? { ...p, invitationStatus: 'Accepted' }
+                : p
+    );
+
+    const referenceNow = new Date(MOCK_REFERENCE_DATE);
+    const activeTerms = getActiveBillingTerms(
+        subscription,
+        referenceNow
+    );
+
+    const updated = {
+        ...subscription,
+        ...calculateMockParticipantFields(
+            subscription,
+            participants,
+            activeTerms,
+            referenceNow
+        )
+    };
+
+    subscriptionsStore[index] = updated;
+
+    return {
+        success: true,
+        data: structuredClone(updated)
+    };
+};
+
+const updateMockPaymentStatus = (id, paymentStatus) => {
+    if (!['Paid', 'Unpaid'].includes(paymentStatus)) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Payment status must be Paid or Unpaid'
+        );
+    }
+
+    const index = subscriptionsStore.findIndex(
+        (subscription) => subscription._id === id
+    );
+
+    if (index === -1) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Subscription not found'
+        );
+    }
+
+    const subscription = subscriptionsStore[index];
+
+    const participant = subscription.participants.find(
+        (p) =>
+            p.userId === MOCK_CURRENT_USER_ID &&
+            p.invitationStatus === 'Accepted'
+    );
+
+    if (!participant) {
+        throw createMockError(
+            403,
+            'FORBIDDEN',
+            'Only accepted participants can update payment status'
+        );
+    }
+
+    const updatedParticipant = {
+        ...participant,
+        paymentStatus,
+        paidAt: paymentStatus === 'Paid'
+            ? new Date().toISOString()
+            : null
+    };
+
+    const participants = subscription.participants.map(
+        (p) =>
+            p.userId === MOCK_CURRENT_USER_ID
+                ? updatedParticipant
+                : p
+    );
+
+    subscriptionsStore[index] = {
+        ...subscription,
+        participants
+    };
+
+    return {
+        success: true,
+        data: {
+            subscriptionId: id,
+            participant: {
+                userId: updatedParticipant.userId,
+                email: updatedParticipant.email,
+                paymentStatus: updatedParticipant.paymentStatus,
+                paidAt: updatedParticipant.paidAt
+            }
+        }
+    };
 };
 
 const mockClient = {
@@ -686,7 +1082,15 @@ const mockClient = {
                 };
             }
 
-            let subscriptions = structuredClone(subscriptionsStore);
+            let subscriptions = structuredClone(subscriptionsStore).filter(
+                (subscription) =>
+                    subscription.ownerUserId === MOCK_CURRENT_USER_ID ||
+                    subscription.participants.some(
+                        (participant) =>
+                            participant.userId === MOCK_CURRENT_USER_ID &&
+                            participant.invitationStatus === 'Accepted'
+                    )
+            );
             const params = config?.params || {};
             if (params.status) {
                 subscriptions = subscriptions.filter((s) => s.status === params.status);
@@ -720,6 +1124,21 @@ const mockClient = {
             if (!found) {
                 throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
             }
+            const hasAccess =
+                found.ownerUserId === MOCK_CURRENT_USER_ID ||
+                found.participants.some(
+                    (participant) =>
+                        participant.userId === MOCK_CURRENT_USER_ID
+                );
+
+            if (!hasAccess) {
+                throw createMockError(
+                    403,
+                    'FORBIDDEN',
+                    'You do not have access to this subscription'
+                );
+            }
+
             return {
                 success: true,
                 data: structuredClone(found)
@@ -734,7 +1153,42 @@ const mockClient = {
     },
 
     async post(url, payload) {
+        if (url === '/auth/login') {
+            await delay();
+
+            const user = mockUserResponse.data.user;
+
+            if (
+                payload?.email?.trim().toLowerCase() !== user.email ||
+                payload?.password !== 'Password123!'
+            ) {
+                throw createMockError(
+                    401,
+                    'INVALID_CREDENTIALS',
+                    'Invalid email or password'
+                );
+            }
+
+            return {
+                success: true,
+                data: {
+                    token: 'mock-development-token',
+                    user: structuredClone(user)
+                }
+            };
+        }
         await delay();
+
+        const participantsMatch = url.match(
+            /^\/subscriptions\/([^/]+)\/participants$/
+        );
+
+        if (participantsMatch) {
+            return addMockParticipants(
+                participantsMatch[1],
+                payload?.emails
+            );
+        }
 
         if (url === '/subscriptions') {
             const created = buildMockSubscriptionRecord(payload || {}, null);
@@ -782,8 +1236,30 @@ const mockClient = {
         throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock PUT endpoint not found');
     },
 
-    async patch(url) {
+    async patch(url, payload) {
         await delay();
+
+        const invitationMatch = url.match(
+            /^\/subscriptions\/([^/]+)\/participants\/invitation$/
+        );
+
+        if (invitationMatch) {
+            return respondToMockInvitation(
+                invitationMatch[1],
+                payload?.action
+            );
+        }
+
+        const paymentMatch = url.match(
+            /^\/subscriptions\/([^/]+)\/participants\/payment$/
+        );
+
+        if (paymentMatch) {
+            return updateMockPaymentStatus(
+                paymentMatch[1],
+                payload?.paymentStatus
+            );
+        }
 
         const cancelMatch = url.match(/^\/subscriptions\/([^/]+)\/cancel$/);
         if (cancelMatch) {
@@ -823,6 +1299,17 @@ const mockClient = {
 
     async delete(url) {
         await delay();
+
+        const participantMatch = url.match(
+            /^\/subscriptions\/([^/]+)\/participants\/([^/]+)$/
+        );
+
+        if (participantMatch) {
+            return removeMockParticipant(
+                participantMatch[1],
+                decodeURIComponent(participantMatch[2])
+            );
+        }
 
         const subIdMatch = url.match(/^\/subscriptions\/([^/]+)$/);
         if (subIdMatch) {

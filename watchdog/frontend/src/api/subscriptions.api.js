@@ -17,3 +17,14 @@ export const cancelSubscription = (id) =>
 
 export const deleteSubscription = (id) =>
     client.delete(`/subscriptions/${id}`);
+export const addParticipants = (id, emails) =>
+    client.post(`/subscriptions/${id}/participants`, { emails });
+
+export const respondToInvitation = (id, action) =>
+    client.patch(`/subscriptions/${id}/participants/invitation`, { action });
+
+export const updatePaymentStatus = (id, paymentStatus) =>
+    client.patch(`/subscriptions/${id}/participants/payment`, { paymentStatus });
+
+export const removeParticipant = (id, identifier) =>
+    client.delete(`/subscriptions/${id}/participants/${encodeURIComponent(identifier)}`);
