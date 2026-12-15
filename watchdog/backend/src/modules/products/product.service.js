@@ -3,6 +3,7 @@
 const productRepository = require('../../repositories/product.repository');
 const { AppError } = require('../../utils/AppError');
 const storageService = require('../../services-shared/storage.service');
+const fileCleanupService = require('../../services-shared/file-cleanup.service');
 
 const {
     MAX_PRODUCT_DOCUMENTS,
@@ -358,8 +359,41 @@ async function addDocuments(userId, productId, files = [], documentTypes) {
     return formatProduct(updatedProduct);
 }
 
+async function scheduleDocumentCleanup(documents, productId) {
+    return Promise.all(
+        documents.map(document =>
+            fileCleanupService.scheduleFileCleanup(
+                document.storageId || document.filePath,
+                productId
+            )
+        )
+    );
+}
+
+async function processDocumentCleanup(tasks) {
+    const results = await Promise.allSettled(
+        tasks.map(task =>
+            fileCleanupService.processCleanupTask(task, { afterDeletion: true })
+        )
+    );
+
+    const hasFailures = results.some(
+        result =>
+            result.status === 'rejected' ||
+            result.value !== true
+    );
+
+    if (hasFailures) {
+        throw new AppError(
+            500,
+            'INTERNAL_SERVER_ERROR',
+            'Failed to delete one or more stored documents'
+        );
+    }
+}
+
 async function deleteDocument(userId, productId, docId) {
-    await getOwnedProduct(userId, productId);
+    const product = await getOwnedProduct(userId, productId);
 
     if (!mongoose.isObjectIdOrHexString(docId)) {
         throw new AppError(
@@ -368,6 +402,21 @@ async function deleteDocument(userId, productId, docId) {
             'Invalid document ID'
         );
     }
+
+    const document = product.documents.id(docId);
+
+    if (!document) {
+        throw new AppError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Product or document not found'
+        );
+    }
+
+    const tasks = await scheduleDocumentCleanup(
+        [document],
+        productId
+    );
 
     const result = await productRepository.removeProductDocument(
         productId,
@@ -382,28 +431,40 @@ async function deleteDocument(userId, productId, docId) {
         );
     }
 
-    await cleanupDocuments([result.removedDocument], true);
+    await processDocumentCleanup(tasks);
 
     return formatProduct(result.updatedProduct);
 }
 
 async function deleteProduct(userId, productId) {
-    await getOwnedProduct(userId, productId);
+    const product = await getOwnedProduct(userId, productId);
+
+    const expectedDocumentIds = product.documents.map(
+        document => document._id
+    );
+
+    const tasks = await scheduleDocumentCleanup(
+        product.documents,
+        productId
+    );
 
     const deletedProduct =
-        await productRepository.deleteProductAndReturnDocument(
-            productId
+        await productRepository.deleteProductIfDocumentsUnchanged(
+            productId,
+            expectedDocumentIds
         );
 
     if (!deletedProduct) {
+        await getOwnedProduct(userId, productId);
+
         throw new AppError(
-            404,
-            'RESOURCE_NOT_FOUND',
-            'Product not found'
+            409,
+            'CONFLICT',
+            'Product documents changed during deletion'
         );
     }
 
-    await cleanupDocuments(deletedProduct.documents, true);
+    await processDocumentCleanup(tasks);
 
     return true;
 }
