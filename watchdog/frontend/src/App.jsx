@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { Bell, UserCircle } from 'lucide-react';
-import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import {
+    Navigate,
+    NavLink,
+    Route,
+    Routes,
+    useNavigate,
+    useLocation
+} from 'react-router-dom';
 
 import Header from './components/common/Header';
 import Navigation from './components/common/Navigation';
@@ -22,25 +29,37 @@ export default function App() {
     const { isAuthenticated } = useAuth();
     const navigate = useNavigate();
 
+    const { pathname } = useLocation();
+
+    const isAuthPage = [
+        '/login',
+        '/register',
+        '/forgot-password',
+        '/reset-password',
+        '/verify-email-change'
+    ].includes(pathname);
+
     return (
         <div dir="ltr">
-            <Header navigation={<Navigation />}>
-                <NavLink
-                    to="/notifications"
-                    className="header-icon"
-                    aria-label="Notifications"
-                >
-                    <Bell size={20} />
-                </NavLink>
+            {!isAuthPage && (
+                <Header navigation={<Navigation />}>
+                    <NavLink
+                        to="/notifications"
+                        className="header-icon"
+                        aria-label="Notifications"
+                    >
+                        <Bell size={20} />
+                    </NavLink>
 
-                <NavLink
-                    to="/profile"
-                    className="header-profile"
-                >
-                    <UserCircle size={20} />
-                    Profile
-                </NavLink>
-            </Header>
+                    <NavLink
+                        to="/profile"
+                        className="header-profile"
+                    >
+                        <UserCircle size={20} />
+                        Profile
+                    </NavLink>
+                </Header>
+            )}
 
             <Routes>
                 <Route path="/" element={<Navigate to="/subscriptions" replace />} />
@@ -67,7 +86,7 @@ export default function App() {
                 />
             </Routes>
 
-            {isAuthenticated && (
+            {isAuthenticated && !isAuthPage &&(
                 <StickyAdd
                     onAddSubscription={() => navigate('/subscriptions?add=1')}
                     onAddProduct={() => setModalTitle('Add Product')}

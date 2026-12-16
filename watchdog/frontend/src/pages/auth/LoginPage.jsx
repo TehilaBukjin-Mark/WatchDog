@@ -1,11 +1,23 @@
+
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import Button from '../../components/common/Button.jsx';
-import { Input } from '../../components/common/FormControls.jsx';
-import Error from '../../components/common/Error.jsx';
-import Loading from '../../components/common/Loading.jsx';
+import {
+    Mail,
+    LockKeyhole,
+    Eye,
+    EyeOff,
+    ArrowRight,
+    LoaderCircle,
+    CircleAlert
+} from 'lucide-react';
+
+import detectiveDog from '../../assets/watchdog/detective-dog.png';
+import AuthCard from '../../components/auth/AuthCard.jsx';
 import useAuth from '../../hooks/useAuth.js';
-import { getApiErrorMessage, isValidEmail } from '../../utils/auth.utils.js';
+import {
+    getApiErrorMessage,
+    isValidEmail
+} from '../../utils/auth.utils.js';
 
 export default function LoginPage() {
     const { login } = useAuth();
@@ -14,84 +26,244 @@ export default function LoginPage() {
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const [emailError, setEmailError] = useState('');
+    const [passwordError, setPasswordError] = useState('');
     const [errorMessage, setErrorMessage] = useState('');
 
     const redirectTo = location.state?.from?.pathname || '/profile';
 
-    const handleSubmit = async (event) => {
-        event.preventDefault();
+    const handleEmailChange = (event) => {
+        const value = event.target.value;
+        setEmail(value);
         setErrorMessage('');
 
-        // initial client-side validation before sending request
-        if (!isValidEmail(email)) {
-            setErrorMessage('Please enter a valid email address.');
-            return;
+        if (emailError && isValidEmail(value.trim())) {
+            setEmailError('');
         }
-        if (!password) {
-            setErrorMessage('Password is required.');
+    };
+
+    const handlePasswordChange = (event) => {
+        const value = event.target.value;
+        setPassword(value);
+        setErrorMessage('');
+
+        if (passwordError && value) {
+            setPasswordError('');
+        }
+    };
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+
+        if (isSubmitting) return;
+
+        setErrorMessage('');
+
+        const nextEmailError = !isValidEmail(email.trim())
+            ? 'Enter a valid email address.'
+            : '';
+
+        const nextPasswordError = !password
+            ? 'Enter your password.'
+            : '';
+
+        setEmailError(nextEmailError);
+        setPasswordError(nextPasswordError);
+
+        if (nextEmailError || nextPasswordError) {
             return;
         }
 
         setIsSubmitting(true);
+
         try {
             await login({
                 email: email.trim(),
                 password
             });
-            // navigate only after confirmed server response
+
             navigate(redirectTo, { replace: true });
         } catch (err) {
-            setErrorMessage(getApiErrorMessage(err, 'Login failed. Please check your credentials.'));
+            setPassword('');
+            setShowPassword(false);
+
+            setErrorMessage(
+                getApiErrorMessage(
+                    err,
+                    'Unable to sign in. Please check your credentials.'
+                )
+            );
         } finally {
             setIsSubmitting(false);
         }
     };
 
     return (
-        <main className="auth-page">
-            <section className="auth-card">
-                <h1>Sign In</h1>
-                <p className="auth-subtitle">Welcome back to WatchDog.</p>
+        <AuthCard
+            title="Hello again."
+            subtitle="Your little watchdog is on duty."
+            mascot={detectiveDog}
+        >
+            <form
+                className="watchdog-auth-form"
+                onSubmit={handleSubmit}
+                noValidate
+                aria-busy={isSubmitting}
+            >
+                <div className="auth-field">
+                    <div
+                        className={`auth-input-shell ${
+                            emailError ? 'auth-input-invalid' : ''
+                        }`}
+                    >
+                        <Mail
+                            className="auth-input-icon"
+                            size={20}
+                            aria-hidden="true"
+                        />
 
-                {errorMessage && <Error message={errorMessage} />}
-                {isSubmitting && <Loading message="Signing in..." />}
+                        <input
+                            id="login-email"
+                            type="email"
+                            aria-label="Email"
+                            placeholder="Your email"
+                            value={email}
+                            onChange={handleEmailChange}
+                            autoComplete="email"
+                            disabled={isSubmitting}
+                            aria-invalid={Boolean(emailError)}
+                            aria-describedby={
+                                emailError ? 'login-email-error' : undefined
+                            }
+                            required
+                        />
 
-                <form className="auth-form" onSubmit={handleSubmit} noValidate>
-                    <Input
-                        id="login-email"
-                        label="Email"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        autoComplete="email"
-                        disabled={isSubmitting}
-                        required
-                    />
+                        {emailError && (
+                            <CircleAlert
+                                className="auth-error-icon"
+                                size={18}
+                                aria-hidden="true"
+                            />
+                        )}
+                    </div>
 
-                    <Input
-                        id="login-password"
-                        label="Password"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        autoComplete="current-password"
-                        disabled={isSubmitting}
-                        required
-                    />
-
-                    <Button type="submit" disabled={isSubmitting}>
-                        {isSubmitting ? 'Signing in...' : 'Sign In'}
-                    </Button>
-                </form>
-
-                <div className="auth-links">
-                    <Link to="/forgot-password">Forgot password?</Link>
-                    <span>
-                        Don&apos;t have an account? <Link to="/register">Register</Link>
-                    </span>
+                    {emailError && (
+                        <p
+                            id="login-email-error"
+                            className="auth-field-error"
+                            role="alert"
+                        >
+                            {emailError}
+                        </p>
+                    )}
                 </div>
-            </section>
-        </main>
+
+                <div className="auth-field">
+                    <div
+                        className={`auth-input-shell ${
+                            passwordError ? 'auth-input-invalid' : ''
+                        }`}
+                    >
+                        <LockKeyhole
+                            className="auth-input-icon"
+                            size={20}
+                            aria-hidden="true"
+                        />
+
+                        <input
+                            id="login-password"
+                            type={showPassword ? 'text' : 'password'}
+                            aria-label="Password"
+                            placeholder="Your password"
+                            value={password}
+                            onChange={handlePasswordChange}
+                            autoComplete="current-password"
+                            disabled={isSubmitting}
+                            aria-invalid={Boolean(passwordError)}
+                            aria-describedby={
+                                passwordError
+                                    ? 'login-password-error'
+                                    : undefined
+                            }
+                            required
+                        />
+
+                        <button
+                            type="button"
+                            className="auth-password-toggle"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={
+                                showPassword
+                                    ? 'Hide password'
+                                    : 'Show password'
+                            }
+                            disabled={isSubmitting}
+                        >
+                            {showPassword
+                                ? <EyeOff size={19} />
+                                : <Eye size={19} />
+                            }
+                        </button>
+                    </div>
+
+                    {passwordError && (
+                        <p
+                            id="login-password-error"
+                            className="auth-field-error"
+                            role="alert"
+                        >
+                            {passwordError}
+                        </p>
+                    )}
+                </div>
+
+                <Link
+                    to="/forgot-password"
+                    className="auth-forgot-link"
+                >
+                    Forgot password?
+                </Link>
+
+                {errorMessage && (
+                    <div className="auth-form-error" role="alert">
+                        <CircleAlert
+                            size={17}
+                            aria-hidden="true"
+                        />
+                        <span>{errorMessage}</span>
+                    </div>
+                )}
+
+                <button
+                    type="submit"
+                    className="auth-submit-button"
+                    disabled={isSubmitting}
+                >
+                    {isSubmitting ? (
+                        <>
+                            <LoaderCircle
+                                size={20}
+                                className="auth-spinner"
+                                aria-hidden="true"
+                            />
+                            Signing in...
+                        </>
+                    ) : (
+                        <>
+                            Sign In
+                            <ArrowRight size={20} aria-hidden="true" />
+                        </>
+                    )}
+                </button>
+            </form>
+
+            <div className="auth-footer">
+                <span>Don't have an account?</span>
+                <Link to="/register">Sign Up</Link>
+            </div>
+        </AuthCard>
     );
 }

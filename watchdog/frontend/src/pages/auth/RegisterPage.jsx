@@ -1,10 +1,20 @@
+
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Button from '../../components/common/Button.jsx';
-import { Input } from '../../components/common/FormControls.jsx';
-import Error from '../../components/common/Error.jsx';
-import Loading from '../../components/common/Loading.jsx';
+import {
+    UserRound,
+    Mail,
+    LockKeyhole,
+    ArrowRight,
+    LoaderCircle,
+    CircleAlert
+} from 'lucide-react';
+
+import detectiveDog from '../../assets/watchdog/detective-dog.png';
+import AuthCard from '../../components/auth/AuthCard.jsx';
+import AuthInput from '../../components/auth/AuthInput.jsx';
 import useAuth from '../../hooks/useAuth.js';
+
 import {
     getApiErrorMessage,
     isValidEmail,
@@ -19,111 +29,226 @@ export default function RegisterPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
+    const [errors, setErrors] = useState({});
+
+    const handleNameChange = (event) => {
+        const value = event.target.value;
+        setName(value);
+        setErrorMessage('');
+
+        if (value.trim()) {
+            setErrors((prev) => ({ ...prev, name: '' }));
+        }
+    };
+
+    const handleEmailChange = (event) => {
+        const value = event.target.value;
+        setEmail(value);
+        setErrorMessage('');
+
+        if (isValidEmail(value)) {
+            setErrors((prev) => ({ ...prev, email: '' }));
+        }
+    };
+
+    const handlePasswordChange = (event) => {
+        const value = event.target.value;
+        setPassword(value);
+        setErrorMessage('');
+
+        setErrors((prev) => ({
+            ...prev,
+            password: value.length >= MIN_PASSWORD_LENGTH
+                ? ''
+                : prev.password,
+            confirmPassword: confirmPassword
+                ? value !== confirmPassword
+                    ? 'Passwords do not match.'
+                    : ''
+                : prev.confirmPassword
+        }));
+    };
+
+    const handleConfirmPasswordChange = (event) => {
+        const value = event.target.value;
+        setConfirmPassword(value);
+        setErrorMessage('');
+
+        if (value && value === password) {
+            setErrors((prev) => ({
+                ...prev,
+                confirmPassword: ''
+            }));
+        }
+    };
 
     const handleSubmit = async (event) => {
         event.preventDefault();
+
+        if (isSubmitting) return;
+
         setErrorMessage('');
 
+        const nextErrors = {};
+
         if (!name.trim()) {
-            setErrorMessage('Full name is required.');
-            return;
+            nextErrors.name = 'Enter your full name.';
         }
+
         if (!isValidEmail(email)) {
-            setErrorMessage('Please enter a valid email address.');
-            return;
+            nextErrors.email = 'Enter a valid email address.';
         }
+
         if (password.length < MIN_PASSWORD_LENGTH) {
-            setErrorMessage(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
-            return;
+            nextErrors.password =
+                `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
         }
-        if (password !== confirmPassword) {
-            setErrorMessage('Passwords do not match.');
+
+        if (!confirmPassword) {
+            nextErrors.confirmPassword = 'Confirm your password.';
+        } else if (password !== confirmPassword) {
+            nextErrors.confirmPassword = 'Passwords do not match.';
+        }
+
+        setErrors(nextErrors);
+
+        if (Object.keys(nextErrors).length > 0) {
             return;
         }
 
         setIsSubmitting(true);
+
         try {
             await register({
                 name: name.trim(),
                 email: email.trim(),
                 password
             });
-            // redirect only after server confirms account creation
+
             navigate('/profile', { replace: true });
         } catch (err) {
-            setErrorMessage(getApiErrorMessage(err, 'Registration failed. Please try again.'));
+            setErrorMessage(
+                getApiErrorMessage(
+                    err,
+                    'Registration failed. Please try again.'
+                )
+            );
         } finally {
             setIsSubmitting(false);
         }
     };
 
     return (
-        <main className="auth-page">
-            <section className="auth-card">
-                <h1>Create Account</h1>
-                <p className="auth-subtitle">Start tracking your subscriptions and warranties.</p>
+        <AuthCard
+            title="Meet your watchdog."
+            subtitle="Let's get you started."
+            mascot={detectiveDog}
+        >
+            <form
+                className="watchdog-auth-form watchdog-register-form"
+                onSubmit={handleSubmit}
+                noValidate
+                aria-busy={isSubmitting}
+            >
+                <AuthInput
+                    id="register-name"
+                    label="Full Name"
+                    icon={UserRound}
+                    placeholder="Full name"
+                    value={name}
+                    onChange={handleNameChange}
+                    autoComplete="name"
+                    disabled={isSubmitting}
+                    error={errors.name}
+                    required
+                />
 
-                {errorMessage && <Error message={errorMessage} />}
-                {isSubmitting && <Loading message="Creating account..." />}
+                <AuthInput
+                    id="register-email"
+                    label="Email"
+                    icon={Mail}
+                    type="email"
+                    placeholder="Your email"
+                    value={email}
+                    onChange={handleEmailChange}
+                    autoComplete="email"
+                    disabled={isSubmitting}
+                    error={errors.email}
+                    required
+                />
 
-                <form className="auth-form" onSubmit={handleSubmit} noValidate>
-                    <Input
-                        id="register-name"
-                        label="Full Name"
-                        type="text"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        autoComplete="name"
-                        disabled={isSubmitting}
-                        required
-                    />
+                <AuthInput
+                    id="register-password"
+                    label="Password"
+                    icon={LockKeyhole}
+                    type="password"
+                    placeholder="Create password"
+                    value={password}
+                    onChange={handlePasswordChange}
+                    autoComplete="new-password"
+                    disabled={isSubmitting}
+                    error={errors.password}
+                    hint={`At least ${MIN_PASSWORD_LENGTH} characters`}
+                    required
+                />
 
-                    <Input
-                        id="register-email"
-                        label="Email"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        autoComplete="email"
-                        disabled={isSubmitting}
-                        required
-                    />
+                <AuthInput
+                    id="register-confirm-password"
+                    label="Confirm Password"
+                    icon={LockKeyhole}
+                    type="password"
+                    placeholder="Confirm password"
+                    value={confirmPassword}
+                    onChange={handleConfirmPasswordChange}
+                    autoComplete="new-password"
+                    disabled={isSubmitting}
+                    error={errors.confirmPassword}
+                    required
+                />
 
-                    <Input
-                        id="register-password"
-                        label="Password"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        autoComplete="new-password"
-                        disabled={isSubmitting}
-                        required
-                    />
+                {errorMessage && (
+                    <div className="auth-form-error" role="alert">
+                        <CircleAlert
+                            size={17}
+                            aria-hidden="true"
+                        />
+                        <span>{errorMessage}</span>
+                    </div>
+                )}
 
-                    <Input
-                        id="register-confirm-password"
-                        label="Confirm Password"
-                        type="password"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        autoComplete="new-password"
-                        disabled={isSubmitting}
-                        required
-                    />
+                <button
+                    type="submit"
+                    className="auth-submit-button"
+                    disabled={isSubmitting}
+                >
+                    {isSubmitting ? (
+                        <>
+                            <LoaderCircle
+                                size={20}
+                                className="auth-spinner"
+                                aria-hidden="true"
+                            />
+                            Creating account...
+                        </>
+                    ) : (
+                        <>
+                            Create account
+                            <ArrowRight
+                                size={20}
+                                aria-hidden="true"
+                            />
+                        </>
+                    )}
+                </button>
+            </form>
 
-                    <Button type="submit" disabled={isSubmitting}>
-                        {isSubmitting ? 'Creating account...' : 'Register'}
-                    </Button>
-                </form>
-
-                <div className="auth-links">
-                    <span>
-                        Already have an account? <Link to="/login">Sign In</Link>
-                    </span>
-                </div>
-            </section>
-        </main>
+            <div className="auth-footer">
+                <span>Already have an account?</span>
+                <Link to="/login">Sign In</Link>
+            </div>
+        </AuthCard>
     );
 }

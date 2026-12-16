@@ -1,109 +1,271 @@
+
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import Button from '../../components/common/Button.jsx';
-import { Input } from '../../components/common/FormControls.jsx';
-import Error from '../../components/common/Error.jsx';
-import Loading from '../../components/common/Loading.jsx';
+import {
+    LockKeyhole,
+    ArrowRight,
+    ArrowLeft,
+    LoaderCircle,
+    CircleAlert,
+    CircleCheck
+} from 'lucide-react';
+
+import keyDog from '../../assets/watchdog/key-dog.png';
+import sadDog from '../../assets/watchdog/sad-dog.png';
+
+import AuthCard from '../../components/auth/AuthCard.jsx';
+import AuthInput from '../../components/auth/AuthInput.jsx';
+
 import * as authApi from '../../api/auth.api.js';
-import { getApiErrorMessage, MIN_PASSWORD_LENGTH } from '../../utils/auth.utils.js';
+
+import {
+    getApiErrorMessage,
+    MIN_PASSWORD_LENGTH
+} from '../../utils/auth.utils.js';
 
 export default function ResetPasswordPage() {
     const [searchParams] = useSearchParams();
-    // read reset token from url query only; never display or persist it in storage
     const resetToken = (searchParams.get('token') || '').trim();
 
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [errors, setErrors] = useState({});
     const [errorMessage, setErrorMessage] = useState('');
     const [successMessage, setSuccessMessage] = useState('');
 
+    const handlePasswordChange = (event) => {
+        setNewPassword(event.target.value);
+        setErrorMessage('');
+
+        setErrors((prev) => ({
+            ...prev,
+            newPassword: '',
+            confirmPassword: ''
+        }));
+    };
+
+    const handleConfirmPasswordChange = (event) => {
+        setConfirmPassword(event.target.value);
+        setErrorMessage('');
+
+        setErrors((prev) => ({
+            ...prev,
+            confirmPassword: ''
+        }));
+    };
+
     const handleSubmit = async (event) => {
         event.preventDefault();
-        setErrorMessage('');
-        setSuccessMessage('');
 
-        if (!resetToken) {
-            setErrorMessage('Reset link is missing or invalid. Please request a new one.');
-            return;
-        }
+        if (isSubmitting || !resetToken) return;
+
+        setErrorMessage('');
+
+        const nextErrors = {};
+
         if (newPassword.length < MIN_PASSWORD_LENGTH) {
-            setErrorMessage(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
-            return;
+            nextErrors.newPassword =
+                `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
         }
-        if (newPassword !== confirmPassword) {
-            setErrorMessage('Passwords do not match.');
+
+        if (!confirmPassword) {
+            nextErrors.confirmPassword =
+                'Confirm your password.';
+        } else if (newPassword !== confirmPassword) {
+            nextErrors.confirmPassword =
+                'Passwords do not match.';
+        }
+
+        setErrors(nextErrors);
+
+        if (Object.keys(nextErrors).length > 0) {
             return;
         }
 
         setIsSubmitting(true);
+
         try {
             const response = await authApi.resetPassword({
                 token: resetToken,
                 newPassword
             });
-            setSuccessMessage(response?.message || 'Password has been reset successfully.');
+
+            setSuccessMessage(
+                response?.message ||
+                'Password has been reset successfully.'
+            );
+
             setNewPassword('');
             setConfirmPassword('');
         } catch (err) {
-            setErrorMessage(getApiErrorMessage(err, 'Could not reset password. Please request a new link.'));
+            setErrorMessage(
+                getApiErrorMessage(
+                    err,
+                    'Could not reset password. Please request a new link.'
+                )
+            );
         } finally {
             setIsSubmitting(false);
         }
     };
 
     return (
-        <main className="auth-page">
-            <section className="auth-card">
-                <h1>Reset Password</h1>
-                <p className="auth-subtitle">Choose a new password for your WatchDog account.</p>
-
-                {!resetToken && (
-                    <Error message="This password reset link is invalid or incomplete. Please request a new reset email." />
-                )}
-                {errorMessage && <Error message={errorMessage} />}
-                {successMessage && (
-                    <div className="status-banner status-banner--success" role="status">
-                        {successMessage}
+        <AuthCard
+            title={
+                successMessage
+                    ? "You're all set!"
+                    : !resetToken
+                        ? "Something's missing."
+                        : 'A fresh start.'
+            }
+            subtitle={
+                successMessage
+                    ? 'Your account is ready for you.'
+                    : !resetToken
+                        ? "Let's get you a new reset link."
+                        : "Let's give your account a new key."
+            }
+            mascot={resetToken ? keyDog : sadDog}
+        >
+            {successMessage ? (
+                <div className="auth-success-content">
+                    <div
+                        className="auth-success-message"
+                        role="status"
+                    >
+                        <CircleCheck
+                            size={24}
+                            aria-hidden="true"
+                        />
+                        <p>{successMessage}</p>
                     </div>
-                )}
-                {isSubmitting && <Loading message="Resetting password..." />}
 
-                {!successMessage && resetToken && (
-                    <form className="auth-form" onSubmit={handleSubmit} noValidate>
-                        <Input
-                            id="reset-new-password"
-                            label="New Password"
-                            type="password"
-                            value={newPassword}
-                            onChange={(e) => setNewPassword(e.target.value)}
-                            autoComplete="new-password"
-                            disabled={isSubmitting}
-                            required
-                        />
-
-                        <Input
-                            id="reset-confirm-password"
-                            label="Confirm New Password"
-                            type="password"
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            autoComplete="new-password"
-                            disabled={isSubmitting}
-                            required
-                        />
-
-                        <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? 'Updating...' : 'Reset Password'}
-                        </Button>
-                    </form>
-                )}
-
-                <div className="auth-links">
-                    <Link to="/login">Go to Sign In</Link>
-                    <Link to="/forgot-password">Request a new reset link</Link>
+                    <Link
+                        to="/login"
+                        className="auth-submit-button auth-button-link"
+                    >
+                        Sign In
+                        <ArrowRight size={20} aria-hidden="true" />
+                    </Link>
                 </div>
-            </section>
-        </main>
+            ) : !resetToken ? (
+                <div className="auth-success-content">
+                    <div
+                        className="auth-form-error"
+                        role="alert"
+                    >
+                        <CircleAlert
+                            size={18}
+                            aria-hidden="true"
+                        />
+                        <span>
+                            This password reset link is invalid
+                            or incomplete.
+                        </span>
+                    </div>
+
+                    <Link
+                        to="/forgot-password"
+                        className="auth-submit-button auth-button-link"
+                    >
+                        Request a new link
+                        <ArrowRight size={20} aria-hidden="true" />
+                    </Link>
+                </div>
+            ) : (
+                <form
+                    className="watchdog-auth-form"
+                    onSubmit={handleSubmit}
+                    noValidate
+                    aria-busy={isSubmitting}
+                >
+                    <AuthInput
+                        id="reset-new-password"
+                        label="New Password"
+                        icon={LockKeyhole}
+                        type="password"
+                        placeholder="New password"
+                        value={newPassword}
+                        onChange={handlePasswordChange}
+                        autoComplete="new-password"
+                        disabled={isSubmitting}
+                        error={errors.newPassword}
+                        hint={`At least ${MIN_PASSWORD_LENGTH} characters`}
+                        required
+                    />
+
+                    <AuthInput
+                        id="reset-confirm-password"
+                        label="Confirm New Password"
+                        icon={LockKeyhole}
+                        type="password"
+                        placeholder="Confirm password"
+                        value={confirmPassword}
+                        onChange={handleConfirmPasswordChange}
+                        autoComplete="new-password"
+                        disabled={isSubmitting}
+                        error={errors.confirmPassword}
+                        required
+                    />
+
+                    {errorMessage && (
+                        <div
+                            className="auth-form-error"
+                            role="alert"
+                        >
+                            <CircleAlert
+                                size={17}
+                                aria-hidden="true"
+                            />
+                            <span>{errorMessage}</span>
+                        </div>
+                    )}
+
+                    <button
+                        type="submit"
+                        className="auth-submit-button"
+                        disabled={isSubmitting}
+                    >
+                        {isSubmitting ? (
+                            <>
+                                <LoaderCircle
+                                    size={20}
+                                    className="auth-spinner"
+                                    aria-hidden="true"
+                                />
+                                Resetting password...
+                            </>
+                        ) : (
+                            <>
+                                Reset password
+                                <ArrowRight
+                                    size={20}
+                                    aria-hidden="true"
+                                />
+                            </>
+                        )}
+                    </button>
+                </form>
+            )}
+
+            {!successMessage && (
+                <div className="auth-footer auth-reset-footer">
+                    <Link
+                        to="/login"
+                        className="auth-back-link"
+                    >
+                        <ArrowLeft size={16} aria-hidden="true" />
+                        Back to sign in
+                    </Link>
+
+                    {resetToken && (
+                        <Link to="/forgot-password">
+                            Request a new reset link
+                        </Link>
+                    )}
+                </div>
+            )}
+        </AuthCard>
     );
 }

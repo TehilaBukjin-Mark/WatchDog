@@ -3,9 +3,11 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import './styles/theme.css';
 import './styles/common.css';
 import './styles/auth.css';
 import './styles/subscriptions.css';
+import '@fontsource-variable/plus-jakarta-sans';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
