@@ -1,4 +1,3 @@
-
 const Subscription = require('../models/subscription.model');
 
 const UPDATE_OPTIONS = {
@@ -188,7 +187,112 @@ const resetAllParticipantsPayments = async (subscriptionId) => {
     );
 };
 
+/**
+ * Atomically transitions an expired Trial/Introductory subscription to Active,
+ * guarded by status and offer.endDate <= now to prevent concurrent overwrite.
+ */
+const transitionExpiredOfferAtomically = async (
+    subscriptionId,
+    now,
+    updateFields = {},
+    expectedSubscription
+) => {
+    if (
+        !expectedSubscription?.updatedAt ||
+        !expectedSubscription.offer
+    ) {
+        return null;
+    }
 
+    return Subscription.findOneAndUpdate(
+        {
+            _id: subscriptionId,
+            status: {
+                $eq: expectedSubscription.status,
+                $in: ['Trial', 'Introductory'],
+            },
+            updatedAt: expectedSubscription.updatedAt,
+            nextBillingDate: expectedSubscription.nextBillingDate,
+            originalBillingDate: expectedSubscription.originalBillingDate,
+            frequency: expectedSubscription.frequency,
+            'offer.type': expectedSubscription.offer.type,
+            'offer.startDate': expectedSubscription.offer.startDate,
+            'offer.endDate': {
+                $eq: expectedSubscription.offer.endDate,
+                $lte: now,
+            },
+            'offer.frequency': expectedSubscription.offer.frequency ?? null,
+            'offer.price': expectedSubscription.offer.price ?? null,
+            'offer.currency': expectedSubscription.offer.currency ?? null,
+        },
+        {
+            $set: {
+                ...updateFields,
+                status: 'Active',
+                offer: null,
+            },
+        },
+        UPDATE_OPTIONS
+    );
+};
+
+/**
+ * Atomically advances nextBillingDate and resets all participant payments in a single DB write.
+ * Guarded by status and previous nextBillingDate to prevent double-rollover or updating canceled subs.
+ */
+const rolloverSubscriptionCycle = async (
+    subscriptionId,
+    expectedNextBillingDate,
+    newNextBillingDate,
+    hasParticipants = false,
+    expectedSubscription
+) => {
+    if (!expectedSubscription?.updatedAt) {
+        return null;
+    }
+
+    const setPayload = {
+        nextBillingDate: newNextBillingDate,
+    };
+
+    if (hasParticipants) {
+        setPayload['participants.$[].paymentStatus'] = 'Unpaid';
+        setPayload['participants.$[].paidAt'] = null;
+    }
+
+    const expectedOffer = expectedSubscription.offer;
+
+    const offerFilter = expectedOffer
+        ? {
+            'offer.type': expectedOffer.type,
+            'offer.startDate': expectedOffer.startDate,
+            'offer.endDate': expectedOffer.endDate,
+            'offer.frequency': expectedOffer.frequency ?? null,
+            'offer.price': expectedOffer.price ?? null,
+            'offer.currency': expectedOffer.currency ?? null,
+        }
+        : { offer: null };
+
+    return Subscription.findOneAndUpdate(
+        {
+            _id: subscriptionId,
+            status: {
+                $eq: expectedSubscription.status,
+                $in: ['Active', 'Introductory'],
+            },
+            nextBillingDate: expectedNextBillingDate,
+            updatedAt: expectedSubscription.updatedAt,
+            originalBillingDate: expectedSubscription.originalBillingDate,
+            frequency: expectedSubscription.frequency,
+            'participants.0': { $exists: hasParticipants },
+            ...offerFilter,
+        },
+        {
+            $set: setPayload,
+        },
+        UPDATE_OPTIONS
+    );
+};
 
 const findSubscriptionsBillingBetween = async (startDate, endDate) => {
     return Subscription.find({
@@ -224,7 +328,6 @@ const findExpiredOffersToTransition = async (now) => {
     });
 };
 
-
 module.exports = {
     createSubscription,
     findSubscriptionById,
@@ -236,6 +339,8 @@ module.exports = {
     removeParticipant,
     linkPendingInvitationsByEmail,
     resetAllParticipantsPayments,
+    transitionExpiredOfferAtomically,
+    rolloverSubscriptionCycle,
     findSubscriptionsBillingBetween,
     findSubscriptionsDueForRollover,
     findSubscriptionsOfferEndingBetween,
