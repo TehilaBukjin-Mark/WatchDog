@@ -326,6 +326,52 @@ describe('Products & Notifications API - Real HTTP Integration (Issue 4.4)', () 
     );
   });
 
+  it('forwards custom upload timeouts and preserves the default timeout', async () => {
+    const observedTimeouts = [];
+
+    const interceptorId = apiClient.interceptors.request.use((config) => {
+      observedTimeouts.push(config.timeout);
+      return config;
+    });
+
+    const file = new File(
+      [new Uint8Array([0x25, 0x50, 0x44, 0x46])],
+      'receipt.pdf',
+      { type: 'application/pdf' }
+    );
+
+    const attachments = [{ file, type: 'Receipt' }];
+
+    const payload = {
+      name: 'Dyson V15',
+      purchaseDate: '2026-12-01',
+      warrantyDurationValue: 1,
+      warrantyDurationUnit: 'years',
+    };
+
+    try {
+      await createProduct(payload, attachments, { timeout: 120000 });
+
+      await addProductDocuments(
+        'prod-1',
+        attachments,
+        { timeout: 180000 }
+      );
+
+      await createProduct(payload, attachments);
+      await addProductDocuments('prod-1', attachments);
+
+      assert.deepEqual(observedTimeouts, [
+        120000,
+        180000,
+        apiClient.defaults.timeout,
+        apiClient.defaults.timeout,
+      ]);
+    } finally {
+      apiClient.interceptors.request.eject(interceptorId);
+    }
+  });
+
   it('lists, deletes one, and clears all notifications over HTTP', async () => {
     const listRes = await listNotifications();
     assert.equal(listRes.data.notifications.length, 2);

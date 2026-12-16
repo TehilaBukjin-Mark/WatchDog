@@ -8,7 +8,7 @@ export async function getProductById(productId) {
     return client.get(`/products/${productId}`);
 }
 
-export async function createProduct(payload, attachments = []) {
+export async function createProduct(payload, attachments = [], options = {}) {
     const formData = new FormData();
 
     formData.append('name', payload.name.trim());
@@ -42,6 +42,7 @@ export async function createProduct(payload, attachments = []) {
         headers: {
             'Content-Type': 'multipart/form-data',
         },
+        ...(options.timeout !== undefined ? { timeout: options.timeout } : {}),
     });
 }
 
@@ -49,7 +50,7 @@ export async function updateProduct(productId, payload) {
     return client.put(`/products/${productId}`, payload);
 }
 
-export async function addProductDocuments(productId, attachments = []) {
+export async function addProductDocuments(productId, attachments = [], options = {}) {
     const formData = new FormData();
     const types = [];
 
@@ -64,6 +65,7 @@ export async function addProductDocuments(productId, attachments = []) {
         headers: {
             'Content-Type': 'multipart/form-data',
         },
+        ...(options.timeout !== undefined ? { timeout: options.timeout } : {}),
     });
 }
 

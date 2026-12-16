@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-    Plus,
     Search,
     ShieldCheck,
     AlertTriangle,
@@ -122,11 +121,6 @@ export default function ProductsPage() {
             }),
         [products, search, statusFilter, sortBy, sortOrder]
     );
-
-    const handleOpenCreate = () => {
-        setEditingProduct(null);
-        setIsFormOpen(true);
-    };
 
     useEffect(() => {
         if (searchParams.get('add') === '1') {
@@ -388,10 +382,6 @@ export default function ProductsPage() {
                                 and receive reminders before your warranties expire.
                             </p>
                         </div>
-                        <Button onClick={handleOpenCreate}>
-                            <Plus className="h-4 w-4 ml-1.5" />
-                            Add First Product
-                        </Button>
                     </Card>
                 ) : visibleProducts.length === 0 ? (
                     <Card className="p-10 text-center space-y-3">

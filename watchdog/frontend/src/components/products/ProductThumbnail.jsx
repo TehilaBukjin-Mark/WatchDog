@@ -4,7 +4,7 @@ import { fetchDocumentBlob } from '../../api/products.api';
 
 function extractDocIdFromUrl(thumbnailUrl) {
     if (!thumbnailUrl || typeof thumbnailUrl !== 'string') return null;
-    const match = thumbnailUrl.match(/\/documents\/([^/]+)\/file$/);
+    const match = thumbnailUrl.match(/\/documents\/([^/]+)\/file(?:\?|$)/);
     return match ? match[1] : null;
 }
 

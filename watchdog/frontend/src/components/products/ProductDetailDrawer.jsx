@@ -224,7 +224,7 @@ export default function ProductDetailDrawer({
                                             {warrantyMeta.subLabel}
                                         </p>
                                         {product.storeName && (
-                                            <p className="text-xs text-slate-500 wd-document-actions.5">
+                                            <p className="text-xs text-slate-500 wd-document-actions">
                                                 <Store className="h-3.5 w-3.5 text-slate-400" />
                                                 Purchased at {product.storeName}
                                             </p>
@@ -235,7 +235,7 @@ export default function ProductDetailDrawer({
                                 {/* Dates & Notes Grid */}
                                 <div className="wd-drawer-dates">
                                     <div className="wd-drawer-date">
-                                        <span className="text-xs text-slate-500 wd-document-actions.5">
+                                        <span className="text-xs text-slate-500 wd-document-actions">
                                             <Calendar className="h-3.5 w-3.5 text-slate-400" />
                                             Purchase Date
                                         </span>
@@ -245,7 +245,7 @@ export default function ProductDetailDrawer({
                                     </div>
 
                                     <div className="wd-drawer-date">
-                                        <span className="text-xs text-slate-500 wd-document-actions.5">
+                                        <span className="text-xs text-slate-500 wd-document-actions">
                                             <ShieldCheck className="h-3.5 w-3.5 text-blue-500" />
                                             Warranty Expiration Date
                                         </span>
