@@ -51,7 +51,7 @@ export default function RegisterPage() {
                 password
             });
             // redirect only after server confirms account creation
-            navigate('/profile', { replace: true });
+            navigate('/subscriptions', { replace: true });
         } catch (err) {
             setErrorMessage(getApiErrorMessage(err, 'Registration failed. Please try again.'));
         } finally {

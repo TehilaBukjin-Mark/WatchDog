@@ -25,7 +25,7 @@ export function AuthProvider({ children }) {
 
         try {
             const response = await userApi.getMe();
-            const fetchedUser = response?.data?.user || null;
+            const fetchedUser = response?.data?.user ?? response?.data ?? null;
             setUser(fetchedUser);
             return fetchedUser;
         } catch (err) {

@@ -16,20 +16,20 @@ export const ALLOWED_IMAGE_MIME_TYPES = Object.freeze([
 ]);
 
 export const DOCUMENT_TYPE_OPTIONS = Object.freeze([
-    { value: 'Receipt', label: 'קבלה / חשבונית' },
-    { value: 'WarrantyCertificate', label: 'תעודת אחריות' },
-    { value: 'ProductImage', label: 'תמונת מוצר' },
+    { value: 'Receipt', label: 'Receipt / Invoice' },
+    { value: 'WarrantyCertificate', label: 'Warranty Certificate' },
+    { value: 'ProductImage', label: 'Product Image' },
 ]);
 
 export const DOCUMENT_TYPE_LABELS = Object.freeze({
-    Receipt: 'קבלה / חשבונית',
-    WarrantyCertificate: 'תעודת אחריות',
-    ProductImage: 'תמונת מוצר',
+    Receipt: 'Receipt / Invoice',
+    WarrantyCertificate: 'Warranty Certificate',
+    ProductImage: 'Product Image',
 });
 
 export const WARRANTY_DURATION_UNITS = Object.freeze([
-    { value: 'months', label: 'חודשים' },
-    { value: 'years', label: 'שנים' },
+    { value: 'months', label: 'Months' },
+    { value: 'years', label: 'Years' },
 ]);
 
 export const EXPIRING_SOON_DAYS_THRESHOLD = 30;

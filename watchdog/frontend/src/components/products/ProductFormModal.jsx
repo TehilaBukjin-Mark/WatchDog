@@ -18,7 +18,7 @@ import {
 } from '../../constants/product.constants';
 import {
     calculateWarrantyEndDateFromDuration,
-    formatHebrewDate,
+    formatDate,
     toDateInputValue,
     validateSingleDocumentFile,
     formatFileSize,
@@ -83,7 +83,7 @@ export default function ProductFormModal({
             form.warrantyDurationValue,
             form.warrantyDurationUnit
         );
-        return end ? formatHebrewDate(end.toISOString()) : null;
+        return end ? formatDate(end.toISOString()) : null;
     }, [form.warrantyMode, form.purchaseDate, form.warrantyDurationValue, form.warrantyDurationUnit]);
 
     if (!isOpen) return null;
@@ -102,7 +102,7 @@ export default function ProductFormModal({
 
         const remainingSlots = MAX_PRODUCT_DOCUMENTS - attachments.length;
         if (remainingSlots <= 0) {
-            setFileError(`ניתן לצרף עד ${MAX_PRODUCT_DOCUMENTS} מסמכים למוצר`);
+            setFileError(`You can attach up to ${MAX_PRODUCT_DOCUMENTS} documents per product`);
             return;
         }
 
@@ -110,7 +110,7 @@ export default function ProductFormModal({
         const errors = [];
 
         for (const file of files.slice(0, remainingSlots)) {
-            const defaultType = file.type.startsWith('image/') ? 'Receipt' : 'Receipt';
+            const defaultType = 'Receipt';
             const validationMsg = validateSingleDocumentFile(file, defaultType);
             if (validationMsg) {
                 errors.push(validationMsg);
@@ -124,7 +124,7 @@ export default function ProductFormModal({
         }
 
         if (files.length > remainingSlots) {
-            errors.push(`חלק מהקבצים לא נוספו — המגבלה היא ${MAX_PRODUCT_DOCUMENTS} קבצים למוצר`);
+            errors.push(`Some files were not added. The limit is ${MAX_PRODUCT_DOCUMENTS} files per product`);
         }
 
         setAttachments(nextAttachments);
@@ -157,23 +157,23 @@ export default function ProductFormModal({
         const errors = {};
 
         if (!form.name.trim()) {
-            errors.name = 'נא להזין שם מוצר';
+            errors.name = 'Please enter a product name';
         }
 
         if (!form.purchaseDate) {
-            errors.purchaseDate = 'נא לבחור תאריך רכישה';
+            errors.purchaseDate = 'Please select a purchase date';
         }
 
         if (form.warrantyMode === 'endDate') {
             if (!form.warrantyEndDate) {
-                errors.warrantyEndDate = 'נא לבחור תאריך תום אחריות';
+                errors.warrantyEndDate = 'Please select a warranty expiration date';
             } else if (form.purchaseDate && form.warrantyEndDate < form.purchaseDate) {
-                errors.warrantyEndDate = 'תאריך תום האחריות אינו יכול להיות מוקדם מתאריך הרכישה';
+                errors.warrantyEndDate = 'Warranty expiration cannot be before the purchase date';
             }
         } else {
             const durationNum = Number(form.warrantyDurationValue);
             if (!Number.isSafeInteger(durationNum) || durationNum <= 0) {
-                errors.warrantyDurationValue = 'משך האחריות חייב להיות מספר שלם חיובי';
+                errors.warrantyDurationValue = 'Warranty duration must be a positive integer';
             }
         }
 
@@ -204,26 +204,26 @@ export default function ProductFormModal({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto"
+            className="wd-form-overlay"
             role="dialog"
             aria-modal="true"
             aria-labelledby="product-modal-title"
         >
-            <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 my-8">
+            <div className="wd-form-modal">
                 {/* Header */}
-                <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                    <div className="flex items-center gap-2.5">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <div className="wd-form-header">
+                    <div className="wd-form-inline">
+                        <div className="wd-form-icon">
                             <ShieldCheck className="h-5 w-5" />
                         </div>
                         <div>
                             <h2 id="product-modal-title" className="text-lg font-bold text-slate-900">
-                                {isEditMode ? 'עריכת פרטי מוצר ואחריות' : 'הוספת מוצר חדש למעקב אחריות'}
+                                {isEditMode ? 'Edit Product & Warranty' : 'Add Product & Warranty'}
                             </h2>
                             <p className="text-xs text-slate-500">
                                 {isEditMode
-                                    ? 'ניתן לעדכן פרטי מוצר ותאריכי אחריות. ניהול מסמכים מתבצע במסך פרטי המוצר.'
-                                    : 'שמרי פרטי רכישה, תקופת אחריות וקבלות במקום אחד מאובטח'}
+                                    ? 'Update product details and warranty dates. Manage documents from the product details screen.'
+                                    : 'Keep purchase details, warranties, and receipts in one secure place.'}
                             </p>
                         </div>
                     </div>
@@ -232,25 +232,25 @@ export default function ProductFormModal({
                         onClick={onClose}
                         disabled={submitting}
                         className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
-                        aria-label="סגירה"
+                        aria-label="Close"
                     >
                         <X className="h-5 w-5" />
                     </button>
                 </div>
 
                 {/* Form */}
-                <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <form onSubmit={handleSubmit} className="wd-form-body">
+                    <div className="wd-form-grid">
                         {/* Name */}
-                        <div className="sm:col-span-2">
+                        <div className="wd-form-full">
                             <label className="block text-sm font-medium text-slate-700 mb-1">
-                                שם המוצר <span className="text-red-500">*</span>
+                                Product Name <span className="text-red-500">*</span>
                             </label>
                             <input
                                 type="text"
                                 value={form.name}
                                 onChange={(e) => handleChange('name', e.target.value)}
-                                placeholder='לדוגמה: MacBook Pro 14", מכונת כביסה Bosch'
+                                placeholder='e.g. MacBook Pro 14", Bosch washing machine'
                                 className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all ${
                                     fieldErrors.name
                                         ? 'border-red-300 bg-red-50/30 focus:border-red-500'
@@ -265,7 +265,7 @@ export default function ProductFormModal({
                         {/* Purchase Date */}
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">
-                                תאריך רכישה <span className="text-red-500">*</span>
+                                Purchase Date <span className="text-red-500">*</span>
                             </label>
                             <input
                                 type="date"
@@ -285,27 +285,27 @@ export default function ProductFormModal({
                         {/* Store Name */}
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">
-                                חנות / ספק (אופציונלי)
+                                Store / Supplier (Optional)
                             </label>
                             <input
                                 type="text"
                                 value={form.storeName}
                                 onChange={(e) => handleChange('storeName', e.target.value)}
-                                placeholder="לדוגמה: KSP, iDigital, Bug"
+                                placeholder="e.g. KSP, iDigital, Bug"
                                 className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                             />
                         </div>
                     </div>
 
                     {/* Warranty Section */}
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="wd-warranty-section">
+                        <div className="wd-form-between">
                             <span className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
                                 <Calendar className="h-4 w-4 text-blue-600" />
-                                הגדרת תקופת אחריות <span className="text-red-500">*</span>
+                                Warranty Period <span className="text-red-500">*</span>
                             </span>
 
-                            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+                            <div className="wd-warranty-tabs">
                                 <button
                                     type="button"
                                     onClick={() => handleChange('warrantyMode', 'duration')}
@@ -315,7 +315,7 @@ export default function ProductFormModal({
                                             : 'text-slate-600 hover:text-slate-900'
                                     }`}
                                 >
-                                    לפי משך זמן
+                                    By Duration
                                 </button>
                                 <button
                                     type="button"
@@ -326,17 +326,17 @@ export default function ProductFormModal({
                                             : 'text-slate-600 hover:text-slate-900'
                                     }`}
                                 >
-                                    תאריך סיום מדויק
+                                    Exact Expiration Date
                                 </button>
                             </div>
                         </div>
 
                         {form.warrantyMode === 'duration' ? (
                             <div className="space-y-2">
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="wd-form-grid">
                                     <div>
                                         <label className="block text-xs font-medium text-slate-600 mb-1">
-                                            משך האחריות
+                                            Warranty Duration
                                         </label>
                                         <input
                                             type="number"
@@ -351,7 +351,7 @@ export default function ProductFormModal({
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-slate-600 mb-1">
-                                            יחידת זמן
+                                            Time Unit
                                         </label>
                                         <select
                                             value={form.warrantyDurationUnit}
@@ -375,7 +375,7 @@ export default function ProductFormModal({
                                 )}
                                 {calculatedPreviewDate && (
                                     <p className="text-xs text-slate-600">
-                                        תאריך תום אחריות מחושב:{' '}
+                                        Calculated Expiration Date:{' '}
                                         <span className="font-semibold text-slate-900">
                                             {calculatedPreviewDate}
                                         </span>
@@ -385,7 +385,7 @@ export default function ProductFormModal({
                         ) : (
                             <div>
                                 <label className="block text-xs font-medium text-slate-600 mb-1">
-                                    תאריך תום אחריות
+                                    Warranty Expiration Date
                                 </label>
                                 <input
                                     type="date"
@@ -406,13 +406,13 @@ export default function ProductFormModal({
                     {/* Notes */}
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">
-                            הערות / מספר סידורי (אופציונלי)
+                            Notes / Serial Number (Optional)
                         </label>
                         <textarea
                             rows={2}
                             value={form.notes}
                             onChange={(e) => handleChange('notes', e.target.value)}
-                            placeholder="לדוגמה: מספר סידורי, פרטי יבואן, תנאי אחריות מיוחדים..."
+                            placeholder="e.g. serial number, importer details, warranty conditions..."
                             className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                         />
                     </div>
@@ -420,9 +420,9 @@ export default function ProductFormModal({
                     {/* Attachments (Create Mode) */}
                     {!isEditMode && (
                         <div className="space-y-3">
-                            <div className="flex items-center justify-between">
+                            <div className="wd-form-between">
                                 <label className="block text-sm font-medium text-slate-700">
-                                    מסמכים ותמונות (עד {MAX_PRODUCT_DOCUMENTS} קבצים, עד {MAX_FILE_SIZE_MB}MB לקובץ)
+                                    Documents & Images (up to {MAX_PRODUCT_DOCUMENTS} files, {MAX_FILE_SIZE_MB}MB each)
                                 </label>
                                 <span className="text-xs text-slate-400">
                                     {attachments.length}/{MAX_PRODUCT_DOCUMENTS}
@@ -441,7 +441,7 @@ export default function ProductFormModal({
                                     handleAddFiles(e.dataTransfer.files);
                                 }}
                                 onClick={() => fileInputRef.current?.click()}
-                                className={`cursor-pointer rounded-xl border-2 border-dashed p-5 text-center transition-all ${
+                                className={`wd-upload-zone ${
                                     isDragging
                                         ? 'border-blue-500 bg-blue-50/60'
                                         : 'border-slate-200 hover:border-blue-400 hover:bg-slate-50/70'
@@ -460,15 +460,15 @@ export default function ProductFormModal({
                                 />
                                 <Upload className="mx-auto h-7 w-7 text-blue-500 mb-2" />
                                 <p className="text-sm font-medium text-slate-700">
-                                    לחצי לבחירת קבצים או גררי לכאן
+                                    Click to select files or drag them here
                                 </p>
                                 <p className="mt-1 text-xs text-slate-400">
-                                    קבלות, תעודות אחריות או תמונת מוצר (PDF, JPG, PNG, WEBP)
+                                    Receipts, warranty certificates, or product images (PDF, JPG, PNG, WEBP)
                                 </p>
                             </div>
 
                             {fileError && (
-                                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                                <div className="wd-file-error">
                                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                                     <span>{fileError}</span>
                                 </div>
@@ -481,9 +481,9 @@ export default function ProductFormModal({
                                         return (
                                             <li
                                                 key={item.id}
-                                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5"
+                                                className="wd-attachment-row"
                                             >
-                                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                                <div className="wd-attachment-info">
                                                     {isImage ? (
                                                         <ImageIcon className="h-4 w-4 shrink-0 text-blue-600" />
                                                     ) : (
@@ -499,7 +499,7 @@ export default function ProductFormModal({
                                                     </div>
                                                 </div>
 
-                                                <div className="flex items-center gap-2">
+                                                <div className="wd-form-inline">
                                                     <select
                                                         value={item.type}
                                                         onChange={(e) =>
@@ -508,7 +508,7 @@ export default function ProductFormModal({
                                                                 e.target.value
                                                             )
                                                         }
-                                                        aria-label={`סיווג קובץ ${item.file.name}`}
+                                                        aria-label={`File type for ${item.file.name}`}
                                                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
                                                     >
                                                         {DOCUMENT_TYPE_OPTIONS.map((opt) => (
@@ -529,7 +529,7 @@ export default function ProductFormModal({
                                                         type="button"
                                                         onClick={() => handleRemoveAttachment(item.id)}
                                                         className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"
-                                                        aria-label={`הסרת ${item.file.name}`}
+                                                        aria-label={`Remove ${item.file.name}`}
                                                     >
                                                         <Trash2 className="h-4 w-4" />
                                                     </button>
@@ -543,21 +543,21 @@ export default function ProductFormModal({
                     )}
 
                     {/* Footer Actions */}
-                    <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+                    <div className="wd-form-footer">
                         <Button
                             type="button"
                             variant="secondary"
                             onClick={onClose}
                             disabled={submitting}
                         >
-                            ביטול
+                            Cancel
                         </Button>
                         <Button type="submit" disabled={submitting}>
                             {submitting
-                                ? 'שומר...'
+                                ? 'Saving...'
                                 : isEditMode
-                                ? 'שמירת שינויים'
-                                : 'הוספת מוצר'}
+                                ? 'Save Changes'
+                                : 'Add Product'}
                         </Button>
                     </div>
                 </form>

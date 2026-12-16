@@ -11,7 +11,6 @@ import {
     ArrowLeft,
     CheckCircle2,
 } from 'lucide-react';
-import AppLayout from '../components/layout/AppLayout';
 import PageHeader from '../components/common/PageHeader';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
@@ -31,7 +30,7 @@ function getNotificationMeta(notification) {
     if (isProduct) {
         return {
             category: 'Product',
-            badgeLabel: 'אחריות ומוצרים',
+            badgeLabel: 'Products & Warranties',
             badgeVariant: 'warning',
             icon: ShieldAlert,
             iconBg: 'bg-amber-50 text-amber-600',
@@ -40,7 +39,7 @@ function getNotificationMeta(notification) {
 
     return {
         category: 'Subscription',
-        badgeLabel: 'מנויים וחיובים',
+        badgeLabel: 'Subscriptions & Billing',
         badgeVariant: 'info',
         icon: CreditCard,
         iconBg: 'bg-blue-50 text-blue-600',
@@ -79,7 +78,7 @@ export default function NotificationsPage() {
             setNotifications(items);
             broadcastNotificationsCount(items.length);
         } catch (err) {
-            setError(err?.error?.message || 'אירעה שגיאה בטעינת ההתראות');
+            setError(err?.error?.message || 'Failed to load notifications');
         } finally {
             setLoading(false);
         }
@@ -103,9 +102,9 @@ export default function NotificationsPage() {
                 broadcastNotificationsCount(next.length);
                 return next;
             });
-            showToast('ההתראה נמחקה');
+            showToast('Notification deleted');
         } catch (err) {
-            showToast(err?.error?.message || 'מחיקת ההתראה נכשלה', 'error');
+            showToast(err?.error?.message || 'Failed to delete notification', 'error');
         } finally {
             setDeletingId(null);
         }
@@ -118,9 +117,9 @@ export default function NotificationsPage() {
             setNotifications([]);
             broadcastNotificationsCount(0);
             setConfirmClearAll(false);
-            showToast('כל ההתראות נמחקו בהצלחה');
+            showToast('All notifications deleted successfully');
         } catch (err) {
-            showToast(err?.error?.message || 'ניקוי ההתראות נכשל', 'error');
+            showToast(err?.error?.message || 'Failed to clear notifications', 'error');
         } finally {
             setClearingAll(false);
         }
@@ -139,7 +138,7 @@ export default function NotificationsPage() {
     };
 
     return (
-        <AppLayout>
+        <>
             {toast && (
                 <Toast
                     key={toast.id}
@@ -149,10 +148,10 @@ export default function NotificationsPage() {
                 />
             )}
 
-            <div className="space-y-6">
+            <div className="wd-notifications-page">
                 <PageHeader
-                    title="מרכז התראות"
-                    subtitle="התראות חכמות על חידושי מנויים, סיום תקופות ניסיון ותפוגת אחריות למוצרים"
+                    title="Notifications"
+                    subtitle="Stay updated on subscription renewals, trial endings, and warranty expirations."
                     actions={
                         notifications.length > 0 && (
                             <Button
@@ -161,7 +160,7 @@ export default function NotificationsPage() {
                                 onClick={() => setConfirmClearAll(true)}
                             >
                                 <Trash2 className="h-4 w-4 ml-1.5 text-red-500" />
-                                נקה הכל ({notifications.length})
+                                Clear All ({notifications.length})
                             </Button>
                         )
                     }
@@ -170,11 +169,11 @@ export default function NotificationsPage() {
                 {/* Filter Bar */}
                 {notifications.length > 0 && (
                     <div className="flex items-center justify-between">
-                        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs shadow-2xs">
+                        <div className="wd-notification-tabs">
                             {[
-                                { key: 'ALL', label: `הכל (${notifications.length})` },
-                                { key: 'Subscription', label: 'מנויים וחיובים' },
-                                { key: 'Product', label: 'אחריות ומוצרים' },
+                                { key: 'ALL', label: `All (${notifications.length})` },
+                                { key: 'Subscription', label: 'Subscriptions & Billing' },
+                                { key: 'Product', label: 'Products & Warranties' },
                             ].map((tab) => (
                                 <button
                                     key={tab.key}
@@ -195,56 +194,56 @@ export default function NotificationsPage() {
 
                 {/* Content */}
                 {loading ? (
-                    <div className="space-y-3">
+                    <div className="wd-notification-list">
                         {[1, 2, 3].map((n) => (
-                            <Card key={n} className="p-5 flex items-center gap-4 animate-pulse">
-                                <div className="h-11 w-11 rounded-2xl bg-slate-200" />
-                                <div className="flex-1 space-y-2">
-                                    <div className="h-4 w-1/3 rounded bg-slate-200" />
-                                    <div className="h-3 w-2/3 rounded bg-slate-100" />
+                            <Card key={n} className="wd-notification-loading">
+                                <div className="wd-notification-loading-icon" />
+                                <div className="wd-notification-loading-text">
+                                    <div className="wd-notification-loading-line" />
+                                    <div className="wd-notification-loading-line wd-notification-loading-wide" />
                                 </div>
                             </Card>
                         ))}
                     </div>
                 ) : error ? (
-                    <Card className="p-10 text-center space-y-4">
-                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+                    <Card className="wd-notification-empty">
+                        <div className="wd-notification-empty-icon wd-notification-error">
                             <AlertTriangle className="h-6 w-6" />
                         </div>
                         <div className="space-y-1">
-                            <h3 className="text-base font-bold text-slate-900">שגיאה בטעינת ההתראות</h3>
+                            <h3 className="text-base font-bold text-slate-900">Failed to load notifications</h3>
                             <p className="text-sm text-slate-500">{error}</p>
                         </div>
                         <Button variant="secondary" onClick={fetchNotifications}>
                             <RefreshCw className="h-4 w-4 ml-1.5" />
-                            ניסיון חוזר
+                            Try Again
                         </Button>
                     </Card>
                 ) : notifications.length === 0 ? (
-                    <Card className="p-12 text-center space-y-4">
-                        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                    <Card className="wd-notification-empty">
+                        <div className="wd-notification-empty-icon wd-notification-success">
                             <CheckCircle2 className="h-7 w-7" />
                         </div>
                         <div className="max-w-md mx-auto space-y-1.5">
-                            <h3 className="text-lg font-bold text-slate-900">אין התראות חדשות</h3>
+                            <h3 className="text-lg font-bold text-slate-900">No new notifications</h3>
                             <p className="text-sm text-slate-500">
-                                הכל מעודכן! כשיתקרב מועד חיוב של מנוי או פקיעת אחריות של מוצר, נעדכן
-                                אותך כאן (וגם במייל אם הפעלת התראות דוא״ל).
+                                You are all caught up! We will notify you about upcoming subscription charges and warranty expirations
+                                right here (and by email if enabled).
                             </p>
                         </div>
                     </Card>
                 ) : visibleNotifications.length === 0 ? (
-                    <Card className="p-10 text-center space-y-3">
+                    <Card className="wd-notification-empty">
                         <Bell className="mx-auto h-8 w-8 text-slate-300" />
                         <p className="text-sm font-medium text-slate-600">
-                            אין התראות בקטגוריה שנבחרה.
+                            No notifications in this category.
                         </p>
                         <Button variant="secondary" size="sm" onClick={() => setFilter('ALL')}>
-                            הצגת כל ההתראות
+                            View All Notifications
                         </Button>
                     </Card>
                 ) : (
-                    <div className="space-y-3">
+                    <div className="wd-notification-list">
                         {visibleNotifications.map((notification) => {
                             const meta = getNotificationMeta(notification);
                             const IconComponent = meta.icon;
@@ -252,17 +251,17 @@ export default function NotificationsPage() {
                             return (
                                 <Card
                                     key={notification._id}
-                                    className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between hover:border-slate-300 transition-colors"
+                                    className="wd-notification-card"
                                 >
-                                    <div className="flex items-start gap-4 min-w-0 flex-1">
+                                    <div className="wd-notification-main">
                                         <div
-                                            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${meta.iconBg}`}
+                                            className={`wd-notification-icon ${meta.iconBg}`}
                                         >
                                             <IconComponent className="h-5 w-5" />
                                         </div>
 
-                                        <div className="min-w-0 flex-1 space-y-1.5">
-                                            <div className="flex flex-wrap items-center gap-2">
+                                        <div className="wd-notification-info">
+                                            <div className="wd-notification-title">
                                                 <h3 className="text-sm font-bold text-slate-900">
                                                     {notification.title}
                                                 </h3>
@@ -271,26 +270,26 @@ export default function NotificationsPage() {
                                                 </StatusBadge>
                                                 {notification.emailSent && (
                                                     <span
-                                                        className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
-                                                        title="התראה זו נשלחה גם לכתובת הדוא״ל שלך"
+                                                        className="wd-notification-email"
+                                                        title="This notification was also sent to your email"
                                                     >
                                                         <Mail className="h-3 w-3 text-slate-500" />
-                                                        נשלח גם במייל
+                                                        Sent by Email
                                                     </span>
                                                 )}
                                             </div>
 
-                                            <p className="text-sm text-slate-600 leading-relaxed">
+                                            <p className="wd-notification-message">
                                                 {notification.message}
                                             </p>
 
-                                            <p className="text-xs text-slate-400">
+                                            <p className="wd-notification-time">
                                                 {formatRelativeNotificationTime(notification.createdAt)}
                                             </p>
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center justify-end gap-2 shrink-0 border-t border-slate-100 pt-3 sm:border-0 sm:pt-0">
+                                    <div className="wd-notification-actions">
                                         <Button
                                             type="button"
                                             variant="secondary"
@@ -299,8 +298,8 @@ export default function NotificationsPage() {
                                         >
                                             <span>
                                                 {meta.category === 'Product'
-                                                    ? 'לצפייה במוצר'
-                                                    : 'לצפייה במנויים'}
+                                                    ? 'View Product'
+                                                    : 'View Subscriptions'}
                                             </span>
                                             <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
                                         </Button>
@@ -309,9 +308,9 @@ export default function NotificationsPage() {
                                             type="button"
                                             onClick={() => handleDeleteOne(notification._id)}
                                             disabled={deletingId === notification._id}
-                                            className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
-                                            title="מחיקת התראה"
-                                            aria-label={`מחיקת התראה: ${notification.title}`}
+                                            className="wd-notification-delete"
+                                            title="Delete Notification"
+                                            aria-label={`Delete Notification: ${notification.title}`}
                                         >
                                             <Trash2 className="h-4 w-4" />
                                         </button>
@@ -326,34 +325,34 @@ export default function NotificationsPage() {
             {/* Clear All Confirmation Modal */}
             {confirmClearAll && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+                    className="wd-notification-overlay"
                     role="dialog"
                     aria-modal="true"
                 >
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
-                        <h3 className="text-lg font-bold text-slate-900">ניקוי כל ההתראות</h3>
+                    <div className="wd-notification-confirm">
+                        <h3 className="text-lg font-bold text-slate-900">Clear All Notifications</h3>
                         <p className="text-sm text-slate-600">
-                            האם את בטוחה שברצונך למחוק לצמיתות את כל {notifications.length} ההתראות?
+                            Are you sure you want to permanently delete all {notifications.length} notifications?
                         </p>
-                        <div className="flex items-center justify-end gap-3 pt-2">
+                        <div className="wd-notification-confirm-actions">
                             <Button
                                 variant="secondary"
                                 onClick={() => setConfirmClearAll(false)}
                                 disabled={clearingAll}
                             >
-                                ביטול
+                                Cancel
                             </Button>
                             <Button
                                 variant="danger"
                                 onClick={handleClearAll}
                                 disabled={clearingAll}
                             >
-                                {clearingAll ? 'מנקה...' : 'כן, מחיקת הכל'}
+                                {clearingAll ? 'Clearing...' : 'Yes, Clear All'}
                             </Button>
                         </div>
                     </div>
                 </div>
             )}
-        </AppLayout>
+        </>
     );
 }

@@ -23,11 +23,11 @@ export function toDateInputValue(isoValue) {
     return date.toISOString().slice(0, 10);
 }
 
-export function formatHebrewDate(isoValue) {
+export function formatDate(isoValue) {
     if (!isoValue) return '—';
     const date = new Date(isoValue);
     if (Number.isNaN(date.getTime())) return '—';
-    return new Intl.DateTimeFormat('he-IL', {
+    return new Intl.DateTimeFormat('en-GB', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -46,13 +46,13 @@ export function formatRelativeNotificationTime(isoValue) {
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / MS_PER_DAY);
 
-    if (diffMinutes < 1) return 'הרגע';
-    if (diffMinutes < 60) return `לפני ${diffMinutes} דקות`;
-    if (diffHours < 24) return `לפני ${diffHours} שעות`;
-    if (diffDays === 1) return 'אתמול';
-    if (diffDays < 7) return `לפני ${diffDays} ימים`;
+    if (diffMinutes < 1) return 'Just now';
+    if (diffMinutes < 60) return `${diffMinutes} min ago`;
+    if (diffHours < 24) return `${diffHours} hr ago`;
+    if (diffDays === 1) return 'Yesterday';
+    if (diffDays < 7) return `${diffDays} days ago`;
 
-    return new Intl.DateTimeFormat('he-IL', {
+    return new Intl.DateTimeFormat('en-GB', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -88,7 +88,10 @@ export function calculateWarrantyEndDateFromDuration(purchaseDateStr, durationVa
 }
 
 export function getWarrantyDisplayMeta(product) {
-    const days = Number(product?.daysUntilExpiration);
+    const rawDays = product?.daysUntilExpiration;
+    const days = rawDays == null || rawDays === ''
+        ? Number.NaN
+        : Number(rawDays);
     const isExpired = Boolean(product?.isWarrantyExpired) || (Number.isFinite(days) && days < 0);
 
     if (isExpired) {
@@ -96,8 +99,8 @@ export function getWarrantyDisplayMeta(product) {
         return {
             key: 'expired',
             variant: 'danger',
-            label: 'פג תוקף',
-            subLabel: overdueDays === 0 ? 'פג היום' : `פג לפני ${overdueDays} ימים`,
+            label: 'Expired',
+            subLabel: overdueDays === 0 ? 'Expired Today' : `Expired ${overdueDays} days ago`,
         };
     }
 
@@ -105,21 +108,21 @@ export function getWarrantyDisplayMeta(product) {
         return {
             key: 'expiringSoon',
             variant: 'warning',
-            label: 'פג תוקף בקרוב',
+            label: 'Expiring Soon',
             subLabel:
                 days === 0
-                    ? 'פג תוקף היום'
+                    ? 'Expires Today'
                     : days === 1
-                    ? 'נותר יום אחד'
-                    : `נותרו ${Math.round(days)} ימים`,
+                    ? '1 day remaining'
+                    : `${Math.round(days)} days remaining`,
         };
     }
 
     return {
         key: 'active',
         variant: 'success',
-        label: 'בתוקף',
-        subLabel: Number.isFinite(days) ? `נותרו ${Math.round(days)} ימים` : 'אחריות פעילה',
+        label: 'Active',
+        subLabel: Number.isFinite(days) ? `${Math.round(days)} days remaining` : 'Active Warranty',
     };
 }
 
@@ -177,7 +180,7 @@ export function filterAndSortProducts(
 
     return [...filtered].sort((a, b) => {
         if (sortBy === 'name') {
-            return (a.name || '').localeCompare(b.name || '', 'he', { sensitivity: 'base' }) * direction;
+            return (a.name || '').localeCompare(b.name || '', 'en', { sensitivity: 'base' }) * direction;
         }
 
         const field = sortBy === 'purchaseDate' ? 'purchaseDate' : 'warrantyEndDate';
@@ -197,23 +200,23 @@ export function filterAndSortProducts(
 
 export function validateSingleDocumentFile(file, documentType = 'Receipt') {
     if (!file) {
-        return 'לא נבחר קובץ';
+        return 'No file selected';
     }
 
     if (file.size === 0) {
-        return `הקובץ "${file.name}" ריק (0 bytes)`;
+        return `File "${file.name}" is empty (0 bytes)`;
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
-        return `הקובץ "${file.name}" חורג מהגודל המותר (${MAX_FILE_SIZE_MB}MB)`;
+        return `File "${file.name}" exceeds the ${MAX_FILE_SIZE_MB}MB limit`;
     }
 
     if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(file.type)) {
-        return `סוג הקובץ "${file.name}" אינו נתמך (מותר: JPG, PNG, WEBP, PDF)`;
+        return `Unsupported file type for "${file.name}" (allowed: JPG, PNG, WEBP, PDF)`;
     }
 
     if (documentType === 'ProductImage' && !ALLOWED_IMAGE_MIME_TYPES.includes(file.type)) {
-        return `תמונת מוצר ("${file.name}") חייבת להיות קובץ תמונה (JPG, PNG, WEBP)`;
+        return `Product image ("${file.name}") must be an image file (JPG, PNG, WEBP)`;
     }
 
     return null;

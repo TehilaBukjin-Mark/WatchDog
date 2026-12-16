@@ -13,7 +13,7 @@ export default function Toast({ message, type = 'success', onClose, duration = 4
         <div className={`toast toast--${type}`} role="status" aria-live="polite">
             <span>{message}</span>
             {onClose && (
-                <button type="button" className="toast-close" onClick={onClose} aria-label="סגור הודעה">
+                <button type="button" className="toast-close" onClick={onClose} aria-label="Dismiss message">
                     ×
                 </button>
             )}

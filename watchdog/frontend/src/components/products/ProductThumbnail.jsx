@@ -48,23 +48,23 @@ export default function ProductThumbnail({ product, size = 'md' }) {
 
     const sizeClasses =
         size === 'lg'
-            ? 'h-20 w-20 rounded-2xl'
-            : 'h-14 w-14 rounded-xl';
+            ? 'wd-thumbnail wd-thumbnail-lg'
+            : 'wd-thumbnail wd-thumbnail-md';
 
     if (objectUrl && !hasError) {
         return (
             <img
                 src={objectUrl}
-                alt={product?.name || 'תמונת מוצר'}
+                alt={product?.name || 'Product Image'}
                 onError={() => setHasError(true)}
-                className={`${sizeClasses} shrink-0 border border-slate-200 object-cover bg-slate-50`}
+                className={`${sizeClasses} wd-thumbnail-image`}
             />
         );
     }
 
     return (
         <div
-            className={`${sizeClasses} shrink-0 flex items-center justify-center border border-slate-200/80 bg-gradient-to-br from-slate-50 to-slate-100 text-slate-400`}
+            className={`${sizeClasses} wd-thumbnail-placeholder`}
             aria-hidden="true"
         >
             <Package className={size === 'lg' ? 'h-8 w-8' : 'h-6 w-6'} />

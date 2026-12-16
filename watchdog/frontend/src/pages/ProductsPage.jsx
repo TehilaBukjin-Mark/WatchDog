@@ -13,7 +13,6 @@ import {
     ArrowUpDown,
     RefreshCw,
 } from 'lucide-react';
-import AppLayout from '../components/layout/AppLayout';
 import PageHeader from '../components/common/PageHeader';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
@@ -34,7 +33,7 @@ import {
 import {
     computeProductsSummary,
     filterAndSortProducts,
-    formatHebrewDate,
+    formatDate,
     getWarrantyDisplayMeta,
 } from '../utils/products.utils';
 
@@ -75,7 +74,7 @@ export default function ProductsPage() {
             const response = await listProducts();
             setProducts(response?.data?.products || []);
         } catch (err) {
-            setError(err?.error?.message || 'אירעה שגיאה בטעינת רשימת המוצרים');
+            setError(err?.error?.message || 'Failed to load products');
         } finally {
             setLoading(false);
         }
@@ -92,7 +91,7 @@ export default function ProductsPage() {
                 const response = await getProductById(productId);
                 setSelectedProduct(response?.data?.product || null);
             } catch (err) {
-                showToast(err?.error?.message || 'לא ניתן לטעון את פרטי המוצר', 'error');
+                showToast(err?.error?.message || 'Failed to load product details', 'error');
             } finally {
                 setLoadingDetail(false);
             }
@@ -129,6 +128,17 @@ export default function ProductsPage() {
         setIsFormOpen(true);
     };
 
+    useEffect(() => {
+        if (searchParams.get('add') === '1') {
+            setEditingProduct(null);
+            setIsFormOpen(true);
+
+            const next = new URLSearchParams(searchParams);
+            next.delete('add');
+            setSearchParams(next, { replace: true });
+        }
+    }, [searchParams, setSearchParams]);
+
     const handleOpenEdit = (product) => {
         setEditingProduct(product);
         setIsFormOpen(true);
@@ -140,7 +150,7 @@ export default function ProductsPage() {
             if (editingProduct) {
                 const res = await updateProduct(editingProduct._id, payload);
                 const updated = res?.data?.product;
-                showToast('פרטי המוצר עודכנו בהצלחה');
+                showToast('Product updated successfully');
                 setIsFormOpen(false);
                 setEditingProduct(null);
                 await fetchProducts();
@@ -149,12 +159,12 @@ export default function ProductsPage() {
                 }
             } else {
                 await createProduct(payload, attachments);
-                showToast('המוצר נוסף בהצלחה למעקב אחריות');
+                showToast('Product added successfully');
                 setIsFormOpen(false);
                 await fetchProducts();
             }
         } catch (err) {
-            showToast(err?.error?.message || 'שמירת המוצר נכשלה', 'error');
+            showToast(err?.error?.message || 'Failed to save product', 'error');
         } finally {
             setSubmittingForm(false);
         }
@@ -166,10 +176,10 @@ export default function ProductsPage() {
             if (res?.data?.product) {
                 setSelectedProduct(res.data.product);
             }
-            showToast('המסמכים הועלו בהצלחה');
+            showToast('Documents uploaded successfully');
             await fetchProducts();
         } catch (err) {
-            showToast(err?.error?.message || 'העלאת המסמכים נכשלה', 'error');
+            showToast(err?.error?.message || 'Failed to upload documents', 'error');
         }
     };
 
@@ -179,10 +189,10 @@ export default function ProductsPage() {
             if (res?.data?.product) {
                 setSelectedProduct(res.data.product);
             }
-            showToast('המסמך נמחק');
+            showToast('Document deleted');
             await fetchProducts();
         } catch (err) {
-            showToast(err?.error?.message || 'מחיקת המסמך נכשלה', 'error');
+            showToast(err?.error?.message || 'Failed to delete document', 'error');
         }
     };
 
@@ -191,21 +201,21 @@ export default function ProductsPage() {
         setDeletingProduct(true);
         try {
             await deleteProduct(productToDelete._id);
-            showToast(`המוצר "${productToDelete.name}" נמחק`);
+            showToast(`Product "${productToDelete.name}" deleted`);
             if (selectedProduct?._id === productToDelete._id) {
                 setSelectedProduct(null);
             }
             setProductToDelete(null);
             await fetchProducts();
         } catch (err) {
-            showToast(err?.error?.message || 'מחיקת המוצר נכשלה', 'error');
+            showToast(err?.error?.message || 'Failed to delete product', 'error');
         } finally {
             setDeletingProduct(false);
         }
     };
 
     return (
-        <AppLayout>
+        <>
             {toast && (
                 <Toast
                     key={toast.id}
@@ -215,23 +225,17 @@ export default function ProductsPage() {
                 />
             )}
 
-            <div className="space-y-6">
+            <div className="products-page">
                 <PageHeader
-                    title="מוצרים ואחריות"
-                    subtitle="ניהול מרוכז של מוצרים שנרכשו, תאריכי תפוגת אחריות וכספת קבלות דיגיטלית"
-                    actions={
-                        <Button onClick={handleOpenCreate}>
-                            <Plus className="h-4 w-4 ml-1.5" />
-                            הוספת מוצר חדש
-                        </Button>
-                    }
+                    title="Products & Warranties"
+                    subtitle="Manage purchased products, warranty expiration dates, and receipts in one place."
                 />
 
                 {/* Summary KPI Strip */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card className="p-4 flex items-center justify-between">
+                <div className="kpi-grid">
+                    <Card className="kpi-card products-kpi">
                         <div>
-                            <p className="text-xs font-medium text-slate-500">סה״כ מוצרים</p>
+                            <p className="text-xs font-medium text-slate-500">Total Products</p>
                             <p className="mt-1 text-2xl font-bold text-slate-900">{summary.total}</p>
                         </div>
                         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
@@ -239,9 +243,9 @@ export default function ProductsPage() {
                         </div>
                     </Card>
 
-                    <Card className="p-4 flex items-center justify-between">
+                    <Card className="kpi-card products-kpi">
                         <div>
-                            <p className="text-xs font-medium text-slate-500">אחריות בתוקף</p>
+                            <p className="text-xs font-medium text-slate-500">Active Warranties</p>
                             <p className="mt-1 text-2xl font-bold text-emerald-600">{summary.active}</p>
                         </div>
                         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
@@ -249,9 +253,9 @@ export default function ProductsPage() {
                         </div>
                     </Card>
 
-                    <Card className="p-4 flex items-center justify-between">
+                    <Card className="kpi-card products-kpi">
                         <div>
-                            <p className="text-xs font-medium text-slate-500">פג תוקף בקרוב (30 יום)</p>
+                            <p className="text-xs font-medium text-slate-500">Expiring Soon (30 Days)</p>
                             <p className="mt-1 text-2xl font-bold text-amber-600">
                                 {summary.expiringSoon}
                             </p>
@@ -261,9 +265,9 @@ export default function ProductsPage() {
                         </div>
                     </Card>
 
-                    <Card className="p-4 flex items-center justify-between">
+                    <Card className="kpi-card products-kpi">
                         <div>
-                            <p className="text-xs font-medium text-slate-500">אחריות שפגה</p>
+                            <p className="text-xs font-medium text-slate-500">Expired Warranties</p>
                             <p className="mt-1 text-2xl font-bold text-red-600">{summary.expired}</p>
                         </div>
                         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-600">
@@ -274,27 +278,27 @@ export default function ProductsPage() {
 
                 {/* Filters & Sorting Bar */}
                 <Card className="p-4">
-                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="products-filters">
                         {/* Search */}
-                        <div className="relative flex-1 max-w-md">
+                        <div className="products-search">
                             <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                             <input
                                 type="text"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder="חיפוש לפי שם מוצר, חנות או הערות..."
+                                placeholder="Search by product name, store, or notes..."
                                 className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-10 pl-3.5 py-2 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/15"
                             />
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="products-filter-controls">
                             {/* Status Filter Pills */}
-                            <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs">
+                            <div className="products-filter-tabs">
                                 {[
-                                    { key: 'ALL', label: 'הכל' },
-                                    { key: 'ACTIVE', label: 'בתוקף' },
-                                    { key: 'EXPIRING_SOON', label: 'פג בקרוב' },
-                                    { key: 'EXPIRED', label: 'פג תוקף' },
+                                    { key: 'ALL', label: 'All' },
+                                    { key: 'ACTIVE', label: 'Active' },
+                                    { key: 'EXPIRING_SOON', label: 'Expiring Soon' },
+                                    { key: 'EXPIRED', label: 'Expired' },
                                 ].map((tab) => (
                                     <button
                                         key={tab.key}
@@ -312,16 +316,16 @@ export default function ProductsPage() {
                             </div>
 
                             {/* Sort Controls */}
-                            <div className="flex items-center gap-1.5">
+                            <div className="products-inline">
                                 <select
                                     value={sortBy}
                                     onChange={(e) => setSortBy(e.target.value)}
-                                    aria-label="מיון מוצרים לפי"
+                                    aria-label="Sort products by"
                                     className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
                                 >
-                                    <option value="warrantyEndDate">תאריך תום אחריות</option>
-                                    <option value="purchaseDate">תאריך רכישה</option>
-                                    <option value="name">שם מוצר</option>
+                                    <option value="warrantyEndDate">Warranty Expiration Date</option>
+                                    <option value="purchaseDate">Purchase Date</option>
+                                    <option value="name">Product Name</option>
                                 </select>
 
                                 <button
@@ -330,8 +334,8 @@ export default function ProductsPage() {
                                         setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
                                     }
                                     className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
-                                    title={sortOrder === 'asc' ? 'סדר עולה' : 'סדר יורד'}
-                                    aria-label="היפוך כיוון מיון"
+                                    title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
+                                    aria-label="Reverse sort order"
                                 >
                                     <ArrowUpDown className="h-4 w-4" />
                                 </button>
@@ -342,7 +346,7 @@ export default function ProductsPage() {
 
                 {/* Main Content Area */}
                 {loading ? (
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="products-grid">
                         {[1, 2, 3].map((n) => (
                             <Card key={n} className="p-5 space-y-4 animate-pulse">
                                 <div className="flex items-center gap-3.5">
@@ -362,12 +366,12 @@ export default function ProductsPage() {
                             <AlertTriangle className="h-6 w-6" />
                         </div>
                         <div className="space-y-1">
-                            <h3 className="text-base font-bold text-slate-900">שגיאה בטעינת המוצרים</h3>
+                            <h3 className="text-base font-bold text-slate-900">Failed to load products</h3>
                             <p className="text-sm text-slate-500">{error}</p>
                         </div>
                         <Button variant="secondary" onClick={fetchProducts}>
                             <RefreshCw className="h-4 w-4 ml-1.5" />
-                            ניסיון חוזר
+                            Try Again
                         </Button>
                     </Card>
                 ) : products.length === 0 ? (
@@ -377,25 +381,25 @@ export default function ProductsPage() {
                         </div>
                         <div className="max-w-md mx-auto space-y-1.5">
                             <h3 className="text-lg font-bold text-slate-900">
-                                עדיין לא הוספת מוצרים למעקב
+                                No products yet
                             </h3>
                             <p className="text-sm text-slate-500">
-                                שמרי קבלות, תעודות אחריות ותאריכי תפוגה של מוצרי החשמל והאלקטרוניקה שלך
-                                כדי לקבל התראה לפני שהאחריות פגה.
+                                Keep your receipts, warranty certificates, and expiration dates in one place
+                                and receive reminders before your warranties expire.
                             </p>
                         </div>
                         <Button onClick={handleOpenCreate}>
                             <Plus className="h-4 w-4 ml-1.5" />
-                            הוספת מוצר ראשון
+                            Add First Product
                         </Button>
                     </Card>
                 ) : visibleProducts.length === 0 ? (
                     <Card className="p-10 text-center space-y-3">
                         <p className="text-base font-semibold text-slate-800">
-                            לא נמצאו מוצרים התואמים לסינון הנוכחי
+                            No matching products
                         </p>
                         <p className="text-sm text-slate-500">
-                            נסי לשנות את מילות החיפוש או לאפס את מסנן הסטטוס.
+                            Try changing your search or resetting the filters.
                         </p>
                         <div>
                             <Button
@@ -406,26 +410,26 @@ export default function ProductsPage() {
                                     setStatusFilter('ALL');
                                 }}
                             >
-                                איפוס סינון
+                                Reset Filters
                             </Button>
                         </div>
                     </Card>
                 ) : (
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="products-grid">
                         {visibleProducts.map((product) => {
                             const meta = getWarrantyDisplayMeta(product);
                             return (
                                 <Card
                                     key={product._id}
                                     onClick={() => openProductDetails(product._id)}
-                                    className="group cursor-pointer p-5 flex flex-col justify-between gap-4 hover:border-blue-300 hover:shadow-md transition-all"
+                                    className={`product-card ${meta.variant === "danger" || meta.variant === "expired" ? "product-card--expired" : ""}`}
                                 >
                                     <div className="space-y-3.5">
                                         {/* Top Row: Thumbnail + Title + Badge */}
-                                        <div className="flex items-start gap-3.5">
+                                        <div className="product-card-header">
                                             <ProductThumbnail product={product} size="md" />
-                                            <div className="min-w-0 flex-1">
-                                                <div className="flex items-start justify-between gap-2">
+                                            <div className="product-card-info">
+                                                <div className="product-card-title">
                                                     <h3 className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">
                                                         {product.name}
                                                     </h3>
@@ -448,37 +452,37 @@ export default function ProductsPage() {
                                         </div>
 
                                         {/* Dates Box */}
-                                        <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
+                                        <div className="product-dates">
                                             <div>
-                                                <span className="text-slate-400 block">תאריך רכישה</span>
+                                                <span className="text-slate-400 block">Purchase Date</span>
                                                 <span className="font-semibold text-slate-700 mt-0.5 flex items-center gap-1">
                                                     <Calendar className="h-3 w-3 text-slate-400" />
-                                                    {formatHebrewDate(product.purchaseDate)}
+                                                    {formatDate(product.purchaseDate)}
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-slate-400 block">תום אחריות</span>
+                                                <span className="text-slate-400 block">Warranty Expiration</span>
                                                 <span className="font-semibold text-slate-900 mt-0.5 flex items-center gap-1">
                                                     <ShieldCheck className="h-3 w-3 text-blue-500" />
-                                                    {formatHebrewDate(product.warrantyEndDate)}
+                                                    {formatDate(product.warrantyEndDate)}
                                                 </span>
                                             </div>
                                         </div>
                                     </div>
 
                                     {/* Bottom Bar */}
-                                    <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                                        <span className="flex items-center gap-1.5">
+                                    <div className="product-card-footer">
+                                        <span className="products-inline">
                                             <FileText className="h-3.5 w-3.5 text-slate-400" />
                                             {product.documentsCount === 0
-                                                ? 'ללא מסמכים'
+                                                ? 'No documents'
                                                 : product.documentsCount === 1
-                                                ? 'מסמך אחד מצורף'
-                                                : `${product.documentsCount} מסמכים מצורפים`}
+                                                ? '1 document attached'
+                                                : `${product.documentsCount} documents attached`}
                                         </span>
 
                                         <span className="font-medium text-blue-600 group-hover:underline">
-                                            פרטים ומסמכים ←
+                                            Details & Documents
                                         </span>
                                     </div>
                                 </Card>
@@ -515,38 +519,38 @@ export default function ProductsPage() {
             {/* Delete Confirmation Modal */}
             {productToDelete && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+                    className="modal-backdrop"
                     role="dialog"
                     aria-modal="true"
                 >
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
-                        <h3 className="text-lg font-bold text-slate-900">מחיקת מוצר</h3>
+                    <div className="modal-panel">
+                        <h3 className="text-lg font-bold text-slate-900">Delete Product</h3>
                         <p className="text-sm text-slate-600">
-                            האם את בטוחה שברצונך למחוק את{' '}
+                            Are you sure you want to delete{' '}
                             <span className="font-semibold text-slate-900">
                                 "{productToDelete.name}"
                             </span>
-                            ? פעולה זו תמחק לצמיתות גם את כל הקבלות והמסמכים המצורפים אליו.
+                            ? This will also permanently delete all attached receipts and documents.
                         </p>
-                        <div className="flex items-center justify-end gap-3 pt-2">
+                        <div className="product-actions">
                             <Button
                                 variant="secondary"
                                 onClick={() => setProductToDelete(null)}
                                 disabled={deletingProduct}
                             >
-                                ביטול
+                                Cancel
                             </Button>
                             <Button
                                 variant="danger"
                                 onClick={handleConfirmDeleteProduct}
                                 disabled={deletingProduct}
                             >
-                                {deletingProduct ? 'מוחק...' : 'כן, מחיקת מוצר'}
+                                {deletingProduct ? 'Deleting...' : 'Yes, Delete Product'}
                             </Button>
                         </div>
                     </div>
                 </div>
             )}
-        </AppLayout>
+        </>
     );
 }

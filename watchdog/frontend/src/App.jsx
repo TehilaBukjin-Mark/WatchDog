@@ -1,5 +1,6 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import ProtectedRoute from './components/auth/ProtectedRoute';
+import AppLayout from './components/layout/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
@@ -13,7 +14,6 @@ import NotificationsPage from './pages/NotificationsPage';
 export default function App() {
     return (
         <Routes>
-            <Route path="/" element={<Navigate to="/subscriptions" replace />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -21,37 +21,20 @@ export default function App() {
             <Route path="/verify-email" element={<VerifyEmailChangePage />} />
 
             <Route
-                path="/subscriptions"
                 element={
                     <ProtectedRoute>
-                        <SubscriptionsPage />
+                        <AppLayout>
+                            <Outlet />
+                        </AppLayout>
                     </ProtectedRoute>
                 }
-            />
-            <Route
-                path="/products"
-                element={
-                    <ProtectedRoute>
-                        <ProductsPage />
-                    </ProtectedRoute>
-                }
-            />
-            <Route
-                path="/notifications"
-                element={
-                    <ProtectedRoute>
-                        <NotificationsPage />
-                    </ProtectedRoute>
-                }
-            />
-            <Route
-                path="/profile"
-                element={
-                    <ProtectedRoute>
-                        <ProfilePage />
-                    </ProtectedRoute>
-                }
-            />
+            >
+                <Route index element={<Navigate to="/subscriptions" replace />} />
+                <Route path="/subscriptions" element={<SubscriptionsPage />} />
+                <Route path="/products" element={<ProductsPage />} />
+                <Route path="/notifications" element={<NotificationsPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+            </Route>
 
             <Route path="*" element={<Navigate to="/subscriptions" replace />} />
         </Routes>
