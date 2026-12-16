@@ -177,4 +177,51 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
         const afterAll = await mockClient.get('/notifications');
         assert.equal(afterAll.data.notifications.length, 0);
     });
+
+    it('rejects empty (0 bytes) files and missing file input in validateSingleDocumentFile', () => {
+        const emptyFile = { name: 'empty.pdf', size: 0, type: 'application/pdf' };
+        assert.ok(validateSingleDocumentFile(emptyFile, 'Receipt'));
+        assert.ok(validateSingleDocumentFile(null, 'Receipt'));
+    });
+
+    it('enforces cumulative 5-document limit when adding files to an existing product in mockClient', async () => {
+        const createForm = new FormData();
+        createForm.append('name', 'טלוויזיה LG OLED');
+        createForm.append('purchaseDate', '2026-12-01');
+        createForm.append('warrantyDurationValue', '1');
+        createForm.append('warrantyDurationUnit', 'years');
+
+        const initialTypes = [];
+        for (let i = 1; i <= 4; i += 1) {
+            const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], `doc-${i}.pdf`, {
+                type: 'application/pdf',
+            });
+            createForm.append('files', file);
+            initialTypes.push('Receipt');
+        }
+        createForm.append('documentTypes', JSON.stringify(initialTypes));
+
+        const created = await mockClient.post('/products', createForm);
+        const productId = created.data.product._id;
+        assert.equal(created.data.product.documents.length, 4);
+
+        // Attempt to add 2 more files (4 + 2 = 6 > 5)
+        const extraForm = new FormData();
+        for (let i = 5; i <= 6; i += 1) {
+            const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], `doc-${i}.pdf`, {
+                type: 'application/pdf',
+            });
+            extraForm.append('files', file);
+        }
+        extraForm.append('documentTypes', JSON.stringify(['Receipt', 'Receipt']));
+
+        await assert.rejects(
+            () => mockClient.post(`/products/${productId}/documents`, extraForm),
+            (err) => err.success === false && err.status === 400
+        );
+
+        // Verify product still has only the original 4 documents
+        const fetched = await mockClient.get(`/products/${productId}`);
+        assert.equal(fetched.data.product.documents.length, 4);
+    });
 });
