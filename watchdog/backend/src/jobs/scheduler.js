@@ -78,23 +78,31 @@ const computeRolledOverBillingDate = (
     now,
     maxSteps = MAX_ROLLOVER_STEPS
 ) => {
-    let nextDate = calculateNextBillingDate(
-        subscription.originalBillingDate,
-        subscription.frequency,
-        subscription.nextBillingDate
-    );
+    let nextDate = new Date(subscription.nextBillingDate);
+    let steps = 0;
 
-    let steps = 1;
-    while (nextDate.getTime() <= now.getTime() && steps < maxSteps) {
-        nextDate = calculateNextBillingDate(
-            subscription.originalBillingDate,
-            subscription.frequency,
+    while (
+        nextDate.getTime() <= now.getTime() &&
+        steps < maxSteps
+    ) {
+        const activeTerms = getActiveBillingTerms(
+            subscription,
             nextDate
         );
+
+        nextDate = calculateNextBillingDate(
+            subscription.originalBillingDate,
+            activeTerms.frequency,
+            nextDate
+        );
+
         steps += 1;
     }
 
-    if (nextDate.getTime() <= now.getTime()) {
+    if (
+        !Number.isFinite(nextDate.getTime()) ||
+        nextDate.getTime() <= now.getTime()
+    ) {
         return null;
     }
 
@@ -137,7 +145,8 @@ async function processExpiredOffers(now = new Date()) {
                 await subscriptionRepository.transitionExpiredOfferAtomically(
                     subId,
                     now,
-                    updateFields
+                    updateFields,
+                    subscription
                 );
 
             if (updated) {
@@ -191,7 +200,8 @@ async function processBillingRollover(now = new Date()) {
                     subId,
                     subscription.nextBillingDate,
                     nextBillingDate,
-                    hasParticipants
+                    hasParticipants,
+                    subscription
                 );
 
             if (updated) {

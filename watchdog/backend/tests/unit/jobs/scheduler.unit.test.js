@@ -194,6 +194,32 @@ describe('Scheduler Unit Tests (Issue 4.1)', () => {
         ]);
     });
 
+    it('uses introductory offer frequency during billing rollover', () => {
+    const subscription = {
+        originalBillingDate: new Date('2026-12-01T00:00:00Z'),
+        nextBillingDate: new Date('2026-12-08T00:00:00Z'),
+        frequency: 'yearly',
+        status: 'Introductory',
+        offer: {
+            type: 'introductoryPrice',
+            frequency: 'weekly',
+            startDate: new Date('2026-12-01T00:00:00Z'),
+            endDate: new Date('2027-01-31T00:00:00Z'),
+            price: 5,
+        },
+    };
+
+    const result = scheduler.computeRolledOverBillingDate(
+        subscription,
+        new Date('2026-12-08T10:00:00Z')
+    );
+
+    assert.equal(
+        result.toISOString(),
+        '2026-12-15T00:00:00.000Z'
+    );
+});
+
     it('skips rollover and does not reset payments when MAX_ROLLOVER_STEPS is exceeded without passing now', async () => {
         const now = new Date('2026-12-15T00:00:00.000Z');
         let rolloverCalled = false;

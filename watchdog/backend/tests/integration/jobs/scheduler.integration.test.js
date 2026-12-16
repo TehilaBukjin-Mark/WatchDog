@@ -317,7 +317,8 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
             id,
             expectedDate,
             newDate,
-            hasParticipants
+            hasParticipants,
+            expectedSubscription
         ) => {
             if (failOnce && String(id) === String(sub._id)) {
                 failOnce = false;
@@ -327,7 +328,8 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
                 id,
                 expectedDate,
                 newDate,
-                hasParticipants
+                hasParticipants,
+                 expectedSubscription
             );
         };
 
@@ -387,6 +389,98 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
         assert.equal(refreshed.nextBillingDate.toISOString(), '2027-01-15T00:00:00.000Z');
         assert.equal(refreshed.participants[0].paymentStatus, 'Unpaid');
     });
+
+    it('rejects rollover when billing frequency changes concurrently', async () => {
+    const sub = await Subscription.create({
+        ownerUserId: ownerUser._id,
+        name: 'Concurrent Billing Update',
+        category: 'Software',
+        price: 100,
+        currency: 'ILS',
+        frequency: 'monthly',
+        originalBillingDate: new Date('2026-12-01T00:00:00Z'),
+        nextBillingDate: new Date('2026-12-01T00:00:00Z'),
+        status: 'Active',
+    });
+
+    const snapshot = await Subscription.findById(sub._id);
+
+    await Subscription.updateOne(
+        { _id: sub._id },
+        { $set: { frequency: 'weekly' } }
+    );
+
+    const result = await subscriptionRepository.rolloverSubscriptionCycle(
+        sub._id,
+        snapshot.nextBillingDate,
+        new Date('2027-01-01T00:00:00Z'),
+        false,
+        snapshot
+    );
+
+    assert.equal(result, null);
+
+    const refreshed = await Subscription.findById(sub._id);
+
+    assert.equal(refreshed.frequency, 'weekly');
+    assert.equal(
+        refreshed.nextBillingDate.toISOString(),
+        '2026-12-01T00:00:00.000Z'
+    );
+});
+
+it('rejects transition when an expired offer changes concurrently', async () => {
+    const now = new Date('2026-12-15T08:00:00Z');
+
+    const sub = await Subscription.create({
+        ownerUserId: ownerUser._id,
+        name: 'Concurrent Offer Update',
+        category: 'Software',
+        price: 240,
+        currency: 'ILS',
+        frequency: 'yearly',
+        originalBillingDate: new Date('2026-12-01T00:00:00Z'),
+        nextBillingDate: new Date('2026-12-22T00:00:00Z'),
+        status: 'Introductory',
+        offer: {
+            type: 'introductoryPrice',
+            startDate: new Date('2026-12-01T00:00:00Z'),
+            endDate: new Date('2026-12-15T00:00:00Z'),
+            price: 20,
+            currency: 'ILS',
+            frequency: 'weekly',
+        },
+    });
+
+    const snapshot = await Subscription.findById(sub._id);
+
+    await Subscription.updateOne(
+        { _id: sub._id },
+        {
+            $set: {
+                'offer.endDate': new Date('2026-12-15T06:00:00Z'),
+            },
+        }
+    );
+
+    const result =
+        await subscriptionRepository.transitionExpiredOfferAtomically(
+            sub._id,
+            now,
+            {},
+            snapshot
+        );
+
+    assert.equal(result, null);
+
+    const refreshed = await Subscription.findById(sub._id);
+
+    assert.equal(refreshed.status, 'Introductory');
+    assert.equal(
+        refreshed.offer.endDate.toISOString(),
+        '2026-12-15T06:00:00.000Z'
+    );
+});
 
     it('transitions expired Introductory offer with different frequency to regular terms and shared cost split', async () => {
         const now = new Date('2026-12-15T08:00:00.000Z');

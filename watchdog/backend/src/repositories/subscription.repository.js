@@ -194,13 +194,36 @@ const resetAllParticipantsPayments = async (subscriptionId) => {
 const transitionExpiredOfferAtomically = async (
     subscriptionId,
     now,
-    updateFields = {}
+    updateFields = {},
+    expectedSubscription
 ) => {
+    if (
+        !expectedSubscription?.updatedAt ||
+        !expectedSubscription.offer
+    ) {
+        return null;
+    }
+
     return Subscription.findOneAndUpdate(
         {
             _id: subscriptionId,
-            status: { $in: ['Trial', 'Introductory'] },
-            'offer.endDate': { $lte: now },
+            status: {
+                $eq: expectedSubscription.status,
+                $in: ['Trial', 'Introductory'],
+            },
+            updatedAt: expectedSubscription.updatedAt,
+            nextBillingDate: expectedSubscription.nextBillingDate,
+            originalBillingDate: expectedSubscription.originalBillingDate,
+            frequency: expectedSubscription.frequency,
+            'offer.type': expectedSubscription.offer.type,
+            'offer.startDate': expectedSubscription.offer.startDate,
+            'offer.endDate': {
+                $eq: expectedSubscription.offer.endDate,
+                $lte: now,
+            },
+            'offer.frequency': expectedSubscription.offer.frequency ?? null,
+            'offer.price': expectedSubscription.offer.price ?? null,
+            'offer.currency': expectedSubscription.offer.currency ?? null,
         },
         {
             $set: {
@@ -221,8 +244,13 @@ const rolloverSubscriptionCycle = async (
     subscriptionId,
     expectedNextBillingDate,
     newNextBillingDate,
-    hasParticipants = false
+    hasParticipants = false,
+    expectedSubscription
 ) => {
+    if (!expectedSubscription?.updatedAt) {
+        return null;
+    }
+
     const setPayload = {
         nextBillingDate: newNextBillingDate,
     };
@@ -232,11 +260,32 @@ const rolloverSubscriptionCycle = async (
         setPayload['participants.$[].paidAt'] = null;
     }
 
+    const expectedOffer = expectedSubscription.offer;
+
+    const offerFilter = expectedOffer
+        ? {
+            'offer.type': expectedOffer.type,
+            'offer.startDate': expectedOffer.startDate,
+            'offer.endDate': expectedOffer.endDate,
+            'offer.frequency': expectedOffer.frequency ?? null,
+            'offer.price': expectedOffer.price ?? null,
+            'offer.currency': expectedOffer.currency ?? null,
+        }
+        : { offer: null };
+
     return Subscription.findOneAndUpdate(
         {
             _id: subscriptionId,
-            status: { $in: ['Active', 'Introductory'] },
+            status: {
+                $eq: expectedSubscription.status,
+                $in: ['Active', 'Introductory'],
+            },
             nextBillingDate: expectedNextBillingDate,
+            updatedAt: expectedSubscription.updatedAt,
+            originalBillingDate: expectedSubscription.originalBillingDate,
+            frequency: expectedSubscription.frequency,
+            'participants.0': { $exists: hasParticipants },
+            ...offerFilter,
         },
         {
             $set: setPayload,
