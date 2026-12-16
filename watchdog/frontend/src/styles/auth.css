@@ -106,3 +106,740 @@
     font-size: 0.95rem;
     cursor: pointer;
 }
+
+
+/* WatchDog authentication experience */
+
+.auth-experience {
+    --auth-background: #f4f2ee;
+    --auth-surface: #fcfbf8;
+    --auth-border: #e3ded6;
+    --auth-accent: #b5aa9d;
+    --auth-primary: #716459;
+    --auth-text: #34302c;
+
+    position: relative;
+    isolation: isolate;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: var(--auth-background);
+    color: var(--auth-text);
+    font-family: 'Geist', 'Inter', -apple-system,
+        BlinkMacSystemFont, sans-serif;
+}
+
+
+/* Main authentication card */
+
+.auth-shell {
+    position: relative;
+    width: 100%;
+    max-width: 460px;
+    box-sizing: border-box;
+    padding: 36px 40px;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-radius: 36px;
+    background: linear-gradient(
+        155deg,
+        #fcfbf8 0%,
+        #f3efea 100%
+    );
+    box-shadow:
+        0 28px 65px rgba(78, 62, 48, 0.10),
+        0 5px 15px rgba(78, 62, 48, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Brand */
+
+.auth-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    margin-bottom: 24px;
+    color: var(--auth-text);
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -1px;
+}
+
+.auth-brand svg {
+    color: var(--auth-primary);
+}
+
+/* Mascot */
+
+.auth-mascot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 150px;
+    margin-bottom: 12px;
+    isolation: isolate;
+}
+
+
+
+.auth-mascot img {
+    display: block;
+    width: 260px;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 12px rgba(78, 62, 48, 0.12));
+}[]
+
+/* Heading */
+
+.auth-heading {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.auth-heading h1 {
+    margin: 0 0 8px;
+    font-size: clamp(28px, 5vw, 36px);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -1.6px;
+    color: var(--auth-text);
+}
+
+.auth-heading p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--auth-primary);
+}
+
+/* Login form */
+
+.watchdog-auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+/* Soft elevated input fields */
+
+.auth-input-shell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 0 18px;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-radius: 20px;
+    background: #f8f5f1;
+    box-shadow:
+        0 5px 12px rgba(78, 62, 48, 0.06),
+        inset 0 1px 1px rgba(255, 255, 255, 0.9);
+    transition:
+        border-color 180ms ease,
+        box-shadow 180ms ease,
+        background 180ms ease;
+}
+
+.auth-input-shell:focus-within {
+    background: #fcfbf8;
+    border-color: var(--auth-accent);
+    box-shadow:
+        0 0 0 3px rgba(181, 170, 157, 0.18),
+        0 6px 16px rgba(78, 62, 48, 0.08);
+}
+
+.auth-input-icon {
+    flex-shrink: 0;
+    color: var(--auth-primary);
+}
+
+.auth-input-shell input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 54px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    outline: none;
+    background: transparent;
+    box-shadow: none;
+    font: inherit;
+    font-size: 16px;
+    color: var(--auth-text);
+}
+
+.auth-input-shell input::placeholder {
+    color: #7b7168;
+    opacity: 1;
+}
+
+.auth-input-shell input:focus {
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* Password visibility */
+
+.auth-password-toggle {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--auth-primary);
+    cursor: pointer;
+    transition: background 180ms ease;
+}
+
+.auth-password-toggle:hover {
+    background: var(--auth-border);
+}
+
+/* Forgot password */
+
+.auth-forgot-link {
+    align-self: flex-end;
+    margin-top: -2px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--auth-primary);
+    text-decoration: none;
+}
+
+.auth-forgot-link:hover {
+    text-decoration: underline;
+}
+
+/* Primary sign-in button */
+
+.auth-submit-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    margin-top: 6px;
+    padding: 12px 20px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 20px;
+    background: linear-gradient(
+        135deg,
+        #887566,
+        #655448
+    );
+    box-shadow:
+        0 8px 20px rgba(101, 84, 72, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 550;
+    cursor: pointer;
+    transition:
+        transform 180ms ease,
+        box-shadow 180ms ease;
+}
+
+.auth-submit-button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+        0 12px 24px rgba(101, 84, 72, 0.28);
+}
+
+.auth-submit-button:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.auth-submit-button:disabled,
+.auth-password-toggle:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.auth-experience button:focus-visible,
+.auth-experience a:focus-visible {
+    outline: 2px solid var(--auth-primary);
+    outline-offset: 4px;
+}
+
+/* Registration link */
+
+.auth-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 28px;
+    font-size: 13px;
+    color: var(--auth-primary);
+}
+
+.auth-footer a {
+    color: var(--auth-text);
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.auth-footer a:hover {
+    text-decoration: underline;
+}
+
+/* Loading animation */
+
+.auth-spinner {
+    animation: watchdog-spin 800ms linear infinite;
+}
+
+@keyframes watchdog-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Mobile layout */
+
+@media (max-width: 480px) {
+    .auth-experience {
+        padding: 24px 16px;
+    }
+
+    .auth-shell {
+        padding: 28px 22px;
+        border-radius: 28px;
+    }
+
+    .auth-mascot img {
+        width: 180px;
+    }
+
+    .auth-heading {
+        margin-bottom: 24px;
+    }
+
+    .auth-input-shell {
+        padding: 0 14px;
+    }
+}
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-experience *,
+    .auth-experience *::before,
+    .auth-experience *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+/* WatchDog mascot idle animation */
+
+.auth-mascot img {
+    transform-origin: center bottom;
+    animation: watchdog-breathe 4.5s ease-in-out infinite;
+}
+
+@keyframes watchdog-breathe {
+    0%, 100% {
+        transform: translateY(0) scale(1);
+    }
+
+    50% {
+        transform: translateY(-3px) scale(1.025);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-mascot img {
+        animation: none;
+    }
+}
+.auth-experience {
+    font-family: 'Geist Variable', sans-serif;
+}
+
+.auth-heading h1 {
+    font-size: 30px;
+    font-weight: 500;
+    letter-spacing: -0.9px;
+    line-height: 1.2;
+    margin-bottom: 10px;
+}
+
+.auth-heading p {
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: #716459;
+}
+.auth-experience {
+    font-family: 'Plus Jakarta Sans Variable', sans-serif;
+}
+
+.auth-heading h1 {
+    font-family: inherit;
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -1.2px;
+    line-height: 1.2;
+    margin: 0 0 10px;
+    color: #34302c;
+}
+
+.auth-heading p {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.6;
+    color: #84786d;
+}
+
+/* Inline authentication validation */
+
+.auth-experience {
+    --auth-error: #976457;
+    --auth-error-border: #bf9388;
+    --auth-error-surface: #faf4f0;
+}
+
+.auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.auth-input-shell.auth-input-invalid {
+    border-color: var(--auth-error-border);
+    background: var(--auth-error-surface);
+    box-shadow:
+        0 3px 10px rgba(151, 100, 87, 0.06);
+}
+
+.auth-input-shell.auth-input-invalid:focus-within {
+    border-color: var(--auth-error);
+    box-shadow:
+        0 0 0 3px rgba(151, 100, 87, 0.09);
+}
+
+.auth-input-invalid .auth-input-icon,
+.auth-error-icon {
+    color: var(--auth-error);
+}
+
+.auth-error-icon {
+    flex-shrink: 0;
+}
+
+.auth-field-error {
+    margin: 0;
+    padding: 0 14px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--auth-error);
+    animation: auth-error-appear 180ms ease-out;
+}
+
+.auth-form-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 2px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.6;
+    color: var(--auth-error);
+    animation: auth-error-appear 180ms ease-out;
+}
+
+.auth-form-error svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+@keyframes auth-error-appear {
+    from {
+        opacity: 0;
+        transform: translateY(-3px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-field-error,
+    .auth-form-error {
+        animation: none;
+    }
+}
+/* Authentication field hints */
+
+.auth-field-hint {
+    margin: 0;
+    padding: 0 14px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--auth-primary);
+}
+
+
+/* Register page layout */
+
+.auth-shell:has(.watchdog-register-form) {
+    padding-top: 28px;
+    padding-bottom: 28px;
+}
+
+.auth-shell:has(.watchdog-register-form) .auth-brand {
+    margin-bottom: 12px;
+}
+
+.auth-shell:has(.watchdog-register-form) .auth-mascot {
+    min-height: 0;
+    margin-bottom: 8px;
+}
+
+.auth-shell:has(.watchdog-register-form) .auth-mascot img {
+    width: 190px;
+}
+
+.auth-shell:has(.watchdog-register-form) .auth-heading {
+    margin-bottom: 22px;
+}
+
+.watchdog-register-form {
+    gap: 12px;
+}
+
+.auth-shell:has(.watchdog-register-form) .auth-footer {
+    margin-top: 22px;
+}
+
+@media (max-width: 480px) {
+    .auth-shell:has(.watchdog-register-form) .auth-mascot img {
+        width: 150px;
+    }
+
+    .auth-shell:has(.watchdog-register-form) .auth-heading h1 {
+        font-size: 28px;
+    }
+}
+
+
+/* WatchDog — Warm Forest theme */
+
+.auth-experience {
+    --auth-background: var(--wd-background);
+    --auth-surface: var(--wd-surface);
+    --auth-border: var(--wd-border);
+    --auth-accent: var(--wd-accent);
+    --auth-primary: var(--wd-primary);
+    --auth-text: var(--wd-text);
+
+    --auth-error: var(--wd-error);
+    --auth-error-border: var(--wd-error-border);
+    --auth-error-surface: var(--wd-error-surface);
+
+    background: var(--wd-background);
+    font-family: var(--wd-font);
+}
+
+/* Main card */
+
+.auth-shell {
+    background: var(--wd-surface);
+    border: 1px solid var(--wd-border);
+    box-shadow: 0 16px 48px rgba(77, 52, 45, 0.07);
+}
+
+/* Brand */
+
+.auth-brand {
+    color: var(--wd-text);
+}
+
+.auth-brand svg {
+    color: var(--wd-mahogany);
+}
+
+/* Mascot */
+
+.auth-mascot img {
+    filter: drop-shadow(
+        0 6px 8px rgba(77, 52, 45, 0.08)
+    );
+}
+
+/* Typography */
+
+.auth-heading {
+    text-align: left;
+    margin-bottom: 24px;
+}
+
+.auth-heading h1 {
+    color: #24221F;
+}
+
+.auth-heading p {
+    color: var(--wd-text-secondary);
+}
+
+/* Input fields */
+
+.auth-input-shell {
+    background: var(--wd-input);
+    border: 1px solid var(--wd-border);
+    box-shadow: none;
+}
+
+.auth-input-shell:focus-within {
+    background: var(--wd-surface);
+    border-color: var(--wd-primary);
+    box-shadow: 0 0 0 3px rgba(155, 168, 138, 0.22);
+}
+
+.auth-input-shell input::placeholder {
+    color: var(--wd-text-secondary);
+}
+
+.auth-input-icon,
+.auth-password-toggle {
+    color: var(--wd-primary);
+}
+
+/* Primary button */
+
+.auth-submit-button {
+    background: var(--wd-primary);
+    border: 1px solid transparent;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(52, 84, 61, 0.12);
+}
+
+.auth-submit-button:hover:not(:disabled) {
+    background: var(--wd-forest-hover);
+    box-shadow: 0 6px 16px rgba(52, 84, 61, 0.18);
+}
+
+/* Links */
+
+.auth-forgot-link,
+.auth-footer a {
+    color: var(--wd-primary);
+}
+
+.auth-footer {
+    color: var(--wd-text-secondary);
+}
+
+
+/* Authentication success states */
+
+.auth-success-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.auth-success-message {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px;
+    border: 1px solid var(--wd-sage);
+    border-radius: 18px;
+    background: rgba(155, 168, 138, 0.15);
+    color: var(--wd-forest);
+}
+
+.auth-success-message svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.auth-success-message p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+/* Button-style navigation links */
+
+.auth-button-link {
+    box-sizing: border-box;
+    text-decoration: none;
+    text-align: center;
+    color: #ffffff;
+}
+
+.auth-button-link:hover {
+    color: #ffffff;
+    text-decoration: none;
+}
+
+/* Secondary text actions */
+
+.auth-text-button {
+    align-self: center;
+    padding: 6px 12px;
+    border: none;
+    background: transparent;
+    color: var(--wd-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.auth-text-button:hover {
+    text-decoration: underline;
+}
+
+/* Back navigation */
+
+.auth-back-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+/* Reset password navigation */
+
+.auth-reset-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.auth-reset-footer > a:last-child:not(.auth-back-link) {
+    font-size: 12px;
+    font-weight: 400;
+}
