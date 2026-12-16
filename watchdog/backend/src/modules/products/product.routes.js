@@ -1,24 +1,53 @@
-
 const express = require('express');
 const productController = require('./product.controller');
+const { authMiddleware } = require('../../middlewares/auth.middleware');
+const { uploadMiddleware } = require('../../middlewares/upload.middleware');
+const { asyncHandler } = require('../../utils/asyncHandler');
 
 const router = express.Router();
 
-// Products routes skeleton.
-// Full implementation will be added in Issue 3.3.
+router.use(authMiddleware);
 
-router.get('/', productController.listProducts);
+router.get(
+    '/',
+    asyncHandler(productController.listProducts)
+);
 
-router.get('/:id', productController.getProductById);
+router.get(
+    '/:id',
+    asyncHandler(productController.getProductById)
+);
 
-router.post('/', productController.createProduct);
+router.post(
+    '/',
+    uploadMiddleware,
+    asyncHandler(productController.createProduct)
+);
 
-router.put('/:id', productController.updateProduct);
+router.put(
+    '/:id',
+    asyncHandler(productController.updateProduct)
+);
 
-router.post('/:id/documents', productController.addDocuments);
+router.post(
+    '/:id/documents',
+    uploadMiddleware,
+    asyncHandler(productController.addDocuments)
+);
 
-router.delete('/:id/documents/:docId', productController.deleteDocument);
+router.delete(
+    '/:id/documents/:docId',
+    asyncHandler(productController.deleteDocument)
+);
 
-router.delete('/:id', productController.deleteProduct);
+router.delete(
+    '/:id',
+    asyncHandler(productController.deleteProduct)
+);
+
+router.get(
+    '/:id/documents/:docId/file',
+    asyncHandler(productController.getDocumentFile)
+);
 
 module.exports = router;

@@ -1,33 +1,108 @@
+const productService = require('./product.service');
 
-// Products controller skeleton.
-// Full implementation will be added in Issue 3.3.
+async function createProduct(req, res) {
+    const product = await productService.createProduct(
+        req.user._id,
+        req.body,
+        req.files
+    );
 
-async function createProduct(req, res, next) {
-    // TODO: Handle product creation.
+    return res.status(201).json({
+        success: true,
+        data: { product },
+    });
 }
 
-async function listProducts(req, res, next) {
-    // TODO: Handle products retrieval.
+async function listProducts(req, res) {
+    const products = await productService.listProducts(
+        req.user._id
+    );
+
+    return res.status(200).json({
+        success: true,
+        data: { products },
+    });
 }
 
-async function getProductById(req, res, next) {
-    // TODO: Handle single product retrieval.
+async function getProductById(req, res) {
+    const product = await productService.getProductById(
+        req.user._id,
+        req.params.id
+    );
+
+    return res.status(200).json({
+        success: true,
+        data: { product },
+    });
 }
 
-async function updateProduct(req, res, next) {
-    // TODO: Handle product update.
+async function updateProduct(req, res) {
+    const product = await productService.updateProduct(
+        req.user._id,
+        req.params.id,
+        req.body
+    );
+
+    return res.status(200).json({
+        success: true,
+        data: { product },
+    });
 }
 
-async function addDocuments(req, res, next) {
-    // TODO: Handle document upload.
+async function addDocuments(req, res) {
+    const product = await productService.addDocuments(
+        req.user._id,
+        req.params.id,
+        req.files,
+        req.body?.documentTypes
+    );
+
+    return res.status(201).json({
+        success: true,
+        data: { product },
+    });
 }
 
-async function deleteDocument(req, res, next) {
-    // TODO: Handle document deletion.
+async function deleteDocument(req, res) {
+    const product = await productService.deleteDocument(
+        req.user._id,
+        req.params.id,
+        req.params.docId
+    );
+
+    return res.status(200).json({
+        success: true,
+        data: { product },
+    });
 }
 
-async function deleteProduct(req, res, next) {
-    // TODO: Handle product deletion.
+async function deleteProduct(req, res) {
+    await productService.deleteProduct(
+        req.user._id,
+        req.params.id
+    );
+
+    return res.status(200).json({
+        success: true,
+        message: 'Product deleted successfully',
+    });
+}
+
+
+
+async function getDocumentFile(req, res) {
+    const file = await productService.getDocumentFile(
+        req.user._id,
+        req.params.id,
+        req.params.docId
+    );
+
+    res.attachment(file.fileName);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    return res.status(200).send(file.buffer);
 }
 
 module.exports = {
@@ -37,5 +112,6 @@ module.exports = {
     updateProduct,
     addDocuments,
     deleteDocument,
-    deleteProduct
+    deleteProduct,
+    getDocumentFile,
 };

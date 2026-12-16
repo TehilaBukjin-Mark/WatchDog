@@ -115,6 +115,10 @@ const findProductsWarrantyEndingBetween = async (startDate, endDate) => {
     });
 };
 
+const deleteProductAndReturnDocument = async (productId) => {
+    return Product.findByIdAndDelete(productId);
+};
+
 module.exports = {
     createProduct,
     findProductById,
@@ -124,4 +128,5 @@ module.exports = {
     removeProductDocument,
     deleteProductById,
     findProductsWarrantyEndingBetween,
+    deleteProductAndReturnDocument,
 };

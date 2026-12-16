@@ -516,6 +516,11 @@ const errorCases = [
             new Date('2032-01-07T00:00:00Z'),
         ],
     },
+    {
+    method: 'deleteProductAndReturnDocument',
+    modelMethod: 'findByIdAndDelete',
+    args: [PRODUCT_ID],
+    },
 ];
 
 for (const { method, modelMethod, args } of errorCases) {
@@ -642,4 +647,46 @@ test('updateProductById handles an empty update object', async (t) => {
     );
 
     assert.equal(result, product);
+});
+
+
+test('deleteProductAndReturnDocument returns the deleted product with its documents', async (t) => {
+    const product = {
+        _id: PRODUCT_ID,
+        ...productData,
+        documents: [
+            {
+                _id: DOCUMENT_ID,
+                ...documentData,
+            },
+        ],
+    };
+
+    mockProduct.findByIdAndDelete = t.mock.fn(
+        async () => product
+    );
+
+    const result = await repository.deleteProductAndReturnDocument(
+        PRODUCT_ID
+    );
+
+    assert.equal(mockProduct.findByIdAndDelete.mock.callCount(), 1);
+
+    assert.deepEqual(
+        mockProduct.findByIdAndDelete.mock.calls[0].arguments,
+        [PRODUCT_ID]
+    );
+
+    assert.equal(result, product);
+    assert.deepEqual(result.documents, product.documents);
+});
+
+test('deleteProductAndReturnDocument returns null when product does not exist', async (t) => {
+    mockProduct.findByIdAndDelete = t.mock.fn(async () => null);
+
+    const result = await repository.deleteProductAndReturnDocument(
+        PRODUCT_ID
+    );
+
+    assert.equal(result, null);
 });
