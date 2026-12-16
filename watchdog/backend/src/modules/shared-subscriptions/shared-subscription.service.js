@@ -1,4 +1,4 @@
-﻿const mongoose = require('mongoose');
+const mongoose = require('mongoose');
 const subscriptionRepository = require('../../repositories/subscription.repository');
 const userRepository = require('../../repositories/user.repository');
 const { AppError } = require('../../utils/AppError');
@@ -546,16 +546,42 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
     );
   }
 
-  const previousPaymentStatus = participant.paymentStatus;
   const paidAt = paymentStatus === 'Paid' ? new Date() : null;
 
   const updated = await subscriptionRepository.updateParticipant(
     subscriptionId,
     { userId: userIdStr },
-    { paymentStatus, paidAt }
+    { paymentStatus, paidAt },
+    {
+      paymentStatus: { $ne: paymentStatus },
+      invitationStatus: 'Accepted',
+    }
   );
 
   if (!updated) {
+    const current = await subscriptionRepository.findSubscriptionById(
+      subscriptionId
+    );
+
+    const currentParticipant = current?.participants?.find(
+      (p) => extractIdString(p.userId) === userIdStr
+    );
+
+    if (
+      currentParticipant?.invitationStatus === 'Accepted' &&
+      currentParticipant.paymentStatus === paymentStatus
+    ) {
+      return {
+        subscriptionId: extractIdString(current._id),
+        participant: {
+          userId: extractIdString(currentParticipant.userId),
+          email: currentParticipant.email,
+          paymentStatus: currentParticipant.paymentStatus,
+          paidAt: currentParticipant.paidAt || null,
+        },
+      };
+    }
+
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
@@ -586,7 +612,6 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
   }
 
   if (
-    previousPaymentStatus !== updatedParticipant.paymentStatus &&
     updatedParticipant.paymentStatus === paymentStatus
   ) {
     const paymentMessage = paymentStatus === 'Paid'

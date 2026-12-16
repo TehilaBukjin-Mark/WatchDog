@@ -95,9 +95,17 @@ const addParticipants = async (subscriptionId, newParticipants) => {
 const updateParticipant = async (
     subscriptionId,
     identifier,
-    updateFields
+    updateFields,
+    expectedFields = {}
 ) => {
     const matchCondition = getParticipantMatch(identifier);
+
+    for (const field of ['paymentStatus', 'invitationStatus']) {
+        if (expectedFields[field] !== undefined) {
+            matchCondition[field] = expectedFields[field];
+        }
+    }
+
     const fieldsToSet = {};
 
     for (const field of PARTICIPANT_FIELDS) {

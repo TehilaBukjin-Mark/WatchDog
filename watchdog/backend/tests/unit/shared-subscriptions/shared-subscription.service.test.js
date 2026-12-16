@@ -1,4 +1,4 @@
-﻿const { describe, it } = require('node:test');
+const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   calculateCostSplit,
@@ -388,11 +388,19 @@ describe('Shared Subscription Notification Integration', () => {
     t.mock.method(repository, 'findSubscriptionById',
       async () => subscription);
 
-    t.mock.method(repository, 'updateParticipant',
-      async () => subscription);
+    const update = t.mock.method(repository, 'updateParticipant',
+      async () => null);
 
-    await updatePaymentStatus(subscriptionId, memberId, 'Unpaid');
+    const result = await updatePaymentStatus(
+      subscriptionId, memberId, 'Unpaid'
+    );
 
+    assert.equal(result.participant.paymentStatus, 'Unpaid');
+    assert.equal(update.mock.callCount(), 1);
+    assert.deepEqual(update.mock.calls[0].arguments[3], {
+      paymentStatus: { $ne: 'Unpaid' },
+      invitationStatus: 'Accepted',
+    });
     assert.equal(dispatch.mock.callCount(), 0);
   });
 
