@@ -161,7 +161,7 @@ const getActiveBillingTerms = (subscription, targetDate = new Date()) => {
   const offerEnd = offer.endDate
     ? toValidDate(offer.endDate, 'offer.endDate')
     : null;
-  const isOfferExpired = offerEnd && target.getTime() > offerEnd.getTime();
+  const isOfferExpired = offerEnd && target.getTime() >= offerEnd.getTime();
   if (isOfferExpired) {
     return regularTerms;
   }
@@ -392,9 +392,15 @@ const calculateCurrentMonthExpectedILS = (
 
   if (frequency === 'yearly' || frequency === 'biennial') {
     const nextBilling = new Date(subscription.nextBillingDate);
+    const cycleMonths = frequency === 'yearly' ? 12 : 24;
+    const monthsUntilNextBilling =
+      (nextBilling.getUTCFullYear() - now.getUTCFullYear()) * 12 +
+      (nextBilling.getUTCMonth() - now.getUTCMonth());
+
+    // Include the billing month even after the scheduler has advanced the next date.
     const isDueThisMonth =
-      nextBilling.getUTCFullYear() === now.getUTCFullYear() &&
-      nextBilling.getUTCMonth() === now.getUTCMonth();
+      monthsUntilNextBilling === 0 ||
+      monthsUntilNextBilling === cycleMonths;
 
     return isDueThisMonth ? roundAmount(personalShareILS) : 0;
   }
