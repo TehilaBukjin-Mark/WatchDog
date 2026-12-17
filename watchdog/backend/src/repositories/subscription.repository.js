@@ -14,12 +14,17 @@ const PARTICIPANT_FIELDS = [
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
 const getParticipantMatch = (identifier) => {
+    const expectedStatus = identifier?.expectedInvitationStatus;
+    const statusMatch = expectedStatus === undefined
+        ? {}
+        : { invitationStatus: expectedStatus };
+
     if (identifier?.userId) {
-        return { userId: identifier.userId };
+        return { userId: identifier.userId, ...statusMatch };
     }
 
     if (identifier?.email?.trim()) {
-        return { email: normalizeEmail(identifier.email) };
+        return { email: normalizeEmail(identifier.email), ...statusMatch };
     }
 
     throw new TypeError('Participant userId or email is required');

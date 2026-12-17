@@ -287,11 +287,32 @@ if (!updatedPopulated) {
   };
 };
 
+// A failed conditional invitation write may mean another request already accepted it.
+const throwInvitationWriteConflict = async (subscriptionId, userId) => {
+  const latest = await subscriptionRepository.findSubscriptionById(subscriptionId);
+  const participant = latest?.participants?.find(
+    (p) => extractIdString(p.userId) === String(userId)
+  );
+  if (participant && participant.invitationStatus !== 'Pending') {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'הזמנה זו כבר אושרה בעבר'
+    );
+  }
+  throw new AppError(
+    404,
+    'RESOURCE_NOT_FOUND',
+    'המנוי או המשתתף המבוקש לא נמצא'
+  );
+};
+
 const removeParticipant = async (
   subscriptionId,
   callerUserId,
   identifier,
-  now = new Date()
+  now = new Date(),
+  expectedInvitationStatus
 ) => {
   ensureValidObjectId(subscriptionId);
 
@@ -364,12 +385,28 @@ const removeParticipant = async (
     ? { userId: targetUserIdStr }
     : { email: targetParticipant.email };
 
+  // Only a decline requires a Pending entry; normal owner removal/self-leave can
+  // still remove an accepted participant. Match the state in the atomic $pull.
+  if (expectedInvitationStatus !== undefined) {
+    if (targetParticipant.invitationStatus !== expectedInvitationStatus) {
+      throw new AppError(
+        400,
+        'BUSINESS_RULE_VIOLATION',
+        'הזמנה זו כבר אושרה בעבר'
+      );
+    }
+    repoIdentifier.expectedInvitationStatus = expectedInvitationStatus;
+  }
+
   const removed = await subscriptionRepository.removeParticipant(
     subscriptionId,
     repoIdentifier
   );
 
   if (!removed) {
+    if (expectedInvitationStatus !== undefined) {
+      await throwInvitationWriteConflict(subscriptionId, targetUserIdStr);
+    }
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
@@ -449,21 +486,18 @@ const respondToInvitation = async (
   }
 
   if (action === 'decline') {
-    return removeParticipant(subscriptionId, userIdStr, userIdStr, now);
+    return removeParticipant(subscriptionId, userIdStr, userIdStr, now, 'Pending');
   }
 
+  // Compare-and-set: match both the participant and the Pending state atomically.
   const updated = await subscriptionRepository.updateParticipant(
     subscriptionId,
-    { userId: userIdStr },
+    { userId: userIdStr, expectedInvitationStatus: 'Pending' },
     { invitationStatus: 'Accepted' }
   );
 
   if (!updated) {
-    throw new AppError(
-      404,
-      'RESOURCE_NOT_FOUND',
-      'המנוי או המשתתף המבוקש לא נמצא'
-    );
+    await throwInvitationWriteConflict(subscriptionId, userIdStr);
   }
 
   const updatedPopulated = await subscriptionRepository.findSubscriptionById(
