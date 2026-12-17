@@ -690,3 +690,92 @@ test('deleteProductAndReturnDocument returns null when product does not exist', 
 
     assert.equal(result, null);
 });
+test('deleteProductIfDocumentsUnchanged uses an atomic document check', async (t) => {
+    const product = { _id: PRODUCT_ID };
+
+    mockProduct.findOneAndDelete = t.mock.fn(async () => product);
+
+    const result = await repository.deleteProductIfDocumentsUnchanged(
+        PRODUCT_ID,
+        [DOCUMENT_ID]
+    );
+
+    assert.deepEqual(
+        mockProduct.findOneAndDelete.mock.calls[0].arguments,
+        [{
+            _id: PRODUCT_ID,
+            documents: { $size: 1 },
+            'documents._id': { $all: [DOCUMENT_ID] },
+        }]
+    );
+
+    assert.equal(result, product);
+});
+
+test('deleteProductIfDocumentsUnchanged supports empty documents', async (t) => {
+    mockProduct.findOneAndDelete = t.mock.fn(async () => ({}));
+
+    await repository.deleteProductIfDocumentsUnchanged(PRODUCT_ID, []);
+
+    assert.deepEqual(
+        mockProduct.findOneAndDelete.mock.calls[0].arguments,
+        [{
+            _id: PRODUCT_ID,
+            documents: { $size: 0 },
+        }]
+    );
+});
+
+test('deleteProductIfDocumentsUnchanged returns null on conflict', async (t) => {
+    mockProduct.findOneAndDelete = t.mock.fn(async () => null);
+
+    const result = await repository.deleteProductIfDocumentsUnchanged(
+        PRODUCT_ID,
+        [DOCUMENT_ID]
+    );
+
+    assert.equal(result, null);
+});
+
+test('isStorageFileReferenced checks storageId and legacy filePath', async (t) => {
+    const storageId = 'receipt-storage-id';
+
+    mockProduct.exists = t.mock.fn(async () => ({ _id: PRODUCT_ID }));
+
+    assert.equal(
+        await repository.isStorageFileReferenced(storageId),
+        true
+    );
+
+    assert.deepEqual(
+        mockProduct.exists.mock.calls[0].arguments,
+        [{
+            $or: [
+                { 'documents.storageId': storageId },
+                { 'documents.filePath': storageId },
+            ],
+        }]
+    );
+});
+
+test('isStorageFileReferenced returns false for unreferenced files', async (t) => {
+    mockProduct.exists = t.mock.fn(async () => null);
+
+    assert.equal(
+        await repository.isStorageFileReferenced('unused-file'),
+        false
+    );
+});
+
+test('isStorageFileReferenced propagates database errors', async (t) => {
+    const error = new Error('Database unavailable');
+
+    mockProduct.exists = t.mock.fn(async () => {
+        throw error;
+    });
+
+    await assert.rejects(
+        () => repository.isStorageFileReferenced('receipt-storage-id'),
+        receivedError => receivedError === error
+    );
+});

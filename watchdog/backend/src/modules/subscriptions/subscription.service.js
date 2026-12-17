@@ -8,8 +8,9 @@ const {
   convertToILS,
 } = require('../../utils/currency');
 const { calculateCostSplit } = require('../shared-subscriptions/shared-subscription.service');
-const notificationService = require('../notifications/notification.service');
-
+const { notifyParticipantsSafely } = require(
+  '../../services-shared/shared-notification.service'
+);
 const VALID_CATEGORIES = [
   'Streaming',
   'Music',
@@ -551,35 +552,19 @@ const ensureValidObjectId = (id) => {
   }
 };
 
-const notifyRegisteredParticipantsSafely = async (
+const notifySubscriptionParticipantsSafely = async (
   subscription,
-  { type, title, message, dedupPrefix }
+  { type, title, message, invitationStatuses }
 ) => {
-  const participants = Array.isArray(subscription.participants)
-    ? subscription.participants
-    : [];
-  const ownerIdStr = extractIdString(subscription.ownerUserId);
-
-  for (const participant of participants) {
-    const recipientId = extractIdString(participant.userId);
-    if (!recipientId || recipientId === ownerIdStr) {
-      continue;
-    }
-
-    try {
-      await notificationService.dispatchNotification({
-        userId: recipientId,
-        type,
-        title,
-        message,
-        relatedEntityId: extractIdString(subscription._id),
-        relatedEntityType: 'Subscription',
-        dedupKey: `${dedupPrefix}:${extractIdString(subscription._id)}:${recipientId}`,
-      });
-    } catch (_err) {
-      // Non-blocking notification dispatch
-    }
-  }
+  await notifyParticipantsSafely({
+    subscriptionId: extractIdString(subscription._id),
+    participants: subscription.participants || [],
+    excludedUserIds: [subscription.ownerUserId],
+    invitationStatuses,
+    type,
+    title,
+    message,
+  });
 };
 
 const createSubscription = async (ownerUserId, payload, now = new Date()) => {
@@ -703,11 +688,11 @@ const createSubscription = async (ownerUserId, payload, now = new Date()) => {
     (await subscriptionRepository.findSubscriptionById(created._id)) || created;
 
   if (participants.length > 0) {
-    await notifyRegisteredParticipantsSafely(populated, {
+    await notifySubscriptionParticipantsSafely(populated, {
       type: 'SharedInvite',
-      title: 'הזמנה למנוי משותף',
-      message: `הוזמנת להצטרף למנוי המשותף ${populated.name}`,
-      dedupPrefix: `invite:${Date.now()}`,
+      title: 'Shared subscription invitation',
+      message: `You have been invited to join the shared subscription ${populated.name}.`,
+      invitationStatuses: ['Pending'],
     });
   }
 
@@ -766,6 +751,33 @@ const getSubscriptionById = async (subscriptionId, userId, now = new Date()) => 
   }
 
   return formatSubscriptionResponse(subscription, userId, now);
+};
+
+const handleSubscriptionUpdateConflict = async (subscriptionId) => {
+    const current =
+        await subscriptionRepository.findSubscriptionById(subscriptionId);
+
+    if (!current) {
+        throw new AppError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'המנוי המבוקש לא נמצא'
+        );
+    }
+
+    if (current.status === 'Canceled') {
+        throw new AppError(
+            400,
+            'BUSINESS_RULE_VIOLATION',
+            'המנוי כבר נמצא בסטטוס מבוטל'
+        );
+    }
+
+    throw new AppError(
+        409,
+        'CONFLICT',
+        'המנוי השתנה במהלך הפעולה'
+    );
 };
 
 const updateSubscription = async (
@@ -909,20 +921,42 @@ const updateSubscription = async (
     }
   }
 
-  await subscriptionRepository.updateSubscriptionById(subscriptionId, updateData);
-  const updatedPopulated = await subscriptionRepository.findSubscriptionById(
-    subscriptionId
-  );
+  // await subscriptionRepository.updateSubscriptionById(subscriptionId, updateData);
+  // const updatedPopulated = await subscriptionRepository.findSubscriptionById(
+  //   subscriptionId
+  // );
+  const updated = await subscriptionRepository.updateSubscriptionById(
+    subscriptionId,
+    updateData,
+    {
+        status: { $ne: 'Canceled' },
+    }
+);
+
+if (!updated) {
+    await handleSubscriptionUpdateConflict(subscriptionId);
+}
+
+const updatedPopulated =
+    await subscriptionRepository.findSubscriptionById(subscriptionId);
+
+if (!updatedPopulated) {
+    throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'המנוי המבוקש לא נמצא'
+    );
+}
 
   if (
     Array.isArray(updatedPopulated.participants) &&
     updatedPopulated.participants.length > 0
   ) {
-    await notifyRegisteredParticipantsSafely(updatedPopulated, {
+    await notifySubscriptionParticipantsSafely(updatedPopulated, {
       type: 'SharedUpdate',
-      title: 'עדכון במנוי משותף',
-      message: `פרטי המנוי המשותף ${updatedPopulated.name} עודכנו`,
-      dedupPrefix: `update:${Date.now()}`,
+      title: 'Shared subscription updated',
+      message: `The details of the shared subscription ${updatedPopulated.name} have been updated.`,
+      invitationStatuses: ['Accepted', 'Pending'],
     });
   }
 
@@ -953,24 +987,45 @@ const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
     );
   }
 
-  await subscriptionRepository.updateSubscriptionById(subscriptionId, {
-    status: 'Canceled',
-    canceledAt: now,
-  });
+  // await subscriptionRepository.updateSubscriptionById(subscriptionId, {
+  //   status: 'Canceled',
+  //   canceledAt: now,
+  // });
+
+  const canceled = await subscriptionRepository.updateSubscriptionById(
+    subscriptionId,
+    {
+        status: 'Canceled',
+        canceledAt: now,
+    },
+    { status: { $ne: 'Canceled' } }
+);
+
+if (!canceled) {
+    await handleSubscriptionUpdateConflict(subscriptionId);
+}
 
   const canceledPopulated = await subscriptionRepository.findSubscriptionById(
     subscriptionId
   );
 
+  if (!canceledPopulated) {
+    throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'המנוי המבוקש לא נמצא'
+    );
+}
+
   if (
     Array.isArray(canceledPopulated.participants) &&
     canceledPopulated.participants.length > 0
   ) {
-    await notifyRegisteredParticipantsSafely(canceledPopulated, {
+    await notifySubscriptionParticipantsSafely(canceledPopulated, {
       type: 'SharedUpdate',
-      title: 'מנוי משותף בוטל',
-      message: `המנוי המשותף ${canceledPopulated.name} בוטל על ידי אחראי המנוי`,
-      dedupPrefix: `cancel:${Date.now()}`,
+      title: 'Shared subscription canceled',
+      message: `The shared subscription ${canceledPopulated.name} has been canceled by its owner.`,
+      invitationStatuses: ['Accepted', 'Pending'],
     });
   }
 

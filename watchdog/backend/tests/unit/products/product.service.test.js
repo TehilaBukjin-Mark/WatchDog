@@ -1,10 +1,11 @@
-const { describe, it, beforeEach, mock } = require('node:test');
+﻿const { describe, it, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 
 const Product = require('../../../src/models/product.model');
 const repository = require('../../../src/repositories/product.repository');
 const storage = require('../../../src/services-shared/storage.service');
+const cleanupRepository = require('../../../src/repositories/file-cleanup-task.repository');
 const service = require('../../../src/modules/products/product.service');
 
 const USER_ID = new mongoose.Types.ObjectId().toString();
@@ -70,6 +71,41 @@ function mockUpload(t) {
 }
 
 describe('Product Service', () => {
+    beforeEach(() => {
+        mock.method(
+            cleanupRepository,
+            'createCleanupTask',
+            async ({ storageId, productId }) => ({
+                _id: new mongoose.Types.ObjectId(),
+                storageId,
+                productId,
+                attempts: 0,
+            })
+        );
+
+        mock.method(
+            cleanupRepository,
+            'deleteCleanupTask',
+            async () => true
+        );
+
+        mock.method(
+            cleanupRepository,
+            'recordCleanupFailure',
+            async () => ({})
+        );
+
+        mock.method(
+            repository,
+            'isStorageFileReferenced',
+            async () => false
+        );
+    });
+
+    afterEach(() => {
+        mock.restoreAll();
+    });
+
     let product;
 
     beforeEach(() => {
@@ -151,13 +187,17 @@ describe('Product Service', () => {
             const document = result.documents[0];
 
             assert.equal(
-                document.filePath,
-                `/api/v1/products/${PRODUCT_ID}/documents/${document._id}/file`
-            );
-
+    document.filePath,
+    `/api/v1/products/${result._id}/documents/${document._id}/file`);
             assert.equal(Object.hasOwn(document, 'storageId'), false);
 
             const savedData = create.mock.calls[0].arguments[0];
+            assert.ok(savedData._id);
+            assert.equal(
+     String(savedData._id),
+     String(result._id)
+);
+
             assert.equal(savedData.documents[0].storageId, 'stored-file');
         });
 
@@ -590,7 +630,7 @@ describe('Product Service', () => {
 
             t.mock.method(
                 repository,
-                'deleteProductAndReturnDocument',
+                'deleteProductIfDocumentsUnchanged',
                 async () => product
             );
 
@@ -618,7 +658,7 @@ describe('Product Service', () => {
 
             t.mock.method(
                 repository,
-                'deleteProductAndReturnDocument',
+                'deleteProductIfDocumentsUnchanged',
                 async () => product
             );
 
@@ -634,10 +674,12 @@ describe('Product Service', () => {
 
             t.mock.method(console, 'error', () => {});
 
-            await assert.rejects(
-                service.deleteProduct(USER_ID, PRODUCT_ID),
-                expectError(500, 'INTERNAL_SERVER_ERROR')
-            );
+           const result = await service.deleteProduct(
+    USER_ID,
+    PRODUCT_ID
+);
+
+assert.equal(result, true);
 
             assert.equal(remove.mock.callCount(), 2);
         });
@@ -749,7 +791,7 @@ describe('Product Service', () => {
                     t.mock.method(repository, 'updateProductById'),
                     t.mock.method(repository, 'addProductDocuments'),
                     t.mock.method(repository, 'removeProductDocument'),
-                    t.mock.method(repository, 'deleteProductAndReturnDocument'),
+                    t.mock.method(repository, 'deleteProductIfDocumentsUnchanged'),
                     t.mock.method(storage, 'uploadFile'),
                     t.mock.method(storage, 'deleteFile'),
                     t.mock.method(storage, 'readFile'),
@@ -765,5 +807,189 @@ describe('Product Service', () => {
                 }
             });
         }
+    });
+});
+
+describe('Persistent file cleanup integration', () => {
+    it('persists cleanup tasks before deleting the product', async t => {
+        const product = makeProduct({
+            documents: [makeDocument(), makeDocument()],
+        });
+
+        const events = [];
+
+        t.mock.method(repository, 'findProductById', async () => product);
+
+        t.mock.method(cleanupRepository, 'createCleanupTask', async data => {
+            events.push('schedule');
+
+            return {
+                ...data,
+                _id: new mongoose.Types.ObjectId(),
+                attempts: 0,
+            };
+        });
+
+        t.mock.method(repository, 'deleteProductIfDocumentsUnchanged', async () => {
+            events.push('delete-product');
+            return product;
+        });
+
+        t.mock.method(repository, 'isStorageFileReferenced', async () => false);
+
+        t.mock.method(storage, 'deleteFile', async () => {
+            events.push('delete-file');
+        });
+
+        t.mock.method(cleanupRepository, 'deleteCleanupTask', async () => true);
+
+        await service.deleteProduct(USER_ID, PRODUCT_ID);
+
+        assert.deepEqual(events, [
+            'schedule',
+            'schedule',
+            'delete-product',
+            'delete-file',
+            'delete-file',
+        ]);
+    });
+
+    it('does not delete the product when task persistence fails', async t => {
+        const product = makeProduct({
+            documents: [makeDocument()],
+        });
+
+        const error = new Error('Cleanup database unavailable');
+
+        t.mock.method(repository, 'findProductById', async () => product);
+
+        t.mock.method(cleanupRepository, 'createCleanupTask', async () => {
+            throw error;
+        });
+
+        const removeProduct = t.mock.method(
+            repository,
+            'deleteProductIfDocumentsUnchanged'
+        );
+
+        const removeFile = t.mock.method(storage, 'deleteFile');
+
+        await assert.rejects(
+            service.deleteProduct(USER_ID, PRODUCT_ID),
+            received => received === error
+        );
+
+        assert.equal(removeProduct.mock.callCount(), 0);
+        assert.equal(removeFile.mock.callCount(), 0);
+    });
+
+    it('does not delete stored files when product deletion fails', async t => {
+        const product = makeProduct({
+            documents: [makeDocument()],
+        });
+
+        const error = new Error('Database deletion failed');
+
+        t.mock.method(repository, 'findProductById', async () => product);
+
+        t.mock.method(cleanupRepository, 'createCleanupTask', async data => ({
+            ...data,
+            _id: new mongoose.Types.ObjectId(),
+            attempts: 0,
+        }));
+
+        t.mock.method(repository, 'deleteProductIfDocumentsUnchanged', async () => {
+            throw error;
+        });
+
+        const removeFile = t.mock.method(storage, 'deleteFile');
+
+        await assert.rejects(
+            service.deleteProduct(USER_ID, PRODUCT_ID),
+            received => received === error
+        );
+
+        assert.equal(removeFile.mock.callCount(), 0);
+    });
+
+    it('returns conflict when documents change during product deletion', async t => {
+        const product = makeProduct({
+            documents: [makeDocument()],
+        });
+
+        t.mock.method(repository, 'findProductById', async () => product);
+
+        t.mock.method(cleanupRepository, 'createCleanupTask', async data => ({
+            ...data,
+            _id: new mongoose.Types.ObjectId(),
+            attempts: 0,
+        }));
+
+        t.mock.method(
+            repository,
+            'deleteProductIfDocumentsUnchanged',
+            async () => null
+        );
+
+        const removeFile = t.mock.method(storage, 'deleteFile');
+
+        await assert.rejects(
+            service.deleteProduct(USER_ID, PRODUCT_ID),
+            expectError(409, 'CONFLICT')
+        );
+
+        assert.equal(removeFile.mock.callCount(), 0);
+    });
+
+    it('retains the cleanup task when storage deletion fails', async t => {
+        const product = makeProduct({
+            documents: [makeDocument()],
+        });
+
+        const taskId = new mongoose.Types.ObjectId();
+
+        t.mock.method(repository, 'findProductById', async () => product);
+
+        t.mock.method(cleanupRepository, 'createCleanupTask', async data => ({
+            ...data,
+            _id: taskId,
+            attempts: 0,
+        }));
+
+        t.mock.method(
+            repository,
+            'deleteProductIfDocumentsUnchanged',
+            async () => product
+        );
+
+        t.mock.method(repository, 'isStorageFileReferenced', async () => false);
+
+        t.mock.method(storage, 'deleteFile', async () => {
+            throw new Error('Storage unavailable');
+        });
+
+        const recordFailure = t.mock.method(
+            cleanupRepository,
+            'recordCleanupFailure',
+            async () => ({})
+        );
+
+        const removeTask = t.mock.method(
+            cleanupRepository,
+            'deleteCleanupTask'
+        );
+
+        t.mock.method(console, 'error', () => {});
+
+       const result = await service.deleteProduct(
+    USER_ID,
+    PRODUCT_ID
+);
+
+assert.equal(result, true);
+
+        assert.equal(recordFailure.mock.callCount(), 1);
+        assert.equal(recordFailure.mock.calls[0].arguments[0], taskId);
+        assert.equal(removeTask.mock.callCount(), 0);
     });
 });

@@ -160,19 +160,27 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
 
     it('supports listing, deleting one, and clearing all notifications in mockClient', async () => {
         const listRes = await mockClient.get('/notifications');
-        assert.equal(listRes.data.notifications.length, 3);
-        assert.equal(listRes.meta.totalCount, 3);
+        assert.equal(listRes.data.notifications.length, 4);
+        assert.equal(listRes.meta.totalCount, 4);
+        assert.ok(
+            listRes.data.notifications.some(
+                (notification) =>
+                    notification.type === 'SharedInvite' &&
+                    notification.relatedEntityType === 'Subscription' &&
+                    Boolean(notification.relatedEntityId)
+            )
+        );
 
         const firstId = listRes.data.notifications[0]._id;
         const delOne = await mockClient.delete(`/notifications/${firstId}`);
         assert.equal(delOne.success, true);
 
         const afterOne = await mockClient.get('/notifications');
-        assert.equal(afterOne.data.notifications.length, 2);
+        assert.equal(afterOne.data.notifications.length, 3);
 
         const delAll = await mockClient.delete('/notifications');
         assert.equal(delAll.success, true);
-        assert.equal(delAll.data.deletedCount, 2);
+        assert.equal(delAll.data.deletedCount, 3);
 
         const afterAll = await mockClient.get('/notifications');
         assert.equal(afterAll.data.notifications.length, 0);

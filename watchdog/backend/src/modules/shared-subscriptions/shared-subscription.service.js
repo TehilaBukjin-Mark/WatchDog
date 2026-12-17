@@ -1,8 +1,11 @@
-﻿const mongoose = require('mongoose');
+const mongoose = require('mongoose');
 const subscriptionRepository = require('../../repositories/subscription.repository');
 const userRepository = require('../../repositories/user.repository');
 const { AppError } = require('../../utils/AppError');
 const { roundAmount, convertToILS } = require('../../utils/currency');
+const { notifyParticipantsSafely } = require(
+  '../../services-shared/shared-notification.service'
+);
 
 const extractIdString = (value) => {
   if (!value) {
@@ -266,7 +269,23 @@ if (!updatedPopulated) {
     );
   }
 }
+  const invitedEmailSet = new Set(normalizedEmails);
+  const newlyInvitedParticipants = (
+    updatedPopulated.participants || []
+  ).filter((participant) =>
+    invitedEmailSet.has(participant.email.trim().toLowerCase())
+  );
 
+  await notifyParticipantsSafely({
+    subscriptionId: extractIdString(updatedPopulated._id),
+    participants: newlyInvitedParticipants,
+    excludedUserIds: [ownerUserId],
+    invitationStatuses: ['Pending'],
+    type: 'SharedInvite',
+    title: 'Shared subscription invitation',
+    message: `You have been invited to join the shared subscription ${updatedPopulated.name}.`,
+    eventTimestamp: now.getTime(),
+  });
   const { getActiveBillingTerms } = require('../subscriptions/subscription.service');
   const activeTerms = getActiveBillingTerms(updatedPopulated, now);
   const totalActivePrice = roundAmount(activeTerms.price);
@@ -386,6 +405,18 @@ const removeParticipant = async (
       'RESOURCE_NOT_FOUND',
       'המנוי המבוקש לא נמצא'
     );
+  }
+
+  if (isCallerOwner && targetUserIdStr !== null) {
+    await notifyParticipantsSafely({
+      subscriptionId: extractIdString(subscription._id),
+      participants: [targetParticipant],
+      excludedUserIds: [ownerIdStr],
+      invitationStatuses: ['Pending', 'Accepted'],
+      type: 'SharedUpdate',
+      title: 'Removed from shared subscription',
+      message: `You have been removed from the shared subscription ${subscription.name}.`,
+    });
   }
 
   return formatSharedSubscriptionResponse(updatedPopulated, callerUserId, now);
@@ -520,10 +551,37 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
   const updated = await subscriptionRepository.updateParticipant(
     subscriptionId,
     { userId: userIdStr },
-    { paymentStatus, paidAt }
+    { paymentStatus, paidAt },
+    {
+      paymentStatus: { $ne: paymentStatus },
+      invitationStatus: 'Accepted',
+    }
   );
 
   if (!updated) {
+    const current = await subscriptionRepository.findSubscriptionById(
+      subscriptionId
+    );
+
+    const currentParticipant = current?.participants?.find(
+      (p) => extractIdString(p.userId) === userIdStr
+    );
+
+    if (
+      currentParticipant?.invitationStatus === 'Accepted' &&
+      currentParticipant.paymentStatus === paymentStatus
+    ) {
+      return {
+        subscriptionId: extractIdString(current._id),
+        participant: {
+          userId: extractIdString(currentParticipant.userId),
+          email: currentParticipant.email,
+          paymentStatus: currentParticipant.paymentStatus,
+          paidAt: currentParticipant.paidAt || null,
+        },
+      };
+    }
+
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
@@ -551,6 +609,24 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
       'RESOURCE_NOT_FOUND',
       'המשתתף המבוקש לא נמצא במנוי'
     );
+  }
+
+  if (
+    updatedParticipant.paymentStatus === paymentStatus
+  ) {
+    const paymentMessage = paymentStatus === 'Paid'
+      ? 'marked their share as paid'
+      : 'marked their share as unpaid';
+
+    await notifyParticipantsSafely({
+      subscriptionId: extractIdString(updatedPopulated._id),
+      participants: updatedPopulated.participants || [],
+      excludedUserIds: [userIdStr],
+      invitationStatuses: ['Accepted'],
+      type: 'SharedUpdate',
+      title: 'Payment status updated',
+      message: `${updatedParticipant.email} ${paymentMessage} for ${updatedPopulated.name}.`,
+    });
   }
 
   return {

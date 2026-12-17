@@ -1,0 +1,37 @@
+
+:root {
+    /* WatchDog — Warm Forest */
+
+    --wd-forest: #34543D;
+    --wd-sage: #9BA88A;
+    --wd-mahogany: #4D342D;
+    --wd-linen: #DDCCB7;
+    --wd-eggshell: #EDE7DB;
+
+    /* Supporting colors */
+
+    --wd-ivory: #FAF7F0;
+    --wd-input: #F5F0E7;
+    --wd-muted: #6E6254;
+    --wd-forest-hover: #284632;
+
+    /* Semantic colors */
+
+    --wd-background: var(--wd-eggshell);
+    --wd-surface: var(--wd-ivory);
+    --wd-primary: var(--wd-forest);
+    --wd-accent: var(--wd-sage);
+    --wd-text: var(--wd-mahogany);
+    --wd-text-secondary: var(--wd-muted);
+    --wd-border: var(--wd-linen);
+
+    /* Validation */
+
+    --wd-error: #92574B;
+    --wd-error-border: #BF9388;
+    --wd-error-surface: #FAF4F0;
+
+    /* Typography */
+
+    --wd-font: 'Plus Jakarta Sans Variable', sans-serif;
+}

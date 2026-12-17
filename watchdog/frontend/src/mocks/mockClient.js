@@ -1,7 +1,13 @@
 import {
     mockUserResponse,
     mockAuthResponse,
-    mockSubscriptionsResponse,
+    MOCK_REFERENCE_DATE,
+    MOCK_EXCHANGE_RATE,
+    MOCK_CURRENT_USER_ID,
+    mockSubscriptionDetails,
+    mockPendingSubscription,
+    toSubscriptionListItem,
+    computeMockSubscriptionsSummary,
     mockProductsResponse,
     mockNotificationsResponse,
 } from './mockData.js';
@@ -15,8 +21,8 @@ import {
 import { calculateWarrantyEndDateFromDuration } from '../utils/products.utils.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
-const MOCK_EXCHANGE_RATE_USD_TO_ILS = 3.65;
-const MOCK_REFERENCE_DATE = new Date('2026-12-15T00:00:00.000Z');
+
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function createApiError(status, code, message, details = []) {
@@ -52,88 +58,12 @@ function saveMockUser(user) {
     }
 }
 
-let inMemorySubStateOverride = null;
+
 let inMemoryProdStateOverride = null;
-let mockSubscriptionsStore = null;
+
 let mockProductsStore = null;
 let mockNotificationsStore = null;
 const mockBlobStore = new Map();
-
-function buildDefaultSubscriptionsStore() {
-    const subs = clone(mockSubscriptionsResponse.data.subscriptions);
-    return subs.map((sub) => {
-        if (sub._id === '674f20001122334455667788') {
-            return {
-                ...sub,
-                participants: [
-                    {
-                        _id: 'part-owner-1',
-                        userId: '674f1a2b3c4d5e6f7a8b9c01',
-                        email: 'ayala@example.com',
-                        name: 'אילה כהן',
-                        isOwner: true,
-                        status: 'Accepted',
-                        paymentStatus: 'Paid',
-                        shareAmount: 23.3,
-                    },
-                    {
-                        _id: 'part-member-2',
-                        userId: '674f1a2b3c4d5e6f7a8b9c02',
-                        email: 'dana@example.com',
-                        name: 'דנה לוי',
-                        isOwner: false,
-                        status: 'Accepted',
-                        paymentStatus: 'Paid',
-                        shareAmount: 23.3,
-                    },
-                    {
-                        _id: 'part-member-3',
-                        userId: '674f1a2b3c4d5e6f7a8b9c03',
-                        email: 'noa@example.com',
-                        name: 'נועה מזרחי',
-                        isOwner: false,
-                        status: 'Accepted',
-                        paymentStatus: 'Pending',
-                        shareAmount: 23.3,
-                    },
-                ],
-            };
-        }
-
-        if (sub._id === '674f20001122334455667794') {
-            return {
-                ...sub,
-                participants: [
-                    {
-                        _id: 'part-owner-9',
-                        userId: '674f1a2b3c4d5e6f7a8b9c09',
-                        email: 'omer@example.com',
-                        name: 'עומר ברק',
-                        isOwner: true,
-                        status: 'Accepted',
-                        paymentStatus: 'Paid',
-                        shareAmount: 19.95,
-                    },
-                    {
-                        _id: 'part-member-1',
-                        userId: '674f1a2b3c4d5e6f7a8b9c01',
-                        email: 'ayala@example.com',
-                        name: 'אילה כהן',
-                        isOwner: false,
-                        status: 'Accepted',
-                        paymentStatus: 'Paid',
-                        shareAmount: 19.95,
-                    },
-                ],
-            };
-        }
-
-        return {
-            ...sub,
-            participants: [],
-        };
-    });
-}
 
 function buildDefaultProductsStore() {
     return clone(mockProductsResponse.data.products);
@@ -141,13 +71,6 @@ function buildDefaultProductsStore() {
 
 function buildDefaultNotificationsStore() {
     return clone(mockNotificationsResponse.data.notifications);
-}
-
-function getSubscriptionsStore() {
-    if (!mockSubscriptionsStore) {
-        mockSubscriptionsStore = buildDefaultSubscriptionsStore();
-    }
-    return mockSubscriptionsStore;
 }
 
 function getProductsStore() {
@@ -165,28 +88,15 @@ function getNotificationsStore() {
 }
 
 export function resetMockStore() {
-    mockSubscriptionsStore = buildDefaultSubscriptionsStore();
+    resetSubscriptionStore();
     mockProductsStore = buildDefaultProductsStore();
     mockNotificationsStore = buildDefaultNotificationsStore();
     mockBlobStore.clear();
-    inMemorySubStateOverride = null;
+
     inMemoryProdStateOverride = null;
     try {
         localStorage.removeItem('watchdog_mock_sub_state');
         localStorage.removeItem('watchdog_mock_prod_state');
-    } catch {
-        // ignore storage errors
-    }
-}
-
-export function setMockSubscriptionState(state) {
-    inMemorySubStateOverride = state ?? null;
-    try {
-        if (!state) {
-            localStorage.removeItem('watchdog_mock_sub_state');
-        } else {
-            localStorage.setItem('watchdog_mock_sub_state', state);
-        }
     } catch {
         // ignore storage errors
     }
@@ -205,16 +115,6 @@ export function setMockProductState(state) {
     }
 }
 
-function getSimulatedSubState() {
-    try {
-        const stored = localStorage.getItem('watchdog_mock_sub_state');
-        if (stored) return stored;
-    } catch {
-        // ignore storage errors
-    }
-    return inMemorySubStateOverride;
-}
-
 function getSimulatedProdState() {
     if (inMemoryProdStateOverride) {
         return inMemoryProdStateOverride;
@@ -231,285 +131,6 @@ function getUtcDayStart(value) {
     if (Number.isNaN(d.getTime())) return null;
     d.setUTCHours(0, 0, 0, 0);
     return d;
-}
-
-function addMonthsClampedUtc(anchorDate, monthsToAdd) {
-    const targetMonthIndex = anchorDate.getUTCMonth() + monthsToAdd;
-    const year = anchorDate.getUTCFullYear() + Math.floor(targetMonthIndex / 12);
-    const month = ((targetMonthIndex % 12) + 12) % 12;
-    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    const day = Math.min(anchorDate.getUTCDate(), lastDay);
-    return new Date(Date.UTC(year, month, day));
-}
-
-function computeNextBillingDateFromOriginal(originalBillingDate, frequency, refDate = MOCK_REFERENCE_DATE) {
-    const anchor = getUtcDayStart(originalBillingDate);
-    if (!anchor) return refDate.toISOString();
-
-    const refStart = getUtcDayStart(refDate);
-    if (anchor.getTime() >= refStart.getTime()) {
-        return anchor.toISOString();
-    }
-
-    if (frequency === 'weekly') {
-        const diffDays = Math.floor((refStart.getTime() - anchor.getTime()) / MS_PER_DAY);
-        const steps = Math.floor(diffDays / 7) + 1;
-        return new Date(anchor.getTime() + steps * 7 * MS_PER_DAY).toISOString();
-    }
-
-    const stepMonths = frequency === 'yearly' ? 12 : 1;
-    let monthsDiff =
-        (refStart.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
-        (refStart.getUTCMonth() - anchor.getUTCMonth());
-
-    if (monthsDiff < 0) monthsDiff = 0;
-    let steps = Math.floor(monthsDiff / stepMonths);
-    let candidate = addMonthsClampedUtc(anchor, steps * stepMonths);
-
-    while (candidate.getTime() < refStart.getTime()) {
-        steps += 1;
-        candidate = addMonthsClampedUtc(anchor, steps * stepMonths);
-    }
-
-    return candidate.toISOString();
-}
-
-function countWeeklyOccurrencesInMonth(anchorDate, year, month) {
-    const monthStart = new Date(Date.UTC(year, month, 1));
-    const nextMonthStart = new Date(Date.UTC(year, month + 1, 1));
-
-    let firstOccurrence = anchorDate;
-    if (anchorDate.getTime() < monthStart.getTime()) {
-        const diffDays = Math.ceil((monthStart.getTime() - anchorDate.getTime()) / MS_PER_DAY);
-        const weeks = Math.ceil(diffDays / 7);
-        firstOccurrence = new Date(anchorDate.getTime() + weeks * 7 * MS_PER_DAY);
-    }
-
-    let count = 0;
-    for (let cursor = firstOccurrence; cursor.getTime() < nextMonthStart.getTime(); ) {
-        count += 1;
-        cursor = new Date(cursor.getTime() + 7 * MS_PER_DAY);
-    }
-    return count;
-}
-
-function isInCurrentMonth(dateObj, refDate = MOCK_REFERENCE_DATE) {
-    return (
-        dateObj &&
-        dateObj.getUTCFullYear() === refDate.getUTCFullYear() &&
-        dateObj.getUTCMonth() === refDate.getUTCMonth()
-    );
-}
-
-function recalculateShares(sub) {
-    const activePrice = Number(sub.price || 0);
-
-    sub.totalActivePrice = Number(activePrice.toFixed(2));
-
-    const acceptedParticipants = (sub.participants || []).filter((p) => p.status === 'Accepted');
-    if (sub.isShared && acceptedParticipants.length > 0) {
-        const count = acceptedParticipants.length;
-        const totalCents = Math.round(activePrice * 100);
-        const baseCents = Math.floor(totalCents / count);
-        const remainderCents = totalCents % count;
-
-        for (const p of sub.participants) {
-            if (p.status !== 'Accepted') {
-                p.shareAmount = 0;
-                continue;
-            }
-            const shareCents = p.isOwner ? baseCents + remainderCents : baseCents;
-            p.shareAmount = Number((shareCents / 100).toFixed(2));
-        }
-
-        const currentUserParticipant =
-            acceptedParticipants.find((p) => p.userId === '674f1a2b3c4d5e6f7a8b9c01') ||
-            acceptedParticipants.find((p) => p.isOwner);
-        sub.personalShare = currentUserParticipant
-            ? currentUserParticipant.shareAmount
-            : Number(((baseCents + remainderCents) / 100).toFixed(2));
-    } else {
-        sub.personalShare = sub.totalActivePrice;
-    }
-}
-
-function recalculateSubscriptionDerivedFields(sub) {
-    recalculateShares(sub);
-
-    if (sub.status === 'Canceled') {
-        sub.nextBillingDate = null;
-        sub.currentMonthExpectedILS = 0;
-        return;
-    }
-
-    const refStart = getUtcDayStart(MOCK_REFERENCE_DATE);
-
-    if (sub.status === 'Trial') {
-        const offerEnd = getUtcDayStart(sub.offer?.endDate);
-        if (offerEnd) {
-            sub.nextBillingDate = offerEnd.toISOString();
-        }
-        sub.currentMonthExpectedILS = 0;
-        return;
-    }
-
-    const rate = sub.currency === 'USD' ? MOCK_EXCHANGE_RATE_USD_TO_ILS : 1;
-    const shareILS = sub.personalShare * rate;
-    const anchor = getUtcDayStart(sub.originalBillingDate) || refStart;
-
-    if (sub.frequency === 'weekly') {
-        const count = countWeeklyOccurrencesInMonth(
-            anchor,
-            refStart.getUTCFullYear(),
-            refStart.getUTCMonth()
-        );
-        sub.currentMonthExpectedILS = Number((shareILS * count).toFixed(2));
-        return;
-    }
-
-    if (sub.frequency === 'yearly') {
-        const installments = Math.max(1, Number(sub.installmentsCount) || 1);
-        if (installments > 1) {
-            const monthsSinceStart =
-                (refStart.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
-                (refStart.getUTCMonth() - anchor.getUTCMonth());
-            if (monthsSinceStart >= 0 && monthsSinceStart < installments) {
-                sub.currentMonthExpectedILS = Number((shareILS / installments).toFixed(2));
-            } else {
-                sub.currentMonthExpectedILS = 0;
-            }
-        } else {
-            const nextBill = getUtcDayStart(sub.nextBillingDate) || anchor;
-            sub.currentMonthExpectedILS = isInCurrentMonth(nextBill, MOCK_REFERENCE_DATE)
-                ? Number(shareILS.toFixed(2))
-                : 0;
-        }
-        return;
-    }
-
-    const firstChargeMonth = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), 1));
-    const currentMonth = new Date(Date.UTC(refStart.getUTCFullYear(), refStart.getUTCMonth(), 1));
-    sub.currentMonthExpectedILS =
-        currentMonth.getTime() >= firstChargeMonth.getTime()
-            ? Number(shareILS.toFixed(2))
-            : 0;
-}
-
-function normalizeOfferInput(offerInput, originalBillingDate) {
-    if (offerInput === undefined || offerInput === null) {
-        return { error: null, offer: null };
-    }
-
-    if (typeof offerInput !== 'object' || Array.isArray(offerInput)) {
-        return {
-            error: createApiError(400, 'VALIDATION_ERROR', 'פרטי מבצע אינם תקינים', [
-                { field: 'offer', message: 'Offer must be an object or null' },
-            ]),
-        };
-    }
-
-    const { type, endDate, durationDays, price } = offerInput;
-    if (!['freeTrial', 'introductoryPrice'].includes(type)) {
-        return {
-            error: createApiError(400, 'VALIDATION_ERROR', 'סוג מבצע לא חוקי', [
-                { field: 'offer.type', message: 'Offer type must be freeTrial or introductoryPrice' },
-            ]),
-        };
-    }
-
-    const hasEndDate = endDate !== undefined && endDate !== null && endDate !== '';
-    const hasDuration = durationDays !== undefined && durationDays !== null && durationDays !== '';
-
-    if (hasEndDate === hasDuration) {
-        return {
-            error: createApiError(
-                400,
-                'VALIDATION_ERROR',
-                'יש להזין תאריך סיום מבצע או משך בימים (אך לא שניהם)',
-                [{ field: 'offer', message: 'Provide either endDate or durationDays' }]
-            ),
-        };
-    }
-
-    let resolvedEndDate;
-    if (hasEndDate) {
-        const parsed = getUtcDayStart(endDate);
-        if (!parsed) {
-            return {
-                error: createApiError(400, 'VALIDATION_ERROR', 'תאריך סיום מבצע אינו תקין', [
-                    { field: 'offer.endDate', message: 'Invalid offer endDate' },
-                ]),
-            };
-        }
-        resolvedEndDate = parsed.toISOString();
-    } else {
-        const parsedDays = Number(durationDays);
-        if (!Number.isSafeInteger(parsedDays) || parsedDays <= 0) {
-            return {
-                error: createApiError(400, 'VALIDATION_ERROR', 'משך המבצע בימים חייב להיות מספר שלם חיובי', [
-                    { field: 'offer.durationDays', message: 'durationDays must be a positive integer' },
-                ]),
-            };
-        }
-        const anchor = getUtcDayStart(originalBillingDate) || getUtcDayStart(MOCK_REFERENCE_DATE);
-        resolvedEndDate = new Date(anchor.getTime() + parsedDays * MS_PER_DAY).toISOString();
-    }
-
-    let resolvedOfferPrice = 0;
-    if (type === 'introductoryPrice') {
-        const parsedPrice = Number(price);
-        if (price === undefined || price === null || price === '' || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
-            return {
-                error: createApiError(400, 'VALIDATION_ERROR', 'מחיר מבצע חייב להיות מספר אי-שלילי', [
-                    { field: 'offer.price', message: 'Introductory price must be >= 0' },
-                ]),
-            };
-        }
-        resolvedOfferPrice = Number(parsedPrice.toFixed(2));
-    }
-
-    return {
-        error: null,
-        offer: {
-            type,
-            endDate: resolvedEndDate,
-            price: resolvedOfferPrice,
-        },
-    };
-}
-
-function buildSubscriptionsSummary(subs) {
-    let totalExpectedILS = 0;
-    const counts = {
-        active: 0,
-        trial: 0,
-        introductory: 0,
-        canceled: 0,
-        shared: 0,
-    };
-
-    for (const sub of subs) {
-        if (sub.status !== 'Canceled') {
-            totalExpectedILS += Number(sub.currentMonthExpectedILS || 0);
-        }
-        if (sub.status === 'Active') counts.active += 1;
-        if (sub.status === 'Trial') counts.trial += 1;
-        if (sub.status === 'Introductory') counts.introductory += 1;
-        if (sub.status === 'Canceled') counts.canceled += 1;
-        if (sub.isShared) counts.shared += 1;
-    }
-
-    return {
-        totalExpectedILS: Number(totalExpectedILS.toFixed(2)),
-        exchangeRateUSDToILS: MOCK_EXCHANGE_RATE_USD_TO_ILS,
-        counts,
-    };
-}
-
-function stripListOnlyFields(sub) {
-    const copy = clone(sub);
-    delete copy.participants;
-    return copy;
 }
 
 // --- Products Mock Helpers ---
@@ -568,12 +189,12 @@ endstream endobj
 5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
 xref
 0 6
-0000000000 65535 f 
-0000000009 00000 n 
-0000000058 00000 n 
-0000000115 00000 n 
-0000000241 00000 n 
-0000000340 00000 n 
+0000000000 65535 f${' '}
+0000000009 00000 n${' '}
+0000000058 00000 n${' '}
+0000000115 00000 n${' '}
+0000000241 00000 n${' '}
+0000000340 00000 n${' '}
 trailer << /Size 6 /Root 1 0 R >>
 startxref
 408
@@ -763,6 +384,1286 @@ function resolveMockWarrantyEndDate(body, purchaseDateIso) {
     };
 }
 
+const MOCK_SUB_STATE_KEY = 'watchdog_mock_sub_state';
+
+const VALID_CATEGORIES = [
+    'Streaming',
+    'Music',
+    'Cloud',
+    'Software',
+    'Fitness',
+    'Gaming',
+    'News',
+    'Other'
+];
+const VALID_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly', 'biennial'];
+const VALID_CURRENCIES = ['ILS', 'USD'];
+const MAX_YEARLY_INSTALLMENTS = 12;
+
+let subscriptionsStore = structuredClone([...mockSubscriptionDetails, mockPendingSubscription]);
+let mockSubscriptionState = 'populated'; // 'populated' | 'empty' | 'error'
+
+const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+
+const delay = (ms = 200) =>
+    new Promise((resolve) => {
+        setTimeout(resolve, ms);
+    });
+
+const createMockError = (status, code, message) => ({
+    success: false,
+    status,
+    error: {
+        code,
+        message,
+        details: []
+    }
+});
+
+const toValidDate = (value, fieldName = 'date') => {
+    if (value === null || value === undefined || value === '') {
+        throw createMockError(400, 'VALIDATION_ERROR', `Invalid date in field ${fieldName}`);
+    }
+    const parsed = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+        throw createMockError(400, 'VALIDATION_ERROR', `Invalid date in field ${fieldName}`);
+    }
+    return parsed;
+};
+
+const getSubscriptionUtcDayStart = (date) =>
+    new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+
+/**
+ * Matches Backend Issue 3.1 calculateNextBillingDate:
+ * Advances one cycle from referenceDate while preserving originalBillingDate's day-of-month anchor.
+ */
+const calculateNextBillingDate = (originalBillingDate, frequency, referenceDate) => {
+    if (!VALID_FREQUENCIES.includes(frequency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', `Invalid billing frequency: ${frequency}`);
+    }
+
+    const anchor = toValidDate(originalBillingDate, 'originalBillingDate');
+    const target = toValidDate(referenceDate, 'referenceDate');
+    const anchorDay = anchor.getUTCDate();
+
+    if (frequency === 'daily') {
+        return new Date(
+            Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate() + 1)
+        );
+    }
+
+    if (frequency === 'weekly') {
+        return new Date(
+            Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate() + 7)
+        );
+    }
+
+    if (frequency === 'monthly') {
+        const nextMonth = target.getUTCMonth() + 1;
+        const year = target.getUTCFullYear() + Math.floor(nextMonth / 12);
+        const month = nextMonth % 12;
+        const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        return new Date(Date.UTC(year, month, Math.min(anchorDay, lastDayOfTargetMonth)));
+    }
+
+    if (frequency === 'yearly') {
+        const year = target.getUTCFullYear() + 1;
+        const month = anchor.getUTCMonth();
+        const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        return new Date(Date.UTC(year, month, Math.min(anchorDay, lastDayOfTargetMonth)));
+    }
+
+    // biennial (every 2 years)
+    const year = target.getUTCFullYear() + 2;
+    const month = anchor.getUTCMonth();
+    const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(anchorDay, lastDayOfTargetMonth)));
+};
+
+/**
+ * Matches Backend Issue 3.1 computeInitialNextBillingDate:
+ * Returns future originalBillingDate day start, or advances cycle-by-cycle until strictly after referenceDate.
+ */
+const computeInitialNextBillingDate = (
+    originalBillingDate,
+    frequency,
+    referenceDate = MOCK_REFERENCE_DATE
+) => {
+    const anchorDayStart = getSubscriptionUtcDayStart(
+        toValidDate(originalBillingDate, 'originalBillingDate')
+    );
+    const todayDayStart = getSubscriptionUtcDayStart(toValidDate(referenceDate, 'referenceDate'));
+
+    if (anchorDayStart.getTime() > todayDayStart.getTime()) {
+        return anchorDayStart;
+    }
+
+    let candidate = anchorDayStart;
+    while (candidate.getTime() <= todayDayStart.getTime()) {
+        candidate = calculateNextBillingDate(anchorDayStart, frequency, candidate);
+    }
+    return candidate;
+};
+
+/**
+ * Matches Backend Issue 3.1 getActiveBillingTerms:
+ * Resolves active { price, currency, frequency } at targetDate considering offer start/end boundaries.
+ */
+const getActiveBillingTerms = (subscription, targetDate = MOCK_REFERENCE_DATE) => {
+    const target = toValidDate(targetDate, 'targetDate');
+    const regularTerms = {
+        price: subscription.price,
+        currency: subscription.currency,
+        frequency: subscription.frequency
+    };
+
+    const offer = subscription.offer;
+    if (!offer) {
+        return regularTerms;
+    }
+
+    const offerStart = offer.startDate ? toValidDate(offer.startDate, 'offer.startDate') : null;
+    if (offerStart && target.getTime() < offerStart.getTime()) {
+        return regularTerms;
+    }
+
+    const offerEnd = offer.endDate ? toValidDate(offer.endDate, 'offer.endDate') : null;
+    const isOfferExpired = offerEnd && target.getTime() > offerEnd.getTime();
+    if (isOfferExpired) {
+        return regularTerms;
+    }
+
+    if (subscription.status === 'Trial' || offer.type === 'freeTrial') {
+        return {
+            price: 0,
+            currency: offer.currency || subscription.currency,
+            frequency: offer.frequency || subscription.frequency
+        };
+    }
+
+    if (subscription.status === 'Introductory' || offer.type === 'introductoryPrice') {
+        return {
+            price: offer.price != null ? offer.price : subscription.price,
+            currency: offer.currency || subscription.currency,
+            frequency: offer.frequency || subscription.frequency
+        };
+    }
+
+    return regularTerms;
+};
+
+const countOccurrencesInCurrentMonth = (subscription, frequency, referenceDate) => {
+    const now = toValidDate(referenceDate, 'referenceDate');
+    const year = now.getUTCFullYear();
+    const month = now.getUTCMonth();
+    const monthStart = new Date(Date.UTC(year, month, 1));
+    const monthEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+
+    if (frequency === 'daily') {
+        const start = getSubscriptionUtcDayStart(
+            new Date(
+                Math.max(
+                    monthStart.getTime(),
+                    getSubscriptionUtcDayStart(new Date(subscription.originalBillingDate)).getTime()
+                )
+            )
+        );
+        if (start.getTime() > monthEnd.getTime()) {
+            return 0;
+        }
+        const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        return daysInMonth - start.getUTCDate() + 1;
+    }
+
+    if (frequency === 'weekly') {
+        let cursor = getSubscriptionUtcDayStart(new Date(subscription.nextBillingDate));
+        const originalStart = getSubscriptionUtcDayStart(new Date(subscription.originalBillingDate));
+
+        while (cursor.getTime() - 7 * MS_PER_DAY >= monthStart.getTime()) {
+            const prev = new Date(cursor.getTime() - 7 * MS_PER_DAY);
+            if (prev.getTime() < originalStart.getTime()) {
+                break;
+            }
+            cursor = prev;
+        }
+
+        let count = 0;
+        while (cursor.getTime() <= monthEnd.getTime()) {
+            if (cursor.getTime() >= monthStart.getTime()) {
+                count += 1;
+            }
+            cursor = new Date(cursor.getTime() + 7 * MS_PER_DAY);
+        }
+        return count;
+    }
+
+    return 0;
+};
+
+/**
+ * Matches Backend Issue 3.1 calculateCurrentMonthExpectedILS.
+ */
+const calculateCurrentMonthExpectedILS = (
+    subscription,
+    activeTerms,
+    personalShareILS,
+    referenceDate = MOCK_REFERENCE_DATE
+) => {
+    if (subscription.status === 'Canceled' || personalShareILS <= 0) {
+        return 0;
+    }
+
+    const now = toValidDate(referenceDate, 'referenceDate');
+    const anchor = toValidDate(subscription.originalBillingDate, 'originalBillingDate');
+    const monthsDiff =
+        (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
+        (now.getUTCMonth() - anchor.getUTCMonth());
+
+    if (monthsDiff < 0) {
+        return 0;
+    }
+
+    const frequency = activeTerms.frequency;
+    const installmentsCount = subscription.installmentsCount || 1;
+
+    if (frequency === 'monthly') {
+        return round2(personalShareILS);
+    }
+
+    if (frequency === 'yearly' && installmentsCount > 1) {
+        const monthInBillingYear = monthsDiff % 12;
+        if (monthInBillingYear >= installmentsCount) {
+            return 0;
+        }
+        return round2(personalShareILS / installmentsCount);
+    }
+
+    if (frequency === 'yearly' || frequency === 'biennial') {
+        const nextBilling = new Date(subscription.nextBillingDate);
+        const isDueThisMonth =
+            nextBilling.getUTCFullYear() === now.getUTCFullYear() &&
+            nextBilling.getUTCMonth() === now.getUTCMonth();
+        return isDueThisMonth ? round2(personalShareILS) : 0;
+    }
+
+    if (frequency === 'daily' || frequency === 'weekly') {
+        const occurrences = countOccurrencesInCurrentMonth(subscription, frequency, now);
+        return round2(personalShareILS * occurrences);
+    }
+
+    return 0;
+};
+
+/**
+ * Matches Backend Issue 1.4 / 3.2 calculateCostSplit:
+ * Splits totalActivePrice among registered Accepted participants; Owner receives penny remainder.
+ */
+const calculateMockCostSplit = (totalActivePrice, participants) => {
+    const totalCents = Math.round(Number(totalActivePrice || 0) * 100);
+    const acceptedParticipants = participants.filter(
+        (participant) =>
+            participant.userId != null && participant.invitationStatus === 'Accepted'
+    );
+    const acceptedCount = acceptedParticipants.length;
+
+    if (acceptedCount === 0) {
+        return participants.map((participant) => ({
+            ...participant,
+            shareAmount: 0
+        }));
+    }
+
+    const shareCents = Math.floor(totalCents / acceptedCount);
+    const remainderCents = totalCents % acceptedCount;
+
+    return participants.map((participant) => {
+        const isEligible =
+            participant.userId != null && participant.invitationStatus === 'Accepted';
+
+        if (!isEligible) {
+            return {
+                ...participant,
+                shareAmount: 0
+            };
+        }
+
+        const participantCents = participant.isOwner
+            ? shareCents + remainderCents
+            : shareCents;
+
+        return {
+            ...participant,
+            shareAmount: participantCents / 100
+        };
+    });
+};
+
+const getEffectiveMockState = () => {
+    if (typeof localStorage !== 'undefined') {
+        const stored = localStorage.getItem(MOCK_SUB_STATE_KEY);
+        if (stored === 'empty' || stored === 'error' || stored === 'populated') {
+            return stored;
+        }
+    }
+    return mockSubscriptionState;
+};
+
+export const setMockSubscriptionState = (state) => {
+    if (!['populated', 'empty', 'error'].includes(state)) {
+        throw new Error(`Invalid mock subscription state: ${state}`);
+    }
+    mockSubscriptionState = state;
+};
+
+/**
+ * Matches Backend Issue 3.1 normalizeAndValidateOffer:
+ * Enforces valid offer type, start/end dates, required endDate or durationDays (no 14-day fallback),
+ * valid currency/frequency, and non-negative price for introductoryPrice.
+ */
+const normalizeMockOffer = (offer, { originalBillingDate, currency, frequency }) => {
+    if (offer === null || offer === undefined) {
+        return { normalizedOffer: null, status: 'Active' };
+    }
+
+    if (typeof offer !== 'object' || Array.isArray(offer)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer object structure');
+    }
+
+    const { type } = offer;
+    if (!['freeTrial', 'introductoryPrice'].includes(type)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer type');
+    }
+
+    const startDateObj =
+        offer.startDate !== undefined && offer.startDate !== null
+            ? toValidDate(offer.startDate, 'offer.startDate')
+            : toValidDate(originalBillingDate, 'originalBillingDate');
+
+    let endDateObj;
+    if (offer.endDate !== undefined && offer.endDate !== null) {
+        endDateObj = toValidDate(offer.endDate, 'offer.endDate');
+    } else if (offer.durationDays !== undefined && offer.durationDays !== null) {
+        const durationDays = Number(offer.durationDays);
+        if (!Number.isInteger(durationDays) || durationDays < 1) {
+            throw createMockError(
+                400,
+                'VALIDATION_ERROR',
+                'durationDays must be a positive integer'
+            );
+        }
+        endDateObj = new Date(startDateObj.getTime() + durationDays * MS_PER_DAY);
+    } else {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Offer must include either endDate or durationDays'
+        );
+    }
+
+    if (endDateObj.getTime() < startDateObj.getTime()) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Offer end date must be on or after start date'
+        );
+    }
+
+    const offerCurrency = offer.currency || currency;
+    if (!VALID_CURRENCIES.includes(offerCurrency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer currency');
+    }
+
+    const offerFrequency = offer.frequency || frequency;
+    if (!VALID_FREQUENCIES.includes(offerFrequency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer frequency');
+    }
+
+    const startDate = startDateObj.toISOString();
+    const endDate = endDateObj.toISOString();
+
+    if (type === 'freeTrial') {
+        return {
+            status: 'Trial',
+            normalizedOffer: {
+                type: 'freeTrial',
+                startDate,
+                endDate,
+                price: 0,
+                currency: offerCurrency,
+                frequency: offerFrequency
+            }
+        };
+    }
+
+    const introPrice = Number(offer.price);
+    if (offer.price === null || offer.price === undefined || !Number.isFinite(introPrice) || introPrice < 0) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Introductory offer price must be a non-negative number'
+        );
+    }
+
+    return {
+        status: 'Introductory',
+        normalizedOffer: {
+            type: 'introductoryPrice',
+            startDate,
+            endDate,
+            price: round2(introPrice),
+            currency: offerCurrency,
+            frequency: offerFrequency
+        }
+    };
+};
+
+const mockRegisteredUsers = new Map(
+    mockSubscriptionDetails
+        .flatMap((subscription) => subscription.participants)
+        .filter((participant) => participant.userId != null)
+        .map(({ userId, name, email }) => [
+            email.toLowerCase(),
+            { userId, name, email }
+        ])
+);
+
+const createMockPendingParticipant = (email) => {
+    const registeredUser = mockRegisteredUsers.get(email);
+
+    return {
+        userId: registeredUser?.userId ?? null,
+        name: registeredUser?.name ?? null,
+        email,
+        isOwner: false,
+        invitationStatus: 'Pending',
+        paymentStatus: 'Unpaid',
+        paidAt: null,
+        shareAmount: 0
+    };
+};
+
+const calculateMockParticipantFields = (
+    subscription,
+    rawParticipants,
+    activeTerms,
+    referenceNow
+) => {
+    const totalActivePrice = round2(activeTerms.price);
+    const isShared = rawParticipants.length > 0;
+
+    const participants = isShared
+        ? calculateMockCostSplit(totalActivePrice, rawParticipants)
+        : [];
+
+    const acceptedParticipantsCount = participants.filter(
+        (p) => p.userId != null && p.invitationStatus === 'Accepted'
+    ).length;
+
+    const currentParticipant = participants.find(
+        (p) => p.userId != null && p.userId === MOCK_CURRENT_USER_ID
+    );
+
+    const personalShare = isShared
+        ? round2(currentParticipant?.shareAmount ?? 0)
+        : totalActivePrice;
+
+    const personalShareILS =
+        activeTerms.currency === 'USD'
+            ? round2(personalShare * MOCK_EXCHANGE_RATE)
+            : round2(personalShare);
+
+    const currentMonthExpectedILS = calculateCurrentMonthExpectedILS(
+        subscription,
+        activeTerms,
+        personalShareILS,
+        referenceNow
+    );
+
+    return {
+        participants,
+        isShared,
+        acceptedParticipantsCount,
+        totalActivePrice,
+        personalShare,
+        personalShareILS,
+        currentMonthExpectedILS
+    };
+};
+
+const buildMockSubscriptionRecord = (payload, existing = null) => {
+    const trimmedName = (payload.name ?? existing?.name ?? '').trim();
+    if (!trimmedName) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Subscription name is required');
+    }
+
+    const category = payload.category ?? existing?.category ?? 'Other';
+    if (!VALID_CATEGORIES.includes(category)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid subscription category');
+    }
+
+    const rawPrice = payload.price ?? existing?.price;
+    const price = Number(rawPrice);
+    if (rawPrice === null || rawPrice === undefined || !Number.isFinite(price) || price < 0) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Price must be non-negative');
+    }
+
+    const currency = payload.currency ?? existing?.currency ?? 'ILS';
+    if (!VALID_CURRENCIES.includes(currency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid currency');
+    }
+
+    const frequency = payload.frequency ?? existing?.frequency ?? 'monthly';
+    if (!VALID_FREQUENCIES.includes(frequency)) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid billing frequency');
+    }
+
+    const installmentsCount = Number(
+        payload.installmentsCount ?? existing?.installmentsCount ?? 1
+    );
+    if (!Number.isInteger(installmentsCount) || installmentsCount < 1) {
+        throw createMockError(400, 'VALIDATION_ERROR', 'installmentsCount must be >= 1');
+    }
+    if (installmentsCount > 1 && frequency !== 'yearly') {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Installments are supported only for yearly subscriptions'
+        );
+    }
+    if (frequency === 'yearly' && installmentsCount > MAX_YEARLY_INSTALLMENTS) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Yearly installments cannot exceed 12'
+        );
+    }
+
+    const rawOriginalDate =
+        payload.originalBillingDate ?? existing?.originalBillingDate ?? MOCK_REFERENCE_DATE;
+    const parsedOriginalDate = toValidDate(rawOriginalDate, 'originalBillingDate');
+    const originalBillingDate = parsedOriginalDate.toISOString();
+
+    const hasOfferField = Object.prototype.hasOwnProperty.call(payload, 'offer');
+    const offerInput = hasOfferField ? payload.offer : (existing?.offer ?? null);
+    const { normalizedOffer, status } =
+        existing?.status === 'Canceled'
+            ? { normalizedOffer: existing.offer, status: 'Canceled' }
+            : normalizeMockOffer(offerInput, {
+                  originalBillingDate: parsedOriginalDate,
+                  currency,
+                  frequency
+              });
+
+    const referenceNow = toValidDate(MOCK_REFERENCE_DATE, 'MOCK_REFERENCE_DATE');
+    const shouldRecomputeBilling =
+        !existing ||
+        payload.originalBillingDate !== undefined ||
+        payload.frequency !== undefined ||
+        hasOfferField;
+
+    let nextBillingDate = existing?.nextBillingDate;
+    if (shouldRecomputeBilling) {
+        if (status === 'Trial' && normalizedOffer?.endDate) {
+            const trialEndDay = getSubscriptionUtcDayStart(new Date(normalizedOffer.endDate));
+            const todayDay = getSubscriptionUtcDayStart(referenceNow);
+            nextBillingDate = (
+                trialEndDay.getTime() > todayDay.getTime()
+                    ? trialEndDay
+                    : computeInitialNextBillingDate(parsedOriginalDate, frequency, referenceNow)
+            ).toISOString();
+        } else if (status === 'Introductory' && normalizedOffer) {
+            nextBillingDate = computeInitialNextBillingDate(
+                parsedOriginalDate,
+                normalizedOffer.frequency || frequency,
+                referenceNow
+            ).toISOString();
+        } else {
+            nextBillingDate = computeInitialNextBillingDate(
+                parsedOriginalDate,
+                frequency,
+                referenceNow
+            ).toISOString();
+        }
+    }
+
+    const draftSubscription = {
+        price: round2(price),
+        currency,
+        frequency,
+        installmentsCount,
+        originalBillingDate,
+        nextBillingDate,
+        status,
+        offer: normalizedOffer
+    };
+
+    const activeTerms = getActiveBillingTerms(draftSubscription, referenceNow);
+    const totalActivePrice = round2(activeTerms.price);
+
+    let rawParticipants = existing?.participants
+        ? structuredClone(existing.participants)
+        : [];
+    if (!existing && Array.isArray(payload.participantEmails) && payload.participantEmails.length > 0) {
+        const ownerEmail = 'ayala@example.com';
+        const uniqueOtherEmails = [
+            ...new Set(
+                payload.participantEmails
+                    .filter((email) => typeof email === 'string' && email.trim().length > 0)
+                    .map((email) => email.trim().toLowerCase())
+                    .filter((email) => email !== ownerEmail)
+            )
+        ];
+
+        if (uniqueOtherEmails.length > 0) {
+            rawParticipants = [
+                {
+                    userId: MOCK_CURRENT_USER_ID,
+                    name: 'Ayala Biton',
+                    email: ownerEmail,
+                    isOwner: true,
+                    invitationStatus: 'Accepted',
+                    paymentStatus: 'Unpaid',
+                    paidAt: null,
+                    shareAmount: totalActivePrice
+                },
+                ...uniqueOtherEmails.map(createMockPendingParticipant)
+            ];
+        }
+    }
+
+    const participantFields = calculateMockParticipantFields(
+        draftSubscription,
+        rawParticipants,
+        activeTerms,
+        referenceNow
+    );
+    return {
+        _id: existing?._id || `674f2000${Date.now()}`,
+        ownerUserId: existing?.ownerUserId || MOCK_CURRENT_USER_ID,
+        name: trimmedName,
+        category,
+        icon: payload.icon ?? existing?.icon ?? null,
+        price: round2(price),
+        currency,
+        frequency,
+        installmentsCount,
+        originalBillingDate,
+        nextBillingDate,
+        status,
+        offer: normalizedOffer,
+        ...participantFields,
+        isOwner: existing ? Boolean(existing.isOwner) : true,
+        canceledAt: existing?.canceledAt ?? null,
+        createdAt: existing?.createdAt ?? MOCK_REFERENCE_DATE
+    };
+};
+
+const resetSubscriptionStore = () => {
+    subscriptionsStore = structuredClone([...mockSubscriptionDetails, mockPendingSubscription]);
+    mockSubscriptionState = 'populated';
+    if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(MOCK_SUB_STATE_KEY);
+    }
+};
+
+const addMockParticipants = (id, emails) => {
+    if (
+        !Array.isArray(emails) ||
+        emails.length === 0 ||
+        emails.some(
+            (email) =>
+                typeof email !== 'string' ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+        )
+    ) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Valid participant emails are required'
+        );
+    }
+
+    const index = subscriptionsStore.findIndex(
+        (subscription) => subscription._id === id
+    );
+
+    if (index === -1) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Subscription not found'
+        );
+    }
+
+    const subscription = subscriptionsStore[index];
+
+    if (!subscription.isOwner) {
+        throw createMockError(
+            403,
+            'NOT_SUBSCRIPTION_OWNER',
+            'Only the owner can invite participants'
+        );
+    }
+
+    if (subscription.status === 'Canceled') {
+        throw createMockError(
+            400,
+            'BUSINESS_RULE_VIOLATION',
+            'Cannot invite participants to a canceled subscription'
+        );
+    }
+
+    const ownerEmail = 'ayala@example.com';
+    const normalizedEmails = [
+        ...new Set(emails.map((email) => email.trim().toLowerCase()))
+    ];
+
+    const participants = structuredClone(subscription.participants);
+
+    const existingEmails = new Set([
+        ownerEmail,
+        ...participants.map((participant) => participant.email.toLowerCase())
+    ]);
+
+    if (normalizedEmails.some((email) => existingEmails.has(email))) {
+        throw createMockError(
+            409,
+            'PARTICIPANT_ALREADY_EXISTS',
+            'Participant already exists'
+        );
+    }
+
+    if (participants.length === 0) {
+        participants.push({
+            ...mockRegisteredUsers.get(ownerEmail),
+            isOwner: true,
+            invitationStatus: 'Accepted',
+            paymentStatus: 'Unpaid',
+            paidAt: null,
+            shareAmount: subscription.totalActivePrice
+        });
+    }
+
+    participants.push(
+        ...normalizedEmails.map(createMockPendingParticipant)
+    );
+
+    const referenceNow = new Date(MOCK_REFERENCE_DATE);
+    const activeTerms = getActiveBillingTerms(
+        subscription,
+        referenceNow
+    );
+
+    const updated = {
+        ...subscription,
+        ...calculateMockParticipantFields(
+            subscription,
+            participants,
+            activeTerms,
+            referenceNow
+        )
+    };
+
+    subscriptionsStore[index] = updated;
+
+    return {
+        success: true,
+        message: 'Participants invited successfully',
+        data: {
+            subscriptionId: updated._id,
+            totalActivePrice: updated.totalActivePrice,
+            acceptedParticipantsCount: updated.acceptedParticipantsCount,
+            participants: structuredClone(updated.participants)
+        }
+    };
+};
+
+const removeMockParticipant = (id, identifier) => {
+    const index = subscriptionsStore.findIndex(
+        (subscription) => subscription._id === id
+    );
+
+    if (index === -1) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Subscription not found'
+        );
+    }
+
+    const subscription = subscriptionsStore[index];
+    const normalizedIdentifier = identifier.trim().toLowerCase();
+
+    const target = subscription.participants.find(
+        (participant) =>
+            participant.userId === normalizedIdentifier ||
+            participant.email.toLowerCase() === normalizedIdentifier
+    );
+
+    if (!target) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Participant not found'
+        );
+    }
+
+    if (!subscription.isOwner && target.userId !== MOCK_CURRENT_USER_ID) {
+        throw createMockError(
+            403,
+            'FORBIDDEN',
+            'Participants can only remove themselves'
+        );
+    }
+
+    if (target.isOwner) {
+        throw createMockError(
+            422,
+            'OWNER_CANNOT_LEAVE',
+            'The subscription owner cannot leave'
+        );
+    }
+
+    const participants = subscription.participants.filter(
+        (participant) => participant !== target
+    );
+
+    const referenceNow = new Date(MOCK_REFERENCE_DATE);
+    const activeTerms = getActiveBillingTerms(
+        subscription,
+        referenceNow
+    );
+
+    const updated = {
+        ...subscription,
+        ...calculateMockParticipantFields(
+            subscription,
+            participants,
+            activeTerms,
+            referenceNow
+        )
+    };
+
+    subscriptionsStore[index] = updated;
+
+    return {
+        success: true,
+        data: structuredClone(updated)
+    };
+};
+
+const respondToMockInvitation = (id, action) => {
+    if (!['accept', 'decline'].includes(action)) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Invitation action must be accept or decline'
+        );
+    }
+
+    const index = subscriptionsStore.findIndex(
+        (subscription) => subscription._id === id
+    );
+
+    if (index === -1) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Subscription not found'
+        );
+    }
+
+    const subscription = subscriptionsStore[index];
+
+    const participant = subscription.participants.find(
+        (p) => p.userId === MOCK_CURRENT_USER_ID
+    );
+
+    if (!participant) {
+        throw createMockError(
+            403,
+            'FORBIDDEN',
+            'You are not invited to this subscription'
+        );
+    }
+
+    if (participant.isOwner && action === 'decline') {
+        throw createMockError(
+            422,
+            'OWNER_CANNOT_LEAVE',
+            'The subscription owner cannot leave'
+        );
+    }
+
+    if (participant.invitationStatus !== 'Pending') {
+        throw createMockError(
+            400,
+            'BUSINESS_RULE_VIOLATION',
+            'Invitation is not pending'
+        );
+    }
+
+    if (action === 'decline') {
+        const response = removeMockParticipant(
+            id,
+            MOCK_CURRENT_USER_ID
+        );
+
+        return {
+            ...response,
+            message: 'Invitation declined successfully'
+        };
+    }
+
+    const participants = subscription.participants.map(
+        (p) =>
+            p.userId === MOCK_CURRENT_USER_ID
+                ? { ...p, invitationStatus: 'Accepted' }
+                : p
+    );
+
+    const referenceNow = new Date(MOCK_REFERENCE_DATE);
+    const activeTerms = getActiveBillingTerms(
+        subscription,
+        referenceNow
+    );
+
+    const updated = {
+        ...subscription,
+        ...calculateMockParticipantFields(
+            subscription,
+            participants,
+            activeTerms,
+            referenceNow
+        )
+    };
+
+    subscriptionsStore[index] = updated;
+
+    return {
+        success: true,
+        data: structuredClone(updated)
+    };
+};
+
+const updateMockPaymentStatus = (id, paymentStatus) => {
+    if (!['Paid', 'Unpaid'].includes(paymentStatus)) {
+        throw createMockError(
+            400,
+            'VALIDATION_ERROR',
+            'Payment status must be Paid or Unpaid'
+        );
+    }
+
+    const index = subscriptionsStore.findIndex(
+        (subscription) => subscription._id === id
+    );
+
+    if (index === -1) {
+        throw createMockError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Subscription not found'
+        );
+    }
+
+    const subscription = subscriptionsStore[index];
+
+    const participant = subscription.participants.find(
+        (p) =>
+            p.userId === MOCK_CURRENT_USER_ID &&
+            p.invitationStatus === 'Accepted'
+    );
+
+    if (!participant) {
+        throw createMockError(
+            403,
+            'FORBIDDEN',
+            'Only accepted participants can update payment status'
+        );
+    }
+
+    const updatedParticipant = {
+        ...participant,
+        paymentStatus,
+        paidAt: paymentStatus === 'Paid'
+            ? new Date().toISOString()
+            : null
+    };
+
+    const participants = subscription.participants.map(
+        (p) =>
+            p.userId === MOCK_CURRENT_USER_ID
+                ? updatedParticipant
+                : p
+    );
+
+    subscriptionsStore[index] = {
+        ...subscription,
+        participants
+    };
+
+    return {
+        success: true,
+        data: {
+            subscriptionId: id,
+            participant: {
+                userId: updatedParticipant.userId,
+                email: updatedParticipant.email,
+                paymentStatus: updatedParticipant.paymentStatus,
+                paidAt: updatedParticipant.paidAt
+            }
+        }
+    };
+};
+
+const subscriptionHandlers = {
+    async get(url, config = {}) {
+        await delay();
+
+        if (url === '/subscriptions') {
+            const state = getEffectiveMockState();
+            if (state === 'error') {
+                throw createMockError(
+                    500,
+                    'INTERNAL_SERVER_ERROR',
+                    'Simulated server error loading subscriptions'
+                );
+            }
+            if (state === 'empty') {
+                return {
+                    success: true,
+                    data: { subscriptions: [] },
+                    meta: { summary: computeMockSubscriptionsSummary([]) }
+                };
+            }
+
+            let subscriptions = structuredClone(subscriptionsStore).filter(
+                (subscription) =>
+                    subscription.ownerUserId === MOCK_CURRENT_USER_ID ||
+                    subscription.participants.some(
+                        (participant) =>
+                            participant.userId === MOCK_CURRENT_USER_ID &&
+                            participant.invitationStatus === 'Accepted'
+                    )
+            );
+            const params = config?.params || {};
+            if (params.status) {
+                subscriptions = subscriptions.filter((s) => s.status === params.status);
+            }
+            if (params.category) {
+                subscriptions = subscriptions.filter((s) => s.category === params.category);
+            }
+            if (params.search && typeof params.search === 'string') {
+                const q = params.search.trim().toLowerCase();
+                if (q) {
+                    subscriptions = subscriptions.filter((s) =>
+                        s.name.toLowerCase().includes(q)
+                    );
+                }
+            }
+
+            return {
+                success: true,
+                data: {
+                    subscriptions: subscriptions.map(toSubscriptionListItem)
+                },
+                meta: {
+                    summary: computeMockSubscriptionsSummary(subscriptions)
+                }
+            };
+        }
+
+        const subIdMatch = url.match(/^\/subscriptions\/([^/]+)$/);
+        if (subIdMatch) {
+            const found = subscriptionsStore.find((s) => s._id === subIdMatch[1]);
+            if (!found) {
+                throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+            }
+            const hasAccess =
+                found.ownerUserId === MOCK_CURRENT_USER_ID ||
+                found.participants.some(
+                    (participant) =>
+                        participant.userId === MOCK_CURRENT_USER_ID
+                );
+
+            if (!hasAccess) {
+                throw createMockError(
+                    403,
+                    'FORBIDDEN',
+                    'You do not have access to this subscription'
+                );
+            }
+
+            return {
+                success: true,
+                data: structuredClone(found)
+            };
+        }
+
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock endpoint not found');
+    },
+
+    async post(url, payload) {
+        await delay();
+
+        const participantsMatch = url.match(
+            /^\/subscriptions\/([^/]+)\/participants$/
+        );
+
+        if (participantsMatch) {
+            return addMockParticipants(
+                participantsMatch[1],
+                payload?.emails
+            );
+        }
+
+        if (url === '/subscriptions') {
+            const created = buildMockSubscriptionRecord(payload || {}, null);
+            subscriptionsStore = [created, ...subscriptionsStore];
+            return {
+                success: true,
+                data: structuredClone(created)
+            };
+        }
+
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock POST endpoint not found');
+    },
+
+    async put(url, payload) {
+        await delay();
+
+        const subIdMatch = url.match(/^\/subscriptions\/([^/]+)$/);
+        if (subIdMatch) {
+            const idx = subscriptionsStore.findIndex((s) => s._id === subIdMatch[1]);
+            if (idx === -1) {
+                throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+            }
+            if (!subscriptionsStore[idx].isOwner) {
+                throw createMockError(
+                    403,
+                    'NOT_SUBSCRIPTION_OWNER',
+                    'Only the subscription owner can edit this subscription'
+                );
+            }
+            if (subscriptionsStore[idx].status === 'Canceled') {
+                throw createMockError(
+                    400,
+                    'BUSINESS_RULE_VIOLATION',
+                    'Cannot edit a canceled subscription'
+                );
+            }
+            const updated = buildMockSubscriptionRecord(payload || {}, subscriptionsStore[idx]);
+            subscriptionsStore[idx] = updated;
+            return {
+                success: true,
+                data: structuredClone(updated)
+            };
+        }
+
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock PUT endpoint not found');
+    },
+
+    async patch(url, payload) {
+        await delay();
+
+        const invitationMatch = url.match(
+            /^\/subscriptions\/([^/]+)\/participants\/invitation$/
+        );
+
+        if (invitationMatch) {
+            return respondToMockInvitation(
+                invitationMatch[1],
+                payload?.action
+            );
+        }
+
+        const paymentMatch = url.match(
+            /^\/subscriptions\/([^/]+)\/participants\/payment$/
+        );
+
+        if (paymentMatch) {
+            return updateMockPaymentStatus(
+                paymentMatch[1],
+                payload?.paymentStatus
+            );
+        }
+
+        const cancelMatch = url.match(/^\/subscriptions\/([^/]+)\/cancel$/);
+        if (cancelMatch) {
+            const idx = subscriptionsStore.findIndex((s) => s._id === cancelMatch[1]);
+            if (idx === -1) {
+                throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+            }
+            if (!subscriptionsStore[idx].isOwner) {
+                throw createMockError(
+                    403,
+                    'NOT_SUBSCRIPTION_OWNER',
+                    'Only the subscription owner can cancel this subscription'
+                );
+            }
+            if (subscriptionsStore[idx].status === 'Canceled') {
+                throw createMockError(
+                    400,
+                    'BUSINESS_RULE_VIOLATION',
+                    'Subscription is already canceled'
+                );
+            }
+            const canceled = {
+                ...subscriptionsStore[idx],
+                status: 'Canceled',
+                canceledAt: MOCK_REFERENCE_DATE,
+                currentMonthExpectedILS: 0
+            };
+            subscriptionsStore[idx] = canceled;
+            return {
+                success: true,
+                data: structuredClone(canceled)
+            };
+        }
+
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock PATCH endpoint not found');
+    },
+
+    async delete(url) {
+        await delay();
+
+        const participantMatch = url.match(
+            /^\/subscriptions\/([^/]+)\/participants\/([^/]+)$/
+        );
+
+        if (participantMatch) {
+            return removeMockParticipant(
+                participantMatch[1],
+                decodeURIComponent(participantMatch[2])
+            );
+        }
+
+        const subIdMatch = url.match(/^\/subscriptions\/([^/]+)$/);
+        if (subIdMatch) {
+            const idx = subscriptionsStore.findIndex((s) => s._id === subIdMatch[1]);
+            if (idx === -1) {
+                throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+            }
+            if (!subscriptionsStore[idx].isOwner) {
+                throw createMockError(
+                    403,
+                    'NOT_SUBSCRIPTION_OWNER',
+                    'Only the subscription owner can delete this subscription'
+                );
+            }
+            subscriptionsStore.splice(idx, 1);
+            return {
+                success: true,
+                message: 'המנוי נמחק בהצלחה'
+            };
+        }
+
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock DELETE endpoint not found');
+    }
+};
+
 const mockClient = {
     async request(config = {}) {
         const method = (config.method || 'GET').toUpperCase();
@@ -914,259 +1815,21 @@ const mockClient = {
         }
 
         // --- Subscriptions routes ---
-        if (method === 'GET' && url === '/subscriptions') {
-            const simState = getSimulatedSubState();
-            if (simState === 'error') {
-                throw createApiError(500, 'INTERNAL_SERVER_ERROR', 'אירעה שגיאה בטעינת רשימת המנויים (הדמיית שרת)');
+        if (url === '/subscriptions' || url.startsWith('/subscriptions/')) {
+            switch (method) {
+                case 'GET':
+                    return subscriptionHandlers.get(url, config);
+                case 'POST':
+                    return subscriptionHandlers.post(url, body);
+                case 'PUT':
+                    return subscriptionHandlers.put(url, body);
+                case 'PATCH':
+                    return subscriptionHandlers.patch(url, body);
+                case 'DELETE':
+                    return subscriptionHandlers.delete(url);
+                default:
+                    throw createApiError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
             }
-            if (simState === 'empty') {
-                return {
-                    success: true,
-                    data: { subscriptions: [] },
-                    meta: {
-                        summary: {
-                            totalExpectedILS: 0,
-                            exchangeRateUSDToILS: MOCK_EXCHANGE_RATE_USD_TO_ILS,
-                            counts: { active: 0, trial: 0, introductory: 0, canceled: 0, shared: 0 },
-                        },
-                    },
-                };
-            }
-
-            const store = getSubscriptionsStore();
-            for (const sub of store) {
-                recalculateSubscriptionDerivedFields(sub);
-            }
-
-            let filtered = [...store];
-            if (params.status) {
-                filtered = filtered.filter((s) => s.status === params.status);
-            }
-            if (params.category) {
-                filtered = filtered.filter((s) => s.category === params.category);
-            }
-            if (params.search) {
-                const q = String(params.search).toLowerCase();
-                filtered = filtered.filter(
-                    (s) =>
-                        s.name.toLowerCase().includes(q) ||
-                        (s.notes && s.notes.toLowerCase().includes(q))
-                );
-            }
-
-            return {
-                success: true,
-                data: {
-                    subscriptions: filtered.map(stripListOnlyFields),
-                },
-                meta: {
-                    summary: buildSubscriptionsSummary(store),
-                },
-            };
-        }
-
-        if (method === 'GET' && /^\/subscriptions\/[^/]+$/.test(url)) {
-            const id = url.split('/')[2];
-            const store = getSubscriptionsStore();
-            const sub = store.find((item) => item._id === id);
-            if (!sub) {
-                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
-            }
-            recalculateSubscriptionDerivedFields(sub);
-            return {
-                success: true,
-                data: clone(sub),
-            };
-        }
-
-        if (method === 'POST' && url === '/subscriptions') {
-            if (!body.name || !String(body.name).trim()) {
-                throw createApiError(400, 'VALIDATION_ERROR', 'שם המנוי הוא שדה חובה', [
-                    { field: 'name', message: 'Subscription name is required' },
-                ]);
-            }
-            const parsedPrice = Number(body.price);
-            if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-                throw createApiError(400, 'VALIDATION_ERROR', 'מחיר המנוי חייב להיות מספר אי-שלילי', [
-                    { field: 'price', message: 'Price must be non-negative' },
-                ]);
-            }
-
-            const { error: offerError, offer: normalizedOffer } = normalizeOfferInput(
-                body.offer,
-                body.originalBillingDate
-            );
-            if (offerError) {
-                throw offerError;
-            }
-
-            let status = 'Active';
-            if (normalizedOffer?.type === 'freeTrial') status = 'Trial';
-            if (normalizedOffer?.type === 'introductoryPrice') status = 'Introductory';
-
-            const frequency = body.frequency || 'monthly';
-            const installmentsCount =
-                frequency === 'yearly' ? Math.max(1, Number(body.installmentsCount) || 1) : 1;
-
-            const newSub = {
-                _id: `674f2${Date.now().toString(16)}`,
-                name: String(body.name).trim(),
-                category: body.category || 'Other',
-                price: Number(parsedPrice.toFixed(2)),
-                currency: body.currency || 'ILS',
-                frequency,
-                installmentsCount,
-                status,
-                offer: normalizedOffer,
-                originalBillingDate: body.originalBillingDate || MOCK_REFERENCE_DATE.toISOString(),
-                nextBillingDate:
-                    normalizedOffer?.type === 'freeTrial'
-                        ? normalizedOffer.endDate
-                        : computeNextBillingDateFromOriginal(body.originalBillingDate, frequency),
-                isShared: false,
-                isOwner: true,
-                totalActivePrice: Number(parsedPrice.toFixed(2)),
-                personalShare: Number(parsedPrice.toFixed(2)),
-                currentMonthExpectedILS: 0,
-                notes: body.notes || '',
-                participants: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-            };
-
-            recalculateSubscriptionDerivedFields(newSub);
-            const store = getSubscriptionsStore();
-            store.unshift(newSub);
-
-            return {
-                success: true,
-                data: clone(newSub),
-            };
-        }
-
-        if (method === 'PUT' && /^\/subscriptions\/[^/]+$/.test(url)) {
-            const id = url.split('/')[2];
-            const store = getSubscriptionsStore();
-            const sub = store.find((item) => item._id === id);
-            if (!sub) {
-                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
-            }
-            if (!sub.isOwner) {
-                throw createApiError(403, 'NOT_SUBSCRIPTION_OWNER', 'רק בעל המנוי רשאי לערוך מנוי משותף');
-            }
-
-            if (body.name !== undefined) {
-                if (!String(body.name).trim()) {
-                    throw createApiError(400, 'VALIDATION_ERROR', 'שם המנוי הוא שדה חובה', [
-                        { field: 'name', message: 'Subscription name is required' },
-                    ]);
-                }
-                sub.name = String(body.name).trim();
-            }
-            if (body.category !== undefined) sub.category = body.category;
-            if (body.price !== undefined) {
-                const parsedPrice = Number(body.price);
-                if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-                    throw createApiError(400, 'VALIDATION_ERROR', 'מחיר המנוי חייב להיות מספר אי-שלילי', [
-                        { field: 'price', message: 'Price must be non-negative' },
-                    ]);
-                }
-                sub.price = Number(parsedPrice.toFixed(2));
-            }
-            if (body.currency !== undefined) sub.currency = body.currency;
-            if (body.frequency !== undefined) {
-                sub.frequency = body.frequency;
-                if (body.frequency !== 'yearly') sub.installmentsCount = 1;
-            }
-            if (body.installmentsCount !== undefined) {
-                sub.installmentsCount =
-                    sub.frequency === 'yearly' ? Math.max(1, Number(body.installmentsCount) || 1) : 1;
-            }
-            if (body.originalBillingDate !== undefined) {
-                sub.originalBillingDate = body.originalBillingDate;
-                if (sub.status !== 'Canceled') {
-                    sub.nextBillingDate = computeNextBillingDateFromOriginal(
-                        sub.originalBillingDate,
-                        sub.frequency
-                    );
-                }
-            }
-            if (body.notes !== undefined) sub.notes = body.notes;
-
-            if (body.offer !== undefined) {
-                const { error: offerError, offer: normalizedOffer } = normalizeOfferInput(
-                    body.offer,
-                    sub.originalBillingDate
-                );
-                if (offerError) {
-                    throw offerError;
-                }
-                sub.offer = normalizedOffer;
-                if (sub.status !== 'Canceled') {
-                    if (normalizedOffer?.type === 'freeTrial') {
-                        sub.status = 'Trial';
-                    } else if (normalizedOffer?.type === 'introductoryPrice') {
-                        sub.status = 'Introductory';
-                    } else {
-                        sub.status = 'Active';
-                        sub.nextBillingDate = computeNextBillingDateFromOriginal(
-                            sub.originalBillingDate,
-                            sub.frequency
-                        );
-                    }
-                }
-            }
-
-            sub.updatedAt = new Date().toISOString();
-            recalculateSubscriptionDerivedFields(sub);
-
-            return {
-                success: true,
-                data: clone(sub),
-            };
-        }
-
-        if (method === 'PATCH' && /^\/subscriptions\/[^/]+\/cancel$/.test(url)) {
-            const id = url.split('/')[2];
-            const store = getSubscriptionsStore();
-            const sub = store.find((item) => item._id === id);
-            if (!sub) {
-                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
-            }
-            if (!sub.isOwner) {
-                throw createApiError(403, 'NOT_SUBSCRIPTION_OWNER', 'רק בעל המנוי רשאי לבטל מנוי משותף');
-            }
-            if (sub.status === 'Canceled') {
-                throw createApiError(409, 'SUBSCRIPTION_ALREADY_CANCELED', 'המנוי כבר בוטל בעבר');
-            }
-
-            sub.status = 'Canceled';
-            sub.nextBillingDate = null;
-            sub.currentMonthExpectedILS = 0;
-            sub.updatedAt = new Date().toISOString();
-
-            return {
-                success: true,
-                data: clone(sub),
-            };
-        }
-
-        if (method === 'DELETE' && /^\/subscriptions\/[^/]+$/.test(url)) {
-            const id = url.split('/')[2];
-            const store = getSubscriptionsStore();
-            const index = store.findIndex((item) => item._id === id);
-            if (index === -1) {
-                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
-            }
-            if (!store[index].isOwner) {
-                throw createApiError(403, 'NOT_SUBSCRIPTION_OWNER', 'רק בעל המנוי רשאי למחוק מנוי משותף');
-            }
-
-            store.splice(index, 1);
-            return {
-                success: true,
-                message: 'המנוי נמחק בהצלחה',
-            };
         }
 
         // --- Products routes ---
