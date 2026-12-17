@@ -1,4 +1,6 @@
 import {
+    mockUserResponse,
+    mockAuthResponse,
     MOCK_REFERENCE_DATE,
     MOCK_EXCHANGE_RATE,
     MOCK_CURRENT_USER_ID,
@@ -8,10 +10,380 @@ import {
     computeMockSubscriptionsSummary,
     mockProductsResponse,
     mockNotificationsResponse,
-    mockUserResponse
 } from './mockData.js';
+import { TOKEN_STORAGE_KEY } from '../constants/auth.constants.js';
+import {
+    MAX_PRODUCT_DOCUMENTS,
+    MAX_FILE_SIZE_BYTES,
+    ALLOWED_DOCUMENT_MIME_TYPES,
+    ALLOWED_IMAGE_MIME_TYPES,
+} from '../constants/product.constants.js';
+import { calculateWarrantyEndDateFromDuration } from '../utils/products.utils.js';
+
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function createApiError(status, code, message, details = []) {
+    return {
+        success: false,
+        status,
+        error: {
+            code,
+            message,
+            details,
+        },
+    };
+}
+
+function getEffectiveMockUser() {
+    try {
+        const raw = localStorage.getItem('watchdog_mock_user');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            return { ...clone(mockUserResponse.data.user), ...parsed };
+        }
+    } catch {
+        // ignore storage errors
+    }
+    return clone(mockUserResponse.data.user);
+}
+
+function saveMockUser(user) {
+    try {
+        localStorage.setItem('watchdog_mock_user', JSON.stringify(user));
+    } catch {
+        // ignore storage errors
+    }
+}
+
+
+let inMemoryProdStateOverride = null;
+
+let mockProductsStore = null;
+let mockNotificationsStore = null;
+const mockBlobStore = new Map();
+
+function buildDefaultProductsStore() {
+    return clone(mockProductsResponse.data.products);
+}
+
+function buildDefaultNotificationsStore() {
+    return clone(mockNotificationsResponse.data.notifications);
+}
+
+function getProductsStore() {
+    if (!mockProductsStore) {
+        mockProductsStore = buildDefaultProductsStore();
+    }
+    return mockProductsStore;
+}
+
+function getNotificationsStore() {
+    if (!mockNotificationsStore) {
+        mockNotificationsStore = buildDefaultNotificationsStore();
+    }
+    return mockNotificationsStore;
+}
+
+export function resetMockStore() {
+    resetSubscriptionStore();
+    mockProductsStore = buildDefaultProductsStore();
+    mockNotificationsStore = buildDefaultNotificationsStore();
+    mockBlobStore.clear();
+
+    inMemoryProdStateOverride = null;
+    try {
+        localStorage.removeItem('watchdog_mock_sub_state');
+        localStorage.removeItem('watchdog_mock_prod_state');
+    } catch {
+        // ignore storage errors
+    }
+}
+
+export function setMockProductState(state) {
+    inMemoryProdStateOverride = state ?? null;
+    try {
+        if (!state) {
+            localStorage.removeItem('watchdog_mock_prod_state');
+        } else {
+            localStorage.setItem('watchdog_mock_prod_state', state);
+        }
+    } catch {
+        // ignore storage errors
+    }
+}
+
+function getSimulatedProdState() {
+    if (inMemoryProdStateOverride) {
+        return inMemoryProdStateOverride;
+    }
+    try {
+        return localStorage.getItem('watchdog_mock_prod_state');
+    } catch {
+        return null;
+    }
+}
+
+function getUtcDayStart(value) {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return null;
+    d.setUTCHours(0, 0, 0, 0);
+    return d;
+}
+
+// --- Products Mock Helpers ---
+
+function recalculateProductWarrantyFields(product) {
+    const endDay = getUtcDayStart(product.warrantyEndDate);
+    const refDay = getUtcDayStart(MOCK_REFERENCE_DATE);
+    const days = endDay ? Math.round((endDay.getTime() - refDay.getTime()) / MS_PER_DAY) : 0;
+    product.daysUntilExpiration = days;
+    product.isWarrantyExpired = days < 0;
+    return product;
+}
+
+function formatProductSummary(product) {
+    recalculateProductWarrantyFields(product);
+    const docs = product.documents || [];
+    const productImage = docs.find((doc) => doc.type === 'ProductImage');
+    const copy = clone(product);
+    delete copy.documents;
+    delete copy.updatedAt;
+    return {
+        ...copy,
+        documentsCount: docs.length,
+        thumbnailUrl: productImage ? productImage.filePath : null,
+    };
+}
+
+function createSamplePreviewSvg(title, subtitle) {
+    const safeTitle = String(title || 'WatchDog').replace(/[<>&"]/g, '');
+    const safeSub = String(subtitle || '').replace(/[<>&"]/g, '');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520">
+        <defs>
+            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0f172a"/>
+                <stop offset="100%" stop-color="#1e3a8a"/>
+            </linearGradient>
+        </defs>
+        <rect width="800" height="520" rx="24" fill="url(#bg)"/>
+        <rect x="44" y="44" width="712" height="432" rx="18" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.18)"/>
+        <text x="400" y="235" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="34" font-weight="bold">${safeTitle}</text>
+        <text x="400" y="285" text-anchor="middle" fill="#93c5fd" font-family="Arial, sans-serif" font-size="20">${safeSub}</text>
+        <text x="400" y="340" text-anchor="middle" fill="#cbd5e1" font-family="Arial, sans-serif" font-size="15">WatchDog Document Preview (Mock Mode)</text>
+    </svg>`;
+}
+
+function createMinimalValidPdfBytes(title) {
+    const clean = String(title || 'WatchDog Document').replace(/[^\x20-\x7E]/g, '_');
+    const stream = `BT /F1 18 Tf 50 720 Td (${clean}) Tj 0 -30 Td (WatchDog Digital Receipt & Warranty Vault) Tj ET`;
+    const pdf = `%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length ${stream.length} >> stream
+${stream}
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f${' '}
+0000000009 00000 n${' '}
+0000000058 00000 n${' '}
+0000000115 00000 n${' '}
+0000000241 00000 n${' '}
+0000000340 00000 n${' '}
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+408
+%%EOF`;
+    return new TextEncoder().encode(pdf);
+}
+
+async function parseMockProductMultipart(formData) {
+    const body = {};
+    const files = [];
+
+    for (const [key, value] of formData.entries()) {
+        if (key === 'files' && value && typeof value === 'object' && 'size' in value) {
+            files.push(value);
+        } else {
+            body[key] = value;
+        }
+    }
+
+    return { body, files };
+}
+
+async function validateAndStoreMockDocuments(productId, files = [], rawDocumentTypes) {
+    if (files.length > MAX_PRODUCT_DOCUMENTS) {
+        return {
+            error: createApiError(
+                400,
+                'MAX_FILES_EXCEEDED',
+                `A product can contain up to ${MAX_PRODUCT_DOCUMENTS} documents`
+            ),
+        };
+    }
+
+    let types = rawDocumentTypes;
+    if (typeof types === 'string') {
+        try {
+            types = JSON.parse(types);
+        } catch {
+            return {
+                error: createApiError(400, 'VALIDATION_ERROR', 'Document types must be a valid JSON array'),
+            };
+        }
+    }
+
+    if (types === undefined) {
+        types = files.map(() => 'Receipt');
+    }
+
+    if (!Array.isArray(types) || types.length !== files.length) {
+        return {
+            error: createApiError(400, 'VALIDATION_ERROR', 'Each file must have a valid document type'),
+        };
+    }
+
+    const storedDocs = [];
+
+    for (let i = 0; i < files.length; i += 1) {
+        const file = files[i];
+        const type = types[i];
+
+        if (!['Receipt', 'WarrantyCertificate', 'ProductImage'].includes(type)) {
+            return {
+                error: createApiError(400, 'VALIDATION_ERROR', 'Each file must have a valid document type'),
+            };
+        }
+
+        if (!file || file.size === 0) {
+            return {
+                error: createApiError(400, 'VALIDATION_ERROR', 'Invalid file content'),
+            };
+        }
+
+        if (file.size > MAX_FILE_SIZE_BYTES) {
+            return {
+                error: createApiError(400, 'FILE_TOO_LARGE', 'File size exceeds the allowed limit'),
+            };
+        }
+
+        if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(file.type)) {
+            return {
+                error: createApiError(400, 'INVALID_FILE_TYPE', 'Unsupported or invalid file type'),
+            };
+        }
+
+        if (type === 'ProductImage' && !ALLOWED_IMAGE_MIME_TYPES.includes(file.type)) {
+            return {
+                error: createApiError(400, 'VALIDATION_ERROR', 'Product image must be an image file'),
+            };
+        }
+
+        const docId = `674f4${Date.now().toString(16)}${i}`;
+        const fileName = file.name || `document-${i + 1}`;
+        const filePath = `/api/v1/products/${productId}/documents/${docId}/file`;
+
+        if (typeof file.arrayBuffer === 'function') {
+            const buffer = await file.arrayBuffer();
+            mockBlobStore.set(`${productId}:${docId}`, new Blob([buffer], { type: file.type }));
+        }
+
+        storedDocs.push({
+            _id: docId,
+            fileName,
+            filePath,
+            mimeType: file.type,
+            type,
+            uploadedAt: new Date().toISOString(),
+        });
+    }
+
+    return { error: null, documents: storedDocs };
+}
+
+function resolveMockWarrantyEndDate(body, purchaseDateIso) {
+    const hasEndDate = body.warrantyEndDate !== undefined && body.warrantyEndDate !== null && body.warrantyEndDate !== '';
+    const hasDurationValue =
+        body.warrantyDurationValue !== undefined &&
+        body.warrantyDurationValue !== null &&
+        body.warrantyDurationValue !== '';
+    const hasDurationUnit =
+        body.warrantyDurationUnit !== undefined &&
+        body.warrantyDurationUnit !== null &&
+        body.warrantyDurationUnit !== '';
+
+    if (hasEndDate && (hasDurationValue || hasDurationUnit)) {
+        return {
+            error: createApiError(
+                400,
+                'VALIDATION_ERROR',
+                'Provide either a warranty end date or a warranty duration'
+            ),
+        };
+    }
+
+    if (hasEndDate) {
+        const parsedEnd = getUtcDayStart(body.warrantyEndDate);
+        if (!parsedEnd) {
+            return {
+                error: createApiError(400, 'VALIDATION_ERROR', 'warrantyEndDate must be a valid ISO date'),
+            };
+        }
+        if (parsedEnd.getTime() < new Date(purchaseDateIso).getTime()) {
+            return {
+                error: createApiError(400, 'VALIDATION_ERROR', 'Warranty end date cannot precede purchase date'),
+            };
+        }
+        return { error: null, warrantyEndDate: parsedEnd.toISOString() };
+    }
+
+    if (hasDurationValue || hasDurationUnit) {
+        const val = Number(body.warrantyDurationValue);
+        if (!Number.isSafeInteger(val) || val <= 0) {
+            return {
+                error: createApiError(
+                    400,
+                    'VALIDATION_ERROR',
+                    'Warranty duration must be a positive integer'
+                ),
+            };
+        }
+        if (!['months', 'years'].includes(body.warrantyDurationUnit)) {
+            return {
+                error: createApiError(
+                    400,
+                    'VALIDATION_ERROR',
+                    'Warranty duration unit must be months or years'
+                ),
+            };
+        }
+
+        const calculated = calculateWarrantyEndDateFromDuration(
+            purchaseDateIso,
+            val,
+            body.warrantyDurationUnit
+        );
+
+        if (!calculated) {
+            return {
+                error: createApiError(400, 'VALIDATION_ERROR', 'Warranty duration is out of range'),
+            };
+        }
+
+        return { error: null, warrantyEndDate: calculated.toISOString() };
+    }
+
+    return {
+        error: createApiError(422, 'WARRANTY_REQUIRED', 'Warranty information is required'),
+    };
+}
+
 const MOCK_SUB_STATE_KEY = 'watchdog_mock_sub_state';
 
 const VALID_CATEGORIES = [
@@ -59,7 +431,7 @@ const toValidDate = (value, fieldName = 'date') => {
     return parsed;
 };
 
-const getUtcDayStart = (date) =>
+const getSubscriptionUtcDayStart = (date) =>
     new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 
 /**
@@ -118,10 +490,10 @@ const computeInitialNextBillingDate = (
     frequency,
     referenceDate = MOCK_REFERENCE_DATE
 ) => {
-    const anchorDayStart = getUtcDayStart(
+    const anchorDayStart = getSubscriptionUtcDayStart(
         toValidDate(originalBillingDate, 'originalBillingDate')
     );
-    const todayDayStart = getUtcDayStart(toValidDate(referenceDate, 'referenceDate'));
+    const todayDayStart = getSubscriptionUtcDayStart(toValidDate(referenceDate, 'referenceDate'));
 
     if (anchorDayStart.getTime() > todayDayStart.getTime()) {
         return anchorDayStart;
@@ -189,11 +561,11 @@ const countOccurrencesInCurrentMonth = (subscription, frequency, referenceDate) 
     const monthEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
 
     if (frequency === 'daily') {
-        const start = getUtcDayStart(
+        const start = getSubscriptionUtcDayStart(
             new Date(
                 Math.max(
                     monthStart.getTime(),
-                    getUtcDayStart(new Date(subscription.originalBillingDate)).getTime()
+                    getSubscriptionUtcDayStart(new Date(subscription.originalBillingDate)).getTime()
                 )
             )
         );
@@ -205,8 +577,8 @@ const countOccurrencesInCurrentMonth = (subscription, frequency, referenceDate) 
     }
 
     if (frequency === 'weekly') {
-        let cursor = getUtcDayStart(new Date(subscription.nextBillingDate));
-        const originalStart = getUtcDayStart(new Date(subscription.originalBillingDate));
+        let cursor = getSubscriptionUtcDayStart(new Date(subscription.nextBillingDate));
+        const originalStart = getSubscriptionUtcDayStart(new Date(subscription.originalBillingDate));
 
         while (cursor.getTime() - 7 * MS_PER_DAY >= monthStart.getTime()) {
             const prev = new Date(cursor.getTime() - 7 * MS_PER_DAY);
@@ -593,8 +965,8 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
     let nextBillingDate = existing?.nextBillingDate;
     if (shouldRecomputeBilling) {
         if (status === 'Trial' && normalizedOffer?.endDate) {
-            const trialEndDay = getUtcDayStart(new Date(normalizedOffer.endDate));
-            const todayDay = getUtcDayStart(referenceNow);
+            const trialEndDay = getSubscriptionUtcDayStart(new Date(normalizedOffer.endDate));
+            const todayDay = getSubscriptionUtcDayStart(referenceNow);
             nextBillingDate = (
                 trialEndDay.getTime() > todayDay.getTime()
                     ? trialEndDay
@@ -687,18 +1059,12 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
     };
 };
 
-export const resetMockStore = () => {
+const resetSubscriptionStore = () => {
     subscriptionsStore = structuredClone([...mockSubscriptionDetails, mockPendingSubscription]);
     mockSubscriptionState = 'populated';
     if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(MOCK_SUB_STATE_KEY);
     }
-};
-
-const staticGetResponses = {
-    '/products': mockProductsResponse,
-    '/notifications': mockNotificationsResponse,
-    '/users/me': mockUserResponse
 };
 
 const addMockParticipants = (id, emails) => {
@@ -1052,7 +1418,7 @@ const updateMockPaymentStatus = (id, paymentStatus) => {
     };
 };
 
-const mockClient = {
+const subscriptionHandlers = {
     async get(url, config = {}) {
         await delay();
 
@@ -1136,38 +1502,10 @@ const mockClient = {
             };
         }
 
-        if (!Object.hasOwn(staticGetResponses, url)) {
-            throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock endpoint not found');
-        }
-
-        return structuredClone(staticGetResponses[url]);
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock endpoint not found');
     },
 
     async post(url, payload) {
-        if (url === '/auth/login') {
-            await delay();
-
-            const user = mockUserResponse.data.user;
-
-            if (
-                payload?.email?.trim().toLowerCase() !== user.email ||
-                payload?.password !== 'Password123!'
-            ) {
-                throw createMockError(
-                    401,
-                    'INVALID_CREDENTIALS',
-                    'Invalid email or password'
-                );
-            }
-
-            return {
-                success: true,
-                data: {
-                    token: 'mock-development-token',
-                    user: structuredClone(user)
-                }
-            };
-        }
         await delay();
 
         const participantsMatch = url.match(
@@ -1324,6 +1662,524 @@ const mockClient = {
 
         throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock DELETE endpoint not found');
     }
+};
+
+const mockClient = {
+    async request(config = {}) {
+        const method = (config.method || 'GET').toUpperCase();
+        const url = config.url || '';
+        const body = config.data || {};
+        const params = config.params || {};
+
+        await new Promise((resolve) => setTimeout(resolve, 120));
+
+        const requireAuth = () => {
+            const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+            if (!token) {
+                throw createApiError(401, 'UNAUTHORIZED', 'נדרש טוקן אימות');
+            }
+        };
+
+        // --- Auth routes ---
+        if (method === 'POST' && url === '/auth/login') {
+            if (!body.email || !body.password) {
+                throw createApiError(400, 'VALIDATION_ERROR', 'נא להזין אימייל וסיסמה', [
+                    { field: 'email', message: 'Email and password are required' },
+                ]);
+            }
+            if (body.password === 'wrongpassword') {
+                throw createApiError(401, 'INVALID_CREDENTIALS', 'אימייל או סיסמה שגויים');
+            }
+            const user = { ...getEffectiveMockUser(), email: body.email };
+            saveMockUser(user);
+            return {
+                success: true,
+                data: { token: mockAuthResponse.data.token, user },
+                meta: {},
+            };
+        }
+
+        if (method === 'POST' && url === '/auth/register') {
+            if (body.email === 'taken@example.com') {
+                throw createApiError(409, 'EMAIL_ALREADY_EXISTS', 'כתובת האימייל כבר קיימת במערכת', [
+                    { field: 'email', message: 'Email already exists' },
+                ]);
+            }
+            const user = {
+                ...clone(mockUserResponse.data.user),
+                name: body.name || 'משתמש חדש',
+                email: body.email || 'user@example.com',
+                pendingEmail: null,
+            };
+            saveMockUser(user);
+            return {
+                success: true,
+                data: { token: mockAuthResponse.data.token, user },
+                meta: {},
+            };
+        }
+
+        if (method === 'POST' && url === '/auth/forgot-password') {
+            return {
+                success: true,
+                data: {
+                    message: 'אם קיים חשבון המשויך לכתובת שהוזנה, נשלח אליו קישור לאיפוס סיסמה.',
+                },
+                meta: {},
+            };
+        }
+
+        if (method === 'POST' && url === '/auth/reset-password') {
+            if (!body.token || body.token === 'invalid-token') {
+                throw createApiError(400, 'INVALID_OR_EXPIRED_TOKEN', 'הקישור לאיפוס הסיסמה אינו תקין או שפג תוקפו');
+            }
+            return {
+                success: true,
+                data: { message: 'הסיסמה אופסה בהצלחה' },
+                meta: {},
+            };
+        }
+
+        // --- User & Profile routes ---
+        if (method === 'GET' && url === '/users/me') {
+            requireAuth();
+            return {
+                success: true,
+                data: { user: getEffectiveMockUser() },
+                meta: {},
+            };
+        }
+
+        if (method === 'PATCH' && url === '/users/me') {
+            requireAuth();
+            const current = getEffectiveMockUser();
+            const updated = {
+                ...current,
+                ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+                ...(body.emailNotificationsEnabled !== undefined
+                    ? { emailNotificationsEnabled: Boolean(body.emailNotificationsEnabled) }
+                    : {}),
+                updatedAt: new Date().toISOString(),
+            };
+            saveMockUser(updated);
+            return {
+                success: true,
+                data: { user: updated },
+                meta: {},
+            };
+        }
+
+        if (method === 'PATCH' && url === '/users/me/password') {
+            requireAuth();
+            if (body.currentPassword === 'wrongpassword') {
+                throw createApiError(401, 'INVALID_CREDENTIALS', 'הסיסמה הנוכחית שגויה');
+            }
+            return {
+                success: true,
+                data: { message: 'הסיסמה עודכנה בהצלחה' },
+                meta: {},
+            };
+        }
+
+        if (method === 'POST' && url === '/users/me/email-change') {
+            requireAuth();
+            if (body.currentPassword === 'wrongpassword') {
+                throw createApiError(401, 'INVALID_CREDENTIALS', 'הסיסמה הנוכחית שגויה');
+            }
+            if (body.newEmail === 'taken@example.com') {
+                throw createApiError(409, 'EMAIL_ALREADY_EXISTS', 'כתובת האימייל החדשה כבר בשימוש');
+            }
+            const current = getEffectiveMockUser();
+            const updated = { ...current, pendingEmail: body.newEmail };
+            saveMockUser(updated);
+            return {
+                success: true,
+                data: { pendingEmail: body.newEmail },
+                meta: {},
+            };
+        }
+
+        if (method === 'POST' && url === '/users/verify-email-change') {
+            if (!body.token || body.token === 'invalid-token') {
+                throw createApiError(400, 'INVALID_OR_EXPIRED_TOKEN', 'קישור האימות אינו תקין או שפג תוקפו');
+            }
+            const current = getEffectiveMockUser();
+            const nextEmail = current.pendingEmail || 'verified@example.com';
+            const updated = { ...current, email: nextEmail, pendingEmail: null };
+            saveMockUser(updated);
+            return {
+                success: true,
+                data: { email: nextEmail },
+                meta: {},
+            };
+        }
+
+        // --- Subscriptions routes ---
+        if (url === '/subscriptions' || url.startsWith('/subscriptions/')) {
+            switch (method) {
+                case 'GET':
+                    return subscriptionHandlers.get(url, config);
+                case 'POST':
+                    return subscriptionHandlers.post(url, body);
+                case 'PUT':
+                    return subscriptionHandlers.put(url, body);
+                case 'PATCH':
+                    return subscriptionHandlers.patch(url, body);
+                case 'DELETE':
+                    return subscriptionHandlers.delete(url);
+                default:
+                    throw createApiError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+            }
+        }
+
+        // --- Products routes ---
+        if (method === 'GET' && url === '/products') {
+            const simState = getSimulatedProdState();
+            if (simState === 'error') {
+                throw createApiError(500, 'INTERNAL_SERVER_ERROR', 'אירעה שגיאה בטעינת רשימת המוצרים (הדמיית שרת)');
+            }
+            if (simState === 'empty') {
+                return {
+                    success: true,
+                    data: { products: [] },
+                };
+            }
+
+            const store = getProductsStore();
+            return {
+                success: true,
+                data: {
+                    products: store.map(formatProductSummary),
+                },
+            };
+        }
+
+        if (method === 'GET' && /^\/products\/[^/]+$/.test(url)) {
+            const id = url.split('/')[2];
+            const store = getProductsStore();
+            const product = store.find((item) => item._id === id);
+            if (!product) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Product not found');
+            }
+            recalculateProductWarrantyFields(product);
+            return {
+                success: true,
+                data: { product: clone(product) },
+            };
+        }
+
+        if (method === 'POST' && url === '/products') {
+            const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+            const parsed = isFormData
+                ? await parseMockProductMultipart(body)
+                : { body, files: [] };
+
+            const payload = parsed.body || {};
+            const name = payload.name ? String(payload.name).trim() : '';
+            if (!name) {
+                throw createApiError(400, 'VALIDATION_ERROR', 'name is required', [
+                    { field: 'name', message: 'name is required' },
+                ]);
+            }
+
+            const parsedPurchaseDate = getUtcDayStart(payload.purchaseDate);
+            if (!parsedPurchaseDate) {
+                throw createApiError(400, 'VALIDATION_ERROR', 'purchaseDate must be a valid ISO date', [
+                    { field: 'purchaseDate', message: 'purchaseDate must be a valid ISO date' },
+                ]);
+            }
+
+            const purchaseDateIso = parsedPurchaseDate.toISOString();
+            const warrantyResult = resolveMockWarrantyEndDate(payload, purchaseDateIso);
+            if (warrantyResult.error) {
+                throw warrantyResult.error;
+            }
+
+            const productId = `674f3${Date.now().toString(16)}`;
+            const docResult = await validateAndStoreMockDocuments(
+                productId,
+                parsed.files,
+                payload.documentTypes
+            );
+            if (docResult.error) {
+                throw docResult.error;
+            }
+
+            const nowIso = new Date().toISOString();
+            const newProduct = recalculateProductWarrantyFields({
+                _id: productId,
+                userId: '674f1a2b3c4d5e6f7a8b9c01',
+                name,
+                purchaseDate: purchaseDateIso,
+                warrantyEndDate: warrantyResult.warrantyEndDate,
+                storeName: payload.storeName ? String(payload.storeName).trim() : null,
+                notes: payload.notes ? String(payload.notes).trim() : null,
+                documents: docResult.documents,
+                createdAt: nowIso,
+                updatedAt: nowIso,
+            });
+
+            const store = getProductsStore();
+            store.unshift(newProduct);
+
+            return {
+                success: true,
+                data: { product: clone(newProduct) },
+            };
+        }
+
+        if (method === 'PUT' && /^\/products\/[^/]+$/.test(url)) {
+            const id = url.split('/')[2];
+            const store = getProductsStore();
+            const product = store.find((item) => item._id === id);
+            if (!product) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Product not found');
+            }
+
+            const updates = {};
+
+            if (Object.hasOwn(body, 'name')) {
+                const name = body.name ? String(body.name).trim() : '';
+                if (!name) {
+                    throw createApiError(400, 'VALIDATION_ERROR', 'name is required', [
+                        { field: 'name', message: 'name is required' },
+                    ]);
+                }
+                updates.name = name;
+            }
+
+            if (Object.hasOwn(body, 'purchaseDate')) {
+                const parsedPurchase = getUtcDayStart(body.purchaseDate);
+                if (!parsedPurchase) {
+                    throw createApiError(400, 'VALIDATION_ERROR', 'purchaseDate must be a valid ISO date');
+                }
+                updates.purchaseDate = parsedPurchase.toISOString();
+            }
+
+            if (Object.hasOwn(body, 'storeName')) {
+                updates.storeName = body.storeName ? String(body.storeName).trim() : null;
+            }
+
+            if (Object.hasOwn(body, 'notes')) {
+                updates.notes = body.notes ? String(body.notes).trim() : null;
+            }
+
+            const effectivePurchaseDate = updates.purchaseDate ?? product.purchaseDate;
+            const hasWarrantyField =
+                Object.hasOwn(body, 'warrantyEndDate') ||
+                Object.hasOwn(body, 'warrantyDurationValue') ||
+                Object.hasOwn(body, 'warrantyDurationUnit');
+
+            if (hasWarrantyField) {
+                const warrantyResult = resolveMockWarrantyEndDate(body, effectivePurchaseDate);
+                if (warrantyResult.error) {
+                    throw warrantyResult.error;
+                }
+                updates.warrantyEndDate = warrantyResult.warrantyEndDate;
+            } else if (
+                new Date(product.warrantyEndDate).getTime() < new Date(effectivePurchaseDate).getTime()
+            ) {
+                throw createApiError(
+                    400,
+                    'VALIDATION_ERROR',
+                    'Warranty end date cannot precede purchase date'
+                );
+            }
+
+            if (Object.keys(updates).length === 0) {
+                throw createApiError(400, 'VALIDATION_ERROR', 'No valid fields to update');
+            }
+
+            Object.assign(product, updates, { updatedAt: new Date().toISOString() });
+            recalculateProductWarrantyFields(product);
+
+            return {
+                success: true,
+                data: { product: clone(product) },
+            };
+        }
+
+        if (method === 'POST' && /^\/products\/[^/]+\/documents$/.test(url)) {
+            const id = url.split('/')[2];
+            const store = getProductsStore();
+            const product = store.find((item) => item._id === id);
+            if (!product) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Product not found');
+            }
+
+            const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+            const parsed = isFormData
+                ? await parseMockProductMultipart(body)
+                : { body, files: [] };
+
+            if (parsed.files.length === 0) {
+                throw createApiError(400, 'VALIDATION_ERROR', 'At least one file is required');
+            }
+
+            if ((product.documents?.length || 0) + parsed.files.length > MAX_PRODUCT_DOCUMENTS) {
+                throw createApiError(
+                    400,
+                    'MAX_FILES_EXCEEDED',
+                    `A product can contain up to ${MAX_PRODUCT_DOCUMENTS} documents`
+                );
+            }
+
+            const docResult = await validateAndStoreMockDocuments(
+                id,
+                parsed.files,
+                parsed.body?.documentTypes
+            );
+            if (docResult.error) {
+                throw docResult.error;
+            }
+
+            product.documents = [...(product.documents || []), ...docResult.documents];
+            product.updatedAt = new Date().toISOString();
+            recalculateProductWarrantyFields(product);
+
+            return {
+                success: true,
+                data: { product: clone(product) },
+            };
+        }
+
+        if (method === 'DELETE' && /^\/products\/[^/]+\/documents\/[^/]+$/.test(url)) {
+            const parts = url.split('/');
+            const productId = parts[2];
+            const docId = parts[4];
+            const store = getProductsStore();
+            const product = store.find((item) => item._id === productId);
+            if (!product) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Product not found');
+            }
+
+            const docIndex = (product.documents || []).findIndex((d) => d._id === docId);
+            if (docIndex === -1) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Product or document not found');
+            }
+
+            product.documents.splice(docIndex, 1);
+            mockBlobStore.delete(`${productId}:${docId}`);
+            product.updatedAt = new Date().toISOString();
+            recalculateProductWarrantyFields(product);
+
+            return {
+                success: true,
+                data: { product: clone(product) },
+            };
+        }
+
+        if (method === 'DELETE' && /^\/products\/[^/]+$/.test(url)) {
+            const id = url.split('/')[2];
+            const store = getProductsStore();
+            const index = store.findIndex((item) => item._id === id);
+            if (index === -1) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Product not found');
+            }
+
+            const [removed] = store.splice(index, 1);
+            for (const doc of removed.documents || []) {
+                mockBlobStore.delete(`${id}:${doc._id}`);
+            }
+
+            return {
+                success: true,
+                message: 'Product deleted successfully',
+            };
+        }
+
+        if (method === 'GET' && /^\/products\/[^/]+\/documents\/[^/]+\/file$/.test(url)) {
+            const parts = url.split('/');
+            const productId = parts[2];
+            const docId = parts[4];
+            const store = getProductsStore();
+            const product = store.find((item) => item._id === productId);
+            if (!product) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Product not found');
+            }
+
+            const doc = (product.documents || []).find((d) => d._id === docId);
+            if (!doc) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Document not found');
+            }
+
+            const storedBlob = mockBlobStore.get(`${productId}:${docId}`);
+            if (storedBlob) {
+                return storedBlob;
+            }
+
+            if (doc.mimeType === 'application/pdf') {
+                const pdfBytes = createMinimalValidPdfBytes(`${product.name} - ${doc.fileName}`);
+                return new Blob([pdfBytes], { type: 'application/pdf' });
+            }
+
+            const svg = createSamplePreviewSvg(product.name, doc.fileName);
+            return new Blob([svg], { type: 'image/svg+xml' });
+        }
+
+        // --- Notifications routes ---
+        if (method === 'GET' && url === '/notifications') {
+            const store = getNotificationsStore();
+            return {
+                success: true,
+                data: {
+                    notifications: clone(store),
+                },
+                meta: {
+                    totalCount: store.length,
+                },
+            };
+        }
+
+        if (method === 'DELETE' && /^\/notifications\/[^/]+$/.test(url)) {
+            const id = url.split('/')[2];
+            const store = getNotificationsStore();
+            const index = store.findIndex((item) => item._id === id);
+            if (index === -1) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Notification not found');
+            }
+            store.splice(index, 1);
+            return {
+                success: true,
+                message: 'ההתראה נמחקה',
+            };
+        }
+
+        if (method === 'DELETE' && url === '/notifications') {
+            const store = getNotificationsStore();
+            const deletedCount = store.length;
+            store.splice(0, store.length);
+            return {
+                success: true,
+                message: 'כל ההתראות נמחקו',
+                data: {
+                    deletedCount,
+                },
+            };
+        }
+
+        throw createApiError(404, 'RESOURCE_NOT_FOUND', `הנתיב ${method} ${url} לא נמצא`);
+    },
+
+    get(url, config = {}) {
+        return this.request({ ...config, method: 'GET', url });
+    },
+
+    post(url, data, config = {}) {
+        return this.request({ ...config, method: 'POST', url, data });
+    },
+
+    put(url, data, config = {}) {
+        return this.request({ ...config, method: 'PUT', url, data });
+    },
+
+    patch(url, data, config = {}) {
+        return this.request({ ...config, method: 'PATCH', url, data });
+    },
+
+    delete(url, config = {}) {
+        return this.request({ ...config, method: 'DELETE', url });
+    },
 };
 
 export default mockClient;

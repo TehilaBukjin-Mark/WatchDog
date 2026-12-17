@@ -339,26 +339,120 @@ export const mockSubscriptionsResponse = {
     }
 };
 
+export const mockUserResponse = {
+    success: true,
+    data: {
+        user: {
+            _id: MOCK_CURRENT_USER_ID,
+            name: 'Ayala Biton',
+            email: 'ayala@example.com',
+            pendingEmail: null,
+            emailNotificationsEnabled: true,
+            createdAt: '2026-01-10T08:00:00.000Z',
+            updatedAt: '2026-12-01T12:00:00.000Z',
+        },
+    },
+    meta: {},
+};
+
+export const mockAuthResponse = {
+    success: true,
+    data: {
+        token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.mock-watchdog-token',
+        user: mockUserResponse.data.user,
+    },
+    meta: {},
+};
+
 export const mockProductsResponse = {
     success: true,
     data: {
         products: [
             {
-                _id: '674f30001122334455667799',
-                userId: MOCK_CURRENT_USER_ID,
-                name: 'DeLonghi Coffee Machine',
-                purchaseDate: '2025-12-10T00:00:00.000Z',
-                warrantyEndDate: '2027-12-10T00:00:00.000Z',
+                _id: '674f30001122334455667701',
+                userId: '674f1a2b3c4d5e6f7a8b9c01',
+                name: 'MacBook Pro 14"',
+                purchaseDate: '2025-12-28T00:00:00.000Z',
+                warrantyEndDate: '2026-12-28T00:00:00.000Z',
+                storeName: 'iDigital',
+                notes: 'מחשב עבודה ראשי - אחריות יבואן רשמי',
+                documentsCount: 2,
+                thumbnailUrl: '/api/v1/products/674f30001122334455667701/documents/674f40001122334455667701/file',
+                daysUntilExpiration: 13,
                 isWarrantyExpired: false,
-                daysUntilExpiration: 372,
+                documents: [
+                    {
+                        _id: '674f40001122334455667701',
+                        fileName: 'macbook-pro-14.png',
+                        filePath: '/api/v1/products/674f30001122334455667701/documents/674f40001122334455667701/file',
+                        mimeType: 'image/png',
+                        type: 'ProductImage',
+                        uploadedAt: '2025-12-28T10:15:00.000Z',
+                    },
+                    {
+                        _id: '674f40001122334455667702',
+                        fileName: 'idigital-receipt-macbook.pdf',
+                        filePath: '/api/v1/products/674f30001122334455667701/documents/674f40001122334455667702/file',
+                        mimeType: 'application/pdf',
+                        type: 'Receipt',
+                        uploadedAt: '2025-12-28T10:16:00.000Z',
+                    },
+                ],
+                createdAt: '2025-12-28T10:00:00.000Z',
+                updatedAt: '2025-12-28T10:16:00.000Z',
+            },
+            {
+                _id: '674f30001122334455667702',
+                userId: '674f1a2b3c4d5e6f7a8b9c01',
+                name: 'מכונת קפה DeLonghi Magnifica',
+                purchaseDate: '2026-06-15T00:00:00.000Z',
+                warrantyEndDate: '2028-06-15T00:00:00.000Z',
                 storeName: 'KSP',
-                notes: 'Two-year official warranty',
+                notes: 'אחריות יצרן לשנתיים כולל שירות עד הבית',
+                documentsCount: 2,
                 thumbnailUrl: null,
+                daysUntilExpiration: 548,
+                isWarrantyExpired: false,
+                documents: [
+                    {
+                        _id: '674f40001122334455667703',
+                        fileName: 'delonghi-warranty-cert.pdf',
+                        filePath: '/api/v1/products/674f30001122334455667702/documents/674f40001122334455667703/file',
+                        mimeType: 'application/pdf',
+                        type: 'WarrantyCertificate',
+                        uploadedAt: '2026-06-15T14:20:00.000Z',
+                    },
+                    {
+                        _id: '674f40001122334455667704',
+                        fileName: 'ksp-invoice-8821.pdf',
+                        filePath: '/api/v1/products/674f30001122334455667702/documents/674f40001122334455667704/file',
+                        mimeType: 'application/pdf',
+                        type: 'Receipt',
+                        uploadedAt: '2026-06-15T14:21:00.000Z',
+                    },
+                ],
+                createdAt: '2026-06-15T14:00:00.000Z',
+                updatedAt: '2026-06-15T14:21:00.000Z',
+            },
+            {
+                _id: '674f30001122334455667703',
+                userId: '674f1a2b3c4d5e6f7a8b9c01',
+                name: 'אוזניות Sony WH-1000XM5',
+                purchaseDate: '2025-10-01T00:00:00.000Z',
+                warrantyEndDate: '2026-10-01T00:00:00.000Z',
+                storeName: 'Bug',
+                notes: 'צבע שחור מט - נרכש באילת',
                 documentsCount: 0,
-                createdAt: '2025-12-10T14:00:00.000Z'
-            }
-        ]
-    }
+                thumbnailUrl: null,
+                daysUntilExpiration: -75,
+                isWarrantyExpired: true,
+                documents: [],
+                createdAt: '2025-10-01T16:30:00.000Z',
+                updatedAt: '2025-10-01T16:40:00.000Z',
+            },
+        ],
+    },
+    meta: {},
 };
 
 export const mockNotificationsResponse = {
@@ -366,14 +460,14 @@ export const mockNotificationsResponse = {
     data: {
         notifications: [
             {
-                _id: '674f40001122334455667700',
+                _id: '674f40001122334455667711',
                 type: 'SubscriptionBilling',
                 title: 'Upcoming subscription payment',
-                message: 'Your Netflix subscription will be charged tomorrow (31/12/2026).',
+                message: 'Your Netflix subscription renews on December 31, 2026. Your share is ILS 23.30.',
                 relatedEntityId: '674f20001122334455667788',
                 relatedEntityType: 'Subscription',
                 emailSent: true,
-                createdAt: '2026-12-30T08:00:00.000Z'
+                createdAt: '2026-12-15T09:00:00.000Z'
             },
             {
                 _id: '674f40001122334455667701',
@@ -384,24 +478,30 @@ export const mockNotificationsResponse = {
                 relatedEntityType: 'Subscription',
                 emailSent: true,
                 createdAt: '2026-12-15T09:00:00.000Z'
+            },
+            {
+                _id: '674f40001122334455667712',
+                type: 'OfferEnding',
+                title: 'Free trial ending soon',
+                message: 'Your Apple TV+ trial ends on December 31, 2026. The regular price is ILS 34.90 per month.',
+                relatedEntityId: '674f20001122334455667792',
+                relatedEntityType: 'Subscription',
+                emailSent: true,
+                createdAt: '2026-12-14T18:30:00.000Z'
+            },
+            {
+                _id: '674f40001122334455667713',
+                type: 'WarrantyExpiring',
+                title: 'Warranty expiring soon',
+                message: 'Your MacBook Pro warranty expires on December 28, 2026.',
+                relatedEntityId: '674f30001122334455667701',
+                relatedEntityType: 'Product',
+                emailSent: false,
+                createdAt: '2026-12-13T08:00:00.000Z'
             }
         ]
     },
     meta: {
-        totalCount: 2
-    }
-};
-
-export const mockUserResponse = {
-    success: true,
-    data: {
-        user: {
-            _id: MOCK_CURRENT_USER_ID,
-            name: 'Ayala Biton',
-            email: 'ayala@example.com',
-            emailNotificationsEnabled: true,
-            pendingEmail: null,
-            createdAt: '2025-12-01T09:00:00.000Z'
-        }
+        totalCount: 4
     }
 };

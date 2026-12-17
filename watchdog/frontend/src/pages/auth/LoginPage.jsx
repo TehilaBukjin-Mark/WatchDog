@@ -17,7 +17,7 @@ export default function LoginPage() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
-    const redirectTo = location.state?.from?.pathname || '/profile';
+    const redirectTo = '/subscriptions';
 
     const handleSubmit = async (event) => {
         event.preventDefault();

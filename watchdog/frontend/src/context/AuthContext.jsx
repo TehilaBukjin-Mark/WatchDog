@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useEffect, useState, useContext } from 'react';
 import { TOKEN_STORAGE_KEY } from '../constants/auth.constants.js';
 import * as authApi from '../api/auth.api.js';
 import * as userApi from '../api/user.api.js';
@@ -25,7 +25,7 @@ export function AuthProvider({ children }) {
 
         try {
             const response = await userApi.getMe();
-            const fetchedUser = response?.data?.user || null;
+            const fetchedUser = response?.data?.user ?? response?.data ?? null;
             setUser(fetchedUser);
             return fetchedUser;
         } catch (err) {
@@ -109,4 +109,11 @@ export function AuthProvider({ children }) {
             {children}
         </AuthContext.Provider>
     );
+}
+export function useAuth() {
+    const context = useContext(AuthContext);
+    if (!context) {
+        throw new Error('useAuth must be used within an AuthProvider');
+    }
+    return context;
 }
