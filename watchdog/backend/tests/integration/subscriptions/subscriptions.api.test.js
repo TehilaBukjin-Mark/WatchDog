@@ -9,6 +9,8 @@ const env = require('../../../src/config/env');
 const app = require('../../../src/app');
 const User = require('../../../src/models/user.model');
 const Subscription = require('../../../src/models/subscription.model');
+const Notification = require('../../../src/models/notification.model');
+const emailService = require('../../../src/services-shared/email.service');
 
 const DATABASE_NAME = `watchdog_test_subs_api_${randomUUID()}`;
 const MONGO_URI = `mongodb://localhost:27017/${DATABASE_NAME}`;
@@ -25,10 +27,15 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
   let ownerToken;
   let memberToken;
   let outsiderToken;
+  const originalSendEmail = emailService.sendEmail;
 
   before(async () => {
     await connectDatabase(MONGO_URI);
-    await Promise.all([User.init(), Subscription.init()]);
+    await Promise.all([User.init(), Subscription.init(), Notification.init()]);
+
+    // Shared subscription operations now dispatch notifications (Issue 4.2).
+    // Keep real notification persistence, but prevent external SMTP calls.
+    emailService.sendEmail = async () => ({});
 
     await new Promise((resolve) => {
       server = app.listen(0, '127.0.0.1', () => {
@@ -39,7 +46,12 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
   });
 
   beforeEach(async () => {
-    await Promise.all([User.deleteMany({}), Subscription.deleteMany({})]);
+    assert.equal(mongoose.connection.name, DATABASE_NAME);
+    await Promise.all([
+      User.deleteMany({}),
+      Subscription.deleteMany({}),
+      Notification.deleteMany({}),
+    ]);
 
     owner = await User.create({
       name: 'איילה ביטון',
@@ -63,8 +75,11 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
   });
 
   after(async () => {
-    await new Promise((resolve) => server.close(resolve));
+    emailService.sendEmail = originalSendEmail;
     try {
+      if (server) {
+        await new Promise((resolve) => server.close(resolve));
+      }
       if (
         mongoose.connection.readyState === 1 &&
         mongoose.connection.name === DATABASE_NAME

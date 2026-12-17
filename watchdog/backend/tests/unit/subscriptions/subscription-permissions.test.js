@@ -87,7 +87,8 @@ describe('Subscription permissions and resource errors (Issue 5.1)', () => {
     );
   });
 
-  for (const [name, operation] of operations.slice(1)) {
+  // Update permissions are covered by the notification suite in subscription.test.js.
+  for (const [name, operation] of operations.slice(2)) {
     it(`${name} rejects accepted members, pending members and outsiders without writing`, async (t) => {
       t.mock.method(repository, 'findSubscriptionById', async () => makeSub());
       const assertNoWrites = mockWrites(t);
