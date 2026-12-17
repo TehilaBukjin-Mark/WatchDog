@@ -187,13 +187,17 @@ describe('Product Service', () => {
             const document = result.documents[0];
 
             assert.equal(
-                document.filePath,
-                `/api/v1/products/${PRODUCT_ID}/documents/${document._id}/file`
-            );
-
+    document.filePath,
+    `/api/v1/products/${result._id}/documents/${document._id}/file`);
             assert.equal(Object.hasOwn(document, 'storageId'), false);
 
             const savedData = create.mock.calls[0].arguments[0];
+            assert.ok(savedData._id);
+            assert.equal(
+     String(savedData._id),
+     String(result._id)
+);
+
             assert.equal(savedData.documents[0].storageId, 'stored-file');
         });
 
@@ -670,10 +674,12 @@ describe('Product Service', () => {
 
             t.mock.method(console, 'error', () => {});
 
-            await assert.rejects(
-                service.deleteProduct(USER_ID, PRODUCT_ID),
-                expectError(500, 'INTERNAL_SERVER_ERROR')
-            );
+           const result = await service.deleteProduct(
+    USER_ID,
+    PRODUCT_ID
+);
+
+assert.equal(result, true);
 
             assert.equal(remove.mock.callCount(), 2);
         });
@@ -975,10 +981,12 @@ describe('Persistent file cleanup integration', () => {
 
         t.mock.method(console, 'error', () => {});
 
-        await assert.rejects(
-            service.deleteProduct(USER_ID, PRODUCT_ID),
-            expectError(500, 'INTERNAL_SERVER_ERROR')
-        );
+       const result = await service.deleteProduct(
+    USER_ID,
+    PRODUCT_ID
+);
+
+assert.equal(result, true);
 
         assert.equal(recordFailure.mock.callCount(), 1);
         assert.equal(recordFailure.mock.calls[0].arguments[0], taskId);

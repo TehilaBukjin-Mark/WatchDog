@@ -291,6 +291,169 @@ describe('Shared Notifications Integration Tests (Issue 4.2)', () => {
 
         assert.equal(stored.status, 'Canceled');
     });
+    it('prevents duplicate cancellation and notifications during concurrent requests', async () => {
+    const subscription = await createSubscription([
+        dana.email,
+        noa.email,
+    ]);
+
+    await acceptInvitation(subscription._id, dana);
+    await clearNotifications();
+
+    const cancel = () => request(
+        'PATCH',
+        `/${subscription._id}/cancel`,
+        owner
+    );
+
+    const results = await Promise.all([
+        cancel(),
+        cancel(),
+    ]);
+
+    assert.deepEqual(
+        results.map(result => result.status).sort(),
+        [200, 400]
+    );
+
+    const stored = await Subscription.findById(subscription._id);
+
+    assert.equal(stored.status, 'Canceled');
+    assert.ok(stored.canceledAt);
+
+    const originalCanceledAt = stored.canceledAt.getTime();
+
+    const repeatedCancel = await cancel();
+    assert.equal(repeatedCancel.status, 400);
+
+    const afterRetry = await Subscription.findById(subscription._id);
+
+    assert.equal(
+        afterRetry.canceledAt.getTime(),
+        originalCanceledAt
+    );
+
+    await assertRecipients(
+        subscription._id,
+        'SharedUpdate',
+        [dana, noa]
+    );
+});
+
+
+it('prevents an update from reactivating a concurrently canceled subscription', async () => {
+    const subscriptionRepository = require(
+        '../../../src/repositories/subscription.repository'
+    );
+
+    const subscription = await createSubscription([dana.email]);
+
+    await acceptInvitation(subscription._id, dana);
+    await clearNotifications();
+
+    const originalUpdate =
+        subscriptionRepository.updateSubscriptionById;
+
+    let cancellationSimulated = false;
+
+    subscriptionRepository.updateSubscriptionById = async (...args) => {
+        if (!cancellationSimulated) {
+            cancellationSimulated = true;
+
+            await Subscription.findByIdAndUpdate(
+                subscription._id,
+                {
+                    status: 'Canceled',
+                    canceledAt: new Date(),
+                }
+            );
+        }
+
+        return originalUpdate(...args);
+    };
+
+    try {
+        const result = await request(
+            'PUT',
+            `/${subscription._id}`,
+            owner,
+            {
+                name: 'Updated subscription',
+                offer: null,
+            }
+        );
+
+        assert.equal(cancellationSimulated, true);
+        assert.equal(result.status, 400);
+
+        const stored = await Subscription.findById(subscription._id);
+
+        assert.equal(stored.status, 'Canceled');
+        assert.equal(stored.name, subscription.name);
+        assert.ok(stored.canceledAt);
+
+        await assertRecipients(
+            subscription._id,
+            'SharedUpdate',
+            []
+        );
+    } finally {
+        subscriptionRepository.updateSubscriptionById = originalUpdate;
+    }
+});
+
+it('returns 404 when a subscription is deleted during an update', async () => {
+    const subscriptionRepository = require(
+        '../../../src/repositories/subscription.repository'
+    );
+
+    const subscription = await createSubscription([dana.email]);
+
+    await acceptInvitation(subscription._id, dana);
+    await clearNotifications();
+
+    const originalUpdate =
+        subscriptionRepository.updateSubscriptionById;
+
+    let deletionSimulated = false;
+
+    subscriptionRepository.updateSubscriptionById = async (...args) => {
+        if (!deletionSimulated) {
+            deletionSimulated = true;
+
+            await Subscription.deleteOne({
+                _id: subscription._id,
+            });
+        }
+
+        return originalUpdate(...args);
+    };
+
+    try {
+        const result = await request(
+            'PUT',
+            `/${subscription._id}`,
+            owner,
+            { name: 'Updated subscription' }
+        );
+
+        assert.equal(deletionSimulated, true);
+        assert.equal(result.status, 404);
+        assert.equal(result.body.error.code, 'RESOURCE_NOT_FOUND');
+
+        const stored = await Subscription.findById(subscription._id);
+
+        assert.equal(stored, null);
+
+        await assertRecipients(
+            subscription._id,
+            'SharedUpdate',
+            []
+        );
+    } finally {
+        subscriptionRepository.updateSubscriptionById = originalUpdate;
+    }
+});
 
     it('notifies a removed participant', async () => {
         const subscription = await createSubscription([dana.email]);

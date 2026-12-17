@@ -747,6 +747,33 @@ const getSubscriptionById = async (subscriptionId, userId, now = new Date()) => 
   return formatSubscriptionResponse(subscription, userId, now);
 };
 
+const handleSubscriptionUpdateConflict = async (subscriptionId) => {
+    const current =
+        await subscriptionRepository.findSubscriptionById(subscriptionId);
+
+    if (!current) {
+        throw new AppError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'המנוי המבוקש לא נמצא'
+        );
+    }
+
+    if (current.status === 'Canceled') {
+        throw new AppError(
+            400,
+            'BUSINESS_RULE_VIOLATION',
+            'המנוי כבר נמצא בסטטוס מבוטל'
+        );
+    }
+
+    throw new AppError(
+        409,
+        'CONFLICT',
+        'המנוי השתנה במהלך הפעולה'
+    );
+};
+
 const updateSubscription = async (
   subscriptionId,
   userId,
@@ -888,10 +915,32 @@ const updateSubscription = async (
     }
   }
 
-  await subscriptionRepository.updateSubscriptionById(subscriptionId, updateData);
-  const updatedPopulated = await subscriptionRepository.findSubscriptionById(
-    subscriptionId
-  );
+  // await subscriptionRepository.updateSubscriptionById(subscriptionId, updateData);
+  // const updatedPopulated = await subscriptionRepository.findSubscriptionById(
+  //   subscriptionId
+  // );
+  const updated = await subscriptionRepository.updateSubscriptionById(
+    subscriptionId,
+    updateData,
+    {
+        status: { $ne: 'Canceled' },
+    }
+);
+
+if (!updated) {
+    await handleSubscriptionUpdateConflict(subscriptionId);
+}
+
+const updatedPopulated =
+    await subscriptionRepository.findSubscriptionById(subscriptionId);
+
+if (!updatedPopulated) {
+    throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'המנוי המבוקש לא נמצא'
+    );
+}
 
   if (
     Array.isArray(updatedPopulated.participants) &&
@@ -932,14 +981,35 @@ const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
     );
   }
 
-  await subscriptionRepository.updateSubscriptionById(subscriptionId, {
-    status: 'Canceled',
-    canceledAt: now,
-  });
+  // await subscriptionRepository.updateSubscriptionById(subscriptionId, {
+  //   status: 'Canceled',
+  //   canceledAt: now,
+  // });
+
+  const canceled = await subscriptionRepository.updateSubscriptionById(
+    subscriptionId,
+    {
+        status: 'Canceled',
+        canceledAt: now,
+    },
+    { status: { $ne: 'Canceled' } }
+);
+
+if (!canceled) {
+    await handleSubscriptionUpdateConflict(subscriptionId);
+}
 
   const canceledPopulated = await subscriptionRepository.findSubscriptionById(
     subscriptionId
   );
+
+  if (!canceledPopulated) {
+    throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'המנוי המבוקש לא נמצא'
+    );
+}
 
   if (
     Array.isArray(canceledPopulated.participants) &&

@@ -52,7 +52,22 @@ const findUserSubscriptions = async (userId) => {
         .sort({ nextBillingDate: 1 });
 };
 
-const updateSubscriptionById = async (subscriptionId, updateData) => {
+const updateSubscriptionById = async (
+    subscriptionId,
+    updateData,
+    expectedFields = {}
+) => {
+    if (Object.keys(expectedFields).length > 0) {
+        return Subscription.findOneAndUpdate(
+            {
+                ...expectedFields,
+                _id: subscriptionId,
+            },
+            { $set: updateData },
+            UPDATE_OPTIONS
+        );
+    }
+
     return Subscription.findByIdAndUpdate(
         subscriptionId,
         { $set: updateData },

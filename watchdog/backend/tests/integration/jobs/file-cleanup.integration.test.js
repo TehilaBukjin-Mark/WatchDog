@@ -175,14 +175,13 @@ describe('File Cleanup Integration Tests (Issue 4.2)', () => {
         });
 
         try {
-            await assert.rejects(
-                productService.deleteDocument(
-                    userId,
-                    product._id,
-                    removed._id
-                ),
-                { message: 'Failed to delete one or more stored documents' }
-            );
+           const result = await productService.deleteDocument(
+    userId,
+    product._id,
+    removed._id
+);
+
+assert.equal(result.documents.length, 1);
         } finally {
             failure.mock.restore();
         }
@@ -234,10 +233,12 @@ describe('File Cleanup Integration Tests (Issue 4.2)', () => {
         );
 
         try {
-            await assert.rejects(
-                productService.deleteProduct(userId, product._id),
-                { message: 'Failed to delete one or more stored documents' }
-            );
+           const result = await productService.deleteProduct(
+    userId,
+    product._id
+);
+
+assert.equal(result, true);
         } finally {
             failure.mock.restore();
         }
@@ -258,6 +259,49 @@ describe('File Cleanup Integration Tests (Issue 4.2)', () => {
         assert.ok(await Product.findById(unrelated._id));
         await assertFileExists(unrelated.documents[0].storageId);
     });
+
+    it('persists cleanup tasks when product creation and rollback fail', async (t) => {
+    const createFailure = t.mock.method(
+        productRepository,
+        'createProduct',
+        async () => {
+            throw new Error('Temporary database write failure');
+        }
+    );
+
+    const deleteFailure = t.mock.method(
+        storage,
+        'deleteFile',
+        async () => {
+            throw new Error('Temporary storage failure');
+        }
+    );
+
+    try {
+        await assert.rejects(
+            createProductWithFiles(),
+            { message: 'Temporary database write failure' }
+        );
+    } finally {
+        createFailure.mock.restore();
+        deleteFailure.mock.restore();
+    }
+
+    assert.equal(await Product.countDocuments(), 0);
+
+    const tasks = await FileCleanupTask.find({});
+
+    assert.equal(tasks.length, 1);
+
+    await assertFileExists(tasks[0].storageId);
+
+    await makeTasksDue();
+    await runFileCleanupJob();
+
+    assert.equal(await FileCleanupTask.countDocuments(), 0);
+
+    await assertFileDeleted(tasks[0].storageId);
+});
 
     it('protects referenced files when database deletion fails', async t => {
         const product = await createProductWithFiles();
@@ -302,6 +346,47 @@ describe('File Cleanup Integration Tests (Issue 4.2)', () => {
         await assertFileDeleted(document.storageId);
     });
 
+    it('recovers when file deletion succeeds but cleanup task deletion fails', async (t) => {
+    const cleanupRepository = require(
+        '../../../src/repositories/file-cleanup-task.repository'
+    );
+
+    const product = await createProductWithFiles();
+    const document = product.documents[0];
+
+    const failure = t.mock.method(
+        cleanupRepository,
+        'deleteCleanupTask',
+        async () => {
+            throw new Error('Temporary task deletion failure');
+        }
+    );
+
+    try {
+        const result = await productService.deleteProduct(
+            userId,
+            product._id
+        );
+
+        assert.equal(result, true);
+    } finally {
+        failure.mock.restore();
+    }
+
+    assert.equal(await Product.findById(product._id), null);
+
+    await assertFileDeleted(document.storageId);
+
+    assert.equal(await FileCleanupTask.countDocuments(), 1);
+
+    await makeTasksDue();
+    await runFileCleanupJob();
+
+    assert.equal(await FileCleanupTask.countDocuments(), 0);
+
+    await assertFileDeleted(document.storageId);
+});
+
     it('recovers persisted cleanup tasks in a fresh Node.js process', async t => {
         const { execFile } = require('node:child_process');
         const { promisify } = require('node:util');
@@ -319,10 +404,12 @@ describe('File Cleanup Integration Tests (Issue 4.2)', () => {
         );
 
         try {
-            await assert.rejects(
-                productService.deleteProduct(userId, product._id),
-                { message: 'Failed to delete one or more stored documents' }
-            );
+           const result = await productService.deleteProduct(
+    userId,
+    product._id
+);
+
+assert.equal(result, true);
         } finally {
             failure.mock.restore();
         }

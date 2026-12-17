@@ -201,39 +201,30 @@ function resolveWarrantyEndDate(data, purchaseDate) {
     return warrantyEndDate;
 }
 
-async function cleanupDocuments(documents, strict = false) {
+async function cleanupDocuments(documents, productId) {
     const results = await Promise.allSettled(
-        documents.map(document =>
-            storageService.deleteFile(
-                document.storageId || document.filePath
-            )
-        )
-    );
+        documents.map(async document => {
+            const task = await fileCleanupService.scheduleFileCleanup(
+                document.storageId || document.filePath,
+                productId
+            );
 
-    let hasFailures = false;
+            return fileCleanupService.processCleanupTask(task);
+        })
+    );
 
     for (const [index, result] of results.entries()) {
         if (result.status === 'rejected') {
-            hasFailures = true;
-
             console.error(
-                'Failed to clean up stored document:',
+                'Failed to schedule or process document cleanup:',
                 documents[index].storageId,
                 result.reason
             );
         }
     }
-
-    if (strict && hasFailures) {
-        throw new AppError(
-            500,
-            'INTERNAL_SERVER_ERROR',
-            'Failed to delete one or more stored documents'
-        );
-    }
 }
 
-async function uploadDocuments(validatedDocuments) {
+async function uploadDocuments(validatedDocuments, productId) {
     const uploadedDocuments = [];
 
     try {
@@ -251,7 +242,7 @@ async function uploadDocuments(validatedDocuments) {
 
         return uploadedDocuments;
     } catch (error) {
-        await cleanupDocuments(uploadedDocuments);
+        await cleanupDocuments(uploadedDocuments, productId);
         console.error('Document upload failed:', error);
 
         throw new AppError(
@@ -275,12 +266,19 @@ async function createProduct(userId, body, files = []) {
         body?.documentTypes
     );
 
-    const documents = await uploadDocuments(validatedDocuments);
+    //const documents = await uploadDocuments(validatedDocuments);
+    const productId = new mongoose.Types.ObjectId();
+
+    const documents = await uploadDocuments(
+    validatedDocuments,
+    productId
+    );
 
     let product;
 
     try {
         product = await productRepository.createProduct({
+            _id: productId,
             userId,
             name: validated.name,
             purchaseDate: validated.purchaseDate,
@@ -290,7 +288,7 @@ async function createProduct(userId, body, files = []) {
             documents,
         });
     } catch (error) {
-        await cleanupDocuments(documents);        
+       await cleanupDocuments(documents, productId);       
         throw error;
     }
 
@@ -318,7 +316,11 @@ async function addDocuments(userId, productId, files = [], documentTypes) {
         );
     }
 
-    const documents = await uploadDocuments(validatedDocuments);
+    // const documents = await uploadDocuments(validatedDocuments);
+    const documents = await uploadDocuments(
+    validatedDocuments,
+    productId
+    );
 
     let updatedProduct;
 
@@ -352,7 +354,7 @@ async function addDocuments(userId, productId, files = [], documentTypes) {
             );
         }
     } catch (error) {
-        await cleanupDocuments(documents);      
+      await cleanupDocuments(documents, productId);
         throw error;
     }
 
@@ -373,7 +375,10 @@ async function scheduleDocumentCleanup(documents, productId) {
 async function processDocumentCleanup(tasks) {
     const results = await Promise.allSettled(
         tasks.map(task =>
-            fileCleanupService.processCleanupTask(task, { afterDeletion: true })
+            fileCleanupService.processCleanupTask(
+                task,
+                { afterDeletion: true }
+            )
         )
     );
 
@@ -384,10 +389,8 @@ async function processDocumentCleanup(tasks) {
     );
 
     if (hasFailures) {
-        throw new AppError(
-            500,
-            'INTERNAL_SERVER_ERROR',
-            'Failed to delete one or more stored documents'
+        console.warn(
+            'Document cleanup incomplete; pending tasks will be retried'
         );
     }
 }
