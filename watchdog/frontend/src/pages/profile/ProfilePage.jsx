@@ -65,9 +65,13 @@ export default function ProfilePage() {
                 emailNotificationsEnabled
             });
             // update local auth state only after server confirms
-            if (response?.data?.user) {
-                updateUserState(response.data.user);
+            const updatedUser = response?.data?.user ?? response?.data;
+
+            if (!updatedUser?._id && !updatedUser?.email) {
+                throw new Error('Invalid profile response');
             }
+
+            updateUserState(updatedUser);
             setProfileSuccess(response?.message || 'Profile updated successfully.');
         } catch (err) {
             setProfileError(getApiErrorMessage(err, 'Failed to update profile.'));
