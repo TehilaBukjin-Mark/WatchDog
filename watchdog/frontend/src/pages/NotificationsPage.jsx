@@ -134,7 +134,10 @@ export default function NotificationsPage() {
             navigate(target);
             return;
         }
-        navigate('/subscriptions');
+        const target = notification.relatedEntityId
+            ? `/subscriptions?subscriptionId=${encodeURIComponent(notification.relatedEntityId)}`
+            : '/subscriptions';
+        navigate(target);
     };
 
     return (
@@ -299,7 +302,7 @@ export default function NotificationsPage() {
                                             <span>
                                                 {meta.category === 'Product'
                                                     ? 'View Product'
-                                                    : 'View Subscriptions'}
+                                                    : notification.relatedEntityId ? 'View Subscription' : 'View Subscriptions'}
                                             </span>
                                             <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
                                         </Button>

@@ -507,3 +507,236 @@
         justify-content: flex-start;
     }
 }
+
+/* Shared Subscription Details - Warm Forest */
+
+.modal:has(.sub-details) {
+    background: var(--wd-surface);
+    color: var(--wd-text);
+    border: 1px solid var(--wd-border);
+    border-radius: 36px;
+    box-shadow: 0 16px 48px rgba(77, 52, 45, 0.07);
+    max-height: 90dvh;
+    overflow-y: auto;
+}
+
+.modal:has(.sub-details) .modal-header {
+    border-color: var(--wd-border);
+}
+
+.modal:has(.sub-details) .modal-header h2 {
+    color: var(--wd-primary);
+}
+
+.modal:has(.sub-details) .button {
+    border-radius: 20px;
+}
+
+.modal:has(.sub-details) .button--primary {
+    background: var(--wd-primary);
+    color: #ffffff;
+}
+
+.modal:has(.sub-details) .button--primary:hover:not(:disabled) {
+    background: var(--wd-forest-hover);
+}
+
+.modal:has(.sub-details) .button--secondary {
+    background: var(--wd-input);
+    border: 1px solid var(--wd-border);
+    color: var(--wd-primary);
+}
+
+.sub-details {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    color: var(--wd-text);
+}
+
+.sub-details .sub-badge--category,
+.sub-details .sub-badge--shared {
+    background: var(--wd-background);
+    color: var(--wd-primary);
+}
+
+.sub-details-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sub-details-price {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px;
+    border-radius: 24px;
+    background: var(--wd-background);
+    color: var(--wd-text);
+}
+
+.sub-details-price:last-child {
+    background: var(--wd-primary);
+    color: var(--wd-surface);
+}
+
+.sub-details-price span {
+    font-size: 0.85rem;
+    opacity: 0.9;
+}
+
+.sub-details-price strong {
+    font-size: 1.6rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.sub-details-meta {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.9rem;
+    color: var(--wd-text-secondary);
+}
+
+.sub-details-meta strong {
+    color: var(--wd-text);
+}
+
+.sub-details-participants {
+    border-top: 1px solid var(--wd-border);
+    padding-top: 18px;
+}
+
+.sub-details-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.sub-details-section-header h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--wd-primary);
+}
+
+.sub-details-section-header span,
+.sub-details-empty {
+    font-size: 0.85rem;
+    color: var(--wd-text-secondary);
+}
+
+.sub-participant-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.sub-participant-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    background: var(--wd-input);
+    border: 1px solid var(--wd-border);
+    border-radius: 20px;
+}
+
+.sub-participant-avatar {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--wd-sage);
+    color: var(--wd-primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.sub-participant-info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
+    overflow-wrap: anywhere;
+}
+
+.sub-participant-info strong {
+    font-size: 0.92rem;
+}
+
+.sub-participant-info span {
+    font-size: 0.78rem;
+    color: var(--wd-text-secondary);
+}
+
+.sub-participant-status {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.sub-participant-status strong {
+    font-size: 0.9rem;
+}
+
+.sub-participant-state {
+    font-size: 0.73rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.sub-participant-state--accepted,
+.sub-participant-state--paid {
+    background: rgba(155, 168, 138, 0.22);
+    color: var(--wd-primary);
+}
+
+.sub-participant-state--pending {
+    background: var(--wd-background);
+    color: var(--wd-text-secondary);
+}
+
+.sub-participant-state--unpaid {
+    background: var(--wd-error-surface);
+    color: var(--wd-error);
+}
+
+@media (max-width: 480px) {
+    .modal:has(.sub-details) {
+        border-radius: 28px;
+    }
+
+    .sub-details-price {
+        padding: 14px;
+    }
+
+    .sub-details-price strong {
+        font-size: 1.2rem;
+    }
+
+    .sub-participant-row {
+        padding: 10px;
+        gap: 8px;
+    }
+
+    .sub-participant-avatar {
+        width: 34px;
+        height: 34px;
+    }
+}
