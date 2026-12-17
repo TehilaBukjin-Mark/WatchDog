@@ -288,7 +288,7 @@ async function createProduct(userId, body, files = []) {
             documents,
         });
     } catch (error) {
-       await cleanupDocuments(documents, productId);       
+       await cleanupDocuments(documents, productId);
         throw error;
     }
 

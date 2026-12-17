@@ -7,6 +7,9 @@ import Loading from '../../components/common/Loading.jsx';
 import Error from '../../components/common/Error.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import SubscriptionCard from '../../components/subscriptions/SubscriptionCard.jsx';
+import SubscriptionDetailsModal from '../../components/subscriptions/SubscriptionDetailsModal.jsx';
+import useAuth from '../../hooks/useAuth.js';
+import useSharedSubscription from '../../hooks/useSharedSubscription.js';
 import SubscriptionFormModal from '../../components/subscriptions/SubscriptionFormModal.jsx';
 import SubscriptionChartsCard from '../../components/subscriptions/SubscriptionChartsCard.jsx';
 import StickySummaryBar from '../../components/subscriptions/StickySummaryBar.jsx';
@@ -19,6 +22,23 @@ import {
 
 export default function SubscriptionsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
+    const { user } = useAuth();
+    const detailsId = searchParams.get('subscriptionId');
+    const openDetailsModal = (subscription) => {
+        setSearchParams((previous) => {
+            const next = new URLSearchParams(previous);
+            next.set('subscriptionId', subscription._id);
+            return next;
+        });
+    };
+
+    const closeDetailsModal = () => {
+        setSearchParams((previous) => {
+            const next = new URLSearchParams(previous);
+            next.delete('subscriptionId');
+            return next;
+        }, { replace: true });
+    };
 
     const [subscriptions, setSubscriptions] = useState([]);
     const [summary, setSummary] = useState(null);
@@ -82,6 +102,21 @@ export default function SubscriptionsPage() {
             setSearchParams(nextParams, { replace: true });
         }
     }, [searchParams, setSearchParams]);
+
+    const {
+        detailsSubscription,
+        detailsError,
+        isSharedActionPending,
+        sharedActionError,
+        clearSharedActionError,
+        handleSharedAction,
+        requestClose,
+        retryDetails
+    } = useSharedSubscription({
+        detailsId,
+        fetchSubscriptions,
+        closeDetailsModal
+    });
 
     const filteredSubscriptions = useMemo(
         () =>
@@ -336,6 +371,7 @@ export default function SubscriptionsPage() {
                                     <SubscriptionCard
                                         key={sub._id}
                                         subscription={sub}
+                                        onViewDetails={openDetailsModal}
                                         onEdit={openEditModal}
                                         onRequestCancel={setSubscriptionToCancel}
                                         onRequestDelete={setSubscriptionToDelete}
@@ -351,6 +387,38 @@ export default function SubscriptionsPage() {
             {/* Sticky Monthly Summary Bar */}
             {!isLoading && !loadError && (
                 <StickySummaryBar summary={summary} />
+            )}
+
+            {/* Subscription Details Modal */}
+            {detailsId && (
+                detailsSubscription?._id === detailsId ? (
+                    <SubscriptionDetailsModal
+                        key={detailsId}
+                        isOpen
+                        onClose={requestClose}
+                        subscription={detailsSubscription}
+                        currentUserId={user?._id ?? user?.id}
+                        onSharedAction={handleSharedAction}
+                        isActionPending={isSharedActionPending}
+                        actionError={sharedActionError}
+                        onClearActionError={clearSharedActionError}
+                    />
+                ) : (
+                    <Modal
+                        isOpen
+                        onClose={requestClose}
+                        title="Subscription Details"
+                    >
+                        {detailsError ? (
+                            <Error
+                                message={detailsError}
+                                onRetry={retryDetails}
+                            />
+                        ) : (
+                            <Loading message="Loading subscription details..." />
+                        )}
+                    </Modal>
+                )
             )}
 
             {/* Add / Edit Subscription Modal */}
