@@ -673,4 +673,133 @@ describe('Auth & Users Integration Tests (Issue 2.4)', () => {
   }
 });
 
+
+  // Regression cases added in Issue 5.1.
+  it('allows only one concurrent registration for the same normalized email', async () => {
+    const concurrentEmail = `${randomUUID()}@example.com`;
+    const results = await Promise.all([
+      request('POST', '/auth/register', {
+        name: 'First User',
+        email: concurrentEmail,
+        password,
+      }),
+      request('POST', '/auth/register', {
+        name: 'Second User',
+        email: concurrentEmail.toUpperCase(),
+        password,
+      }),
+    ]);
+
+    assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+    const rejected = results.find((result) => result.status === 409);
+    const registered = results.find((result) => result.status === 201);
+    assert.equal(rejected.body.error.code, 'EMAIL_ALREADY_EXISTS');
+    assert.equal(await User.countDocuments({ email: concurrentEmail }), 1);
+    const storedUser = await User.findOne({ email: concurrentEmail });
+    assert.equal(storedUser._id.toString(), registered.body.data.user._id);
+    assertNoSecrets(registered.body.data.user);
+  });
+
+  it('rejects a normalized identical email without sending a verification email', async () => {
+    const user = await createEmailChangeUser();
+    sentEmails.length = 0;
+
+    const result = await request('POST', '/users/me/email-change', {
+      newEmail: ` ${user.originalEmail.toUpperCase()} `,
+      currentPassword: user.currentPassword,
+    }, user.accessToken);
+
+    assert.equal(result.status, 400);
+    assert.equal(result.body.error.code, 'VALIDATION_ERROR');
+    assert.equal(sentEmails.length, 0);
+
+    const storedUser = await User.findById(user.userId)
+      .select('+emailVerificationToken +emailVerificationExpires');
+    assert.equal(storedUser.email, user.originalEmail);
+    assert.equal(storedUser.pendingEmail, null);
+    assert.equal(storedUser.emailVerificationToken, null);
+    assert.equal(storedUser.emailVerificationExpires, null);
+  });
+
+  it('returns 409 if another user registers the pending email before verification', async () => {
+    const user = await createEmailChangeUser();
+    const token = await requestEmailChange(user);
+
+    const other = await request('POST', '/auth/register', {
+      name: 'Other User',
+      email: user.newEmail,
+      password,
+    });
+    assert.equal(other.status, 201);
+
+    const result = await request('POST', '/users/verify-email-change', { token });
+    assert.equal(result.status, 409);
+    assert.equal(result.body.error.code, 'EMAIL_ALREADY_EXISTS');
+
+    const original = await User.findById(user.userId);
+    const emailOwner = await User.findOne({ email: user.newEmail });
+    assert.equal(original.email, user.originalEmail);
+    assert.equal(emailOwner._id.toString(), other.body.data.user._id);
+    assert.equal(await User.countDocuments({ email: user.newEmail }), 1);
+  });
+
+  it('returns 404 on protected profile operations after a user is deleted', async () => {
+    const user = await createEmailChangeUser();
+    await User.deleteOne({ _id: user.userId });
+    sentEmails.length = 0;
+
+    const operations = [
+      ['GET', '/users/me', undefined],
+      ['PATCH', '/users/me', { name: 'Updated Name' }],
+      ['PATCH', '/users/me/password', {
+        currentPassword: user.currentPassword,
+        newPassword: 'DifferentPassword123!',
+      }],
+      ['POST', '/users/me/email-change', {
+        newEmail: user.newEmail,
+        currentPassword: user.currentPassword,
+      }],
+    ];
+
+    for (const [method, path, body] of operations) {
+      const result = await request(method, path, body, user.accessToken);
+      assert.equal(result.status, 404, `${method} ${path}`);
+      assert.equal(result.body.error.code, 'RESOURCE_NOT_FOUND');
+    }
+    assert.equal(sentEmails.length, 0);
+    assert.equal(await User.findById(user.userId), null);
+  });
+
+
+  // Authentication regression (Issue 5.1).
+  it('returns the same 200 response for known and unknown emails even when SMTP fails', async (t) => {
+    const user = await createEmailChangeUser();
+    const send = t.mock.method(emailService, 'sendEmail', async () => {
+      throw new Error('SMTP unavailable');
+    });
+    t.mock.method(console, 'error', () => {});
+
+    const known = await request('POST', '/auth/forgot-password', {
+      email: user.originalEmail,
+    });
+    const unknown = await request('POST', '/auth/forgot-password', {
+      email: `${randomUUID()}@example.com`,
+    });
+
+    assert.equal(known.status, 200);
+    assert.equal(unknown.status, 200);
+    assert.deepEqual(known.body, unknown.body);
+    assert.deepEqual(known.body.data, {});
+    assert.equal(send.mock.callCount(), 1);
+
+    const payload = send.mock.calls[0].arguments[0];
+    assert.equal(payload.to, user.originalEmail);
+    const token = payload.text.match(/token=([a-f0-9]+)/i)[1];
+    const stored = await User.findById(user.userId)
+      .select('+resetPasswordToken +resetPasswordExpires');
+    assert.equal(stored.resetPasswordToken, hashToken(token));
+    assert.ok(stored.resetPasswordExpires > new Date());
+    assert.ok(!JSON.stringify(known.body).includes(token));
+  });
+
 });
