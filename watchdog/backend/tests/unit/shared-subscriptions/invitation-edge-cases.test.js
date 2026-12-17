@@ -1,6 +1,8 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const repository = require('../../../src/repositories/subscription.repository');
+const notificationService = require('../../../src/modules/notifications/notification.service');
+const emailService = require('../../../src/services-shared/email.service');
 const users = require('../../../src/repositories/user.repository');
 const { addParticipants } = require('../../../src/modules/shared-subscriptions/shared-subscription.service');
 
@@ -22,6 +24,8 @@ const sub = (overrides = {}) => ({
 });
 
 function setup(t, options = {}) {
+  const dispatch = t.mock.method(notificationService, 'dispatchNotification', async () => ({}));
+  const sendEmail = t.mock.method(emailService, 'sendEmail', async () => ({}));
   const find = t.mock.method(repository, 'findSubscriptionById',
     options.find || (async () => sub()));
   const findOwner = t.mock.method(users, 'findUserById',
@@ -31,7 +35,7 @@ function setup(t, options = {}) {
       ? { _id: memberId, email } : null));
   const write = t.mock.method(repository, 'addParticipants',
     options.write || (async () => { throw new Error('Unexpected participant write'); }));
-  return { find, findOwner, lookup, write };
+  return { find, findOwner, lookup, write, dispatch, sendEmail };
 }
 
 const invite = (emails, caller = ownerId, id = subscriptionId) =>
@@ -208,4 +212,52 @@ describe('Invitation edge cases (Issue 5.2)', () => {
     assert.equal(write.mock.callCount(), 2);
     assert.deepEqual(write.mock.calls[1].arguments[1], [memberEntry()]);
   });
+
+  it('returns 400, not a duplicate conflict, when cancellation wins the first invitation write', async (t) => {
+    const participants = [ownerEntry(), participant(otherId, 'other@example.com')];
+    let reads = 0;
+    const { write, dispatch, sendEmail } = setup(t, {
+      find: async () => ++reads === 1 ? sub({ participants }) : sub({ participants, status: 'Canceled' }),
+      write: async () => null,
+    });
+    await expectError(() => invite(['member@example.com']), 400, 'BUSINESS_RULE_VIOLATION');
+    assert.equal(write.mock.callCount(), 1);
+    assert.equal(dispatch.mock.callCount(), 0);
+    assert.equal(sendEmail.mock.callCount(), 0);
+  });
+
+  it('returns 400 when cancellation wins the retry after a concurrent conversion', async (t) => {
+    const participants = [ownerEntry(), participant(otherId, 'other@example.com')];
+    let reads = 0;
+    const { write, dispatch, sendEmail } = setup(t, {
+      find: async () => {
+        reads += 1;
+        if (reads === 1) return sub();
+        return sub({ participants, status: reads === 2 ? 'Active' : 'Canceled' });
+      },
+      write: async () => null,
+    });
+    await expectError(() => invite(['member@example.com']), 400, 'BUSINESS_RULE_VIOLATION');
+    assert.equal(write.mock.callCount(), 2);
+    assert.deepEqual(write.mock.calls[1].arguments[1], [memberEntry()]);
+    assert.equal(dispatch.mock.callCount(), 0);
+    assert.equal(sendEmail.mock.callCount(), 0);
+  });
+
+  it('returns 404 when the subscription disappears during the concurrent invitation retry', async (t) => {
+    let reads = 0;
+    const { write, dispatch } = setup(t, {
+      find: async () => {
+        reads += 1;
+        if (reads === 1) return sub();
+        if (reads === 2) return sub({ participants: [ownerEntry(), participant(otherId, 'other@example.com')] });
+        return null;
+      },
+      write: async () => null,
+    });
+    await expectError(() => invite(['member@example.com']), 404, 'RESOURCE_NOT_FOUND');
+    assert.equal(write.mock.callCount(), 2);
+    assert.equal(dispatch.mock.callCount(), 0);
+  });
+
 });

@@ -119,6 +119,19 @@ const formatSharedSubscriptionResponse = (
   return formatSubscriptionResponse(subscription, currentUserId, now);
 };
 
+const ensureSubscriptionAcceptsInvitations = (subscription) => {
+  if (!subscription) {
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+  if (subscription.status === 'Canceled') {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'לא ניתן להוסיף משתתפים למנוי שבוטל'
+    );
+  }
+};
+
 const addParticipants = async (
   subscriptionId,
   ownerUserId,
@@ -150,13 +163,7 @@ const addParticipants = async (
     );
   }
 
-  if (subscription.status === 'Canceled') {
-    throw new AppError(
-      400,
-      'BUSINESS_RULE_VIOLATION',
-      'לא ניתן להוסיף משתתפים למנוי שבוטל'
-    );
-  }
+  ensureSubscriptionAcceptsInvitations(subscription);
 
   const ownerUser = await userRepository.findUserById(ownerUserId);
   if (!ownerUser) {
@@ -230,13 +237,8 @@ if (!updatedPopulated) {
   const latestSubscription =
     await subscriptionRepository.findSubscriptionById(subscriptionId);
 
-  if (!latestSubscription) {
-    throw new AppError(
-      404,
-      'RESOURCE_NOT_FOUND',
-      'המנוי המבוקש לא נמצא'
-    );
-  }
+  // An invitation write may have lost a race with cancellation or deletion.
+  ensureSubscriptionAcceptsInvitations(latestSubscription);
 
   const latestParticipants = latestSubscription.participants || [];
 
@@ -259,6 +261,10 @@ if (!updatedPopulated) {
       subscriptionId,
       invitedParticipants
     );
+    if (!updatedPopulated) {
+      const afterRetry = await subscriptionRepository.findSubscriptionById(subscriptionId);
+      ensureSubscriptionAcceptsInvitations(afterRetry);
+    }
   }
 
   if (!updatedPopulated) {

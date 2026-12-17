@@ -1,6 +1,8 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const repository = require('../../../src/repositories/subscription.repository');
+const notificationService = require('../../../src/modules/notifications/notification.service');
+const emailService = require('../../../src/services-shared/email.service');
 const { respondToInvitation } = require('../../../src/modules/shared-subscriptions/shared-subscription.service');
 
 const subscriptionId = '507f1f77bcf86cd799439011';
@@ -26,6 +28,8 @@ const subscription = (participants = [ownerEntry(), pendingMember(), acceptedOth
 });
 
 function setup(t, options = {}) {
+  t.mock.method(notificationService, 'dispatchNotification', async () => ({}));
+  t.mock.method(emailService, 'sendEmail', async () => ({}));
   const unexpected = async () => { throw new Error('Unexpected participant write'); };
   const find = t.mock.method(repository, 'findSubscriptionById',
     options.find || (async () => subscription()));

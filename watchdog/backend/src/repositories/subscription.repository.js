@@ -98,6 +98,7 @@ const addParticipants = async (subscriptionId, newParticipants) => {
     return Subscription.findOneAndUpdate(
         {
             _id: subscriptionId,
+            status: { $ne: 'Canceled' },
             'participants.email': { $nin: emails },
             'participants.userId': { $nin: userIds },
         },

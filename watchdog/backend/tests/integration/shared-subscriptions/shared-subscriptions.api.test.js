@@ -9,6 +9,8 @@ const env = require('../../../src/config/env');
 const app = require('../../../src/app');
 const User = require('../../../src/models/user.model');
 const Subscription = require('../../../src/models/subscription.model');
+const Notification = require('../../../src/models/notification.model');
+const emailService = require('../../../src/services-shared/email.service');
 
 const DATABASE_NAME = `watchdog_test_shared_subs_${randomUUID()}`;
 const MONGO_URI = `mongodb://localhost:27017/${DATABASE_NAME}`;
@@ -27,10 +29,13 @@ describe('Shared Subscriptions API Integration Tests (/api/v1/subscriptions/:id/
   let danaToken;
   let noaToken;
   let outsiderToken;
+  const originalSendEmail = emailService.sendEmail;
 
   before(async () => {
+    // Keep real notification persistence, but never send mail from this API suite.
+    emailService.sendEmail = async () => ({});
     await connectDatabase(MONGO_URI);
-    await Promise.all([User.init(), Subscription.init()]);
+    await Promise.all([User.init(), Subscription.init(), Notification.init()]);
 
     await new Promise((resolve) => {
       server = app.listen(0, '127.0.0.1', () => {
@@ -41,7 +46,7 @@ describe('Shared Subscriptions API Integration Tests (/api/v1/subscriptions/:id/
   });
 
   beforeEach(async () => {
-    await Promise.all([User.deleteMany({}), Subscription.deleteMany({})]);
+    await Promise.all([User.deleteMany({}), Subscription.deleteMany({}), Notification.deleteMany({})]);
 
     owner = await User.create({
       name: 'איילה ביטון',
@@ -71,8 +76,11 @@ describe('Shared Subscriptions API Integration Tests (/api/v1/subscriptions/:id/
   });
 
   after(async () => {
-    await new Promise((resolve) => server.close(resolve));
+    emailService.sendEmail = originalSendEmail;
     try {
+      if (server) {
+        await new Promise((resolve) => server.close(resolve));
+      }
       if (
         mongoose.connection.readyState === 1 &&
         mongoose.connection.name === DATABASE_NAME
@@ -1434,6 +1442,192 @@ it('supports concurrent invitations to different participants', async () => {
     assert.equal(member.paidAt, null);
     assert.ok([403, 404].includes(response.status), `Unexpected status: ${response.status}`);
   });
+
+
+  // Removal permissions, membership persistence and concurrent removals (Issue 5.2).
+  const removeByApi = (id, token, identifier) => fetch(
+    `${baseUrl}/api/v1/subscriptions/${id}/participants/${encodeURIComponent(identifier)}`,
+    { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+  );
+
+  it('removes an accepted member by normalized email and revokes their list, detail and payment access', async () => {
+    const sub = await createBaseSubscription([dana.email, noa.email]);
+    for (const token of [danaToken, noaToken]) {
+      assert.equal((await respondByApi(sub._id, token, 'accept')).status, 200);
+    }
+    assert.equal((await paymentByApi(sub._id, noaToken, 'Paid')).status, 200);
+    const before = await Subscription.findById(sub._id).lean();
+    const removed = await removeByApi(sub._id, ownerToken, 'DANA@EXAMPLE.COM');
+    assert.equal(removed.status, 200);
+    const view = (await removed.json()).data;
+    assert.equal(view.acceptedParticipantsCount, 2);
+    assert.equal(view.personalShare, 50);
+    assert.equal(view.participants.some((p) => p.email === dana.email), false);
+    assert.equal(view.participants.find((p) => p.email === noa.email).shareAmount, 50);
+    const after = await Subscription.findById(sub._id).lean();
+    assert.deepEqual(after.participants, before.participants.filter((p) => p.email !== dana.email));
+    assert.equal((await subscriptionView(sub._id, danaToken)).status, 403);
+    const list = await subscriptionList(danaToken);
+    assert.equal(list.status, 200);
+    assert.deepEqual((await list.json()).data.subscriptions, []);
+    const payment = await paymentByApi(sub._id, danaToken, 'Paid');
+    assert.equal(payment.status, 403);
+    assert.equal((await payment.json()).error.code, 'NOT_PARTICIPANT');
+  });
+
+  it('prevents owner self-removal by email and cross-removals by Pending members and outsiders', async () => {
+    const sub = await createBaseSubscription([dana.email, noa.email, 'guest@example.com']);
+    assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
+    const before = await Subscription.findById(sub._id).lean();
+    const cases = [
+      [ownerToken, 'AYALA@EXAMPLE.COM', 422, 'OWNER_CANNOT_LEAVE'],
+      [danaToken, owner.email, 403, 'FORBIDDEN'],
+      [danaToken, noa.email, 403, 'FORBIDDEN'],
+      [noaToken, 'guest@example.com', 403, 'FORBIDDEN'],
+      [outsiderToken, dana.email, 403, 'FORBIDDEN'],
+    ];
+    for (const [token, id, status, code] of cases) {
+      const result = await removeByApi(sub._id, token, id);
+      assert.equal(result.status, status);
+      assert.equal((await result.json()).error.code, code);
+    }
+    const after = await Subscription.findById(sub._id).lean();
+    assert.deepEqual(after.participants, before.participants);
+    assert.equal(await Notification.countDocuments({
+      relatedEntityId: sub._id, type: 'SharedUpdate',
+    }), 0);
+  });
+
+  it('removes a plus-addressed unregistered guest without modifying any remaining participant or cost share', async () => {
+    const email = 'guest+watchdog@example.com';
+    const sub = await createBaseSubscription([dana.email, email]);
+    assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
+    const before = await Subscription.findById(sub._id).lean();
+    const removed = await removeByApi(sub._id, ownerToken, email.toUpperCase());
+    assert.equal(removed.status, 200);
+    const data = (await removed.json()).data;
+    assert.equal(data.acceptedParticipantsCount, 2);
+    assert.deepEqual(data.participants.map((p) => p.shareAmount), [50, 50]);
+    const after = await Subscription.findById(sub._id).lean();
+    assert.deepEqual(after.participants, before.participants.filter((p) => p.email !== email));
+    assert.equal(await Notification.countDocuments({
+      relatedEntityId: sub._id, type: 'SharedUpdate',
+    }), 0);
+  });
+
+  it('allows only one concurrent removal of the same member and notifies that member only once', async () => {
+    const sub = await createBaseSubscription([dana.email, noa.email]);
+    for (const token of [danaToken, noaToken]) {
+      assert.equal((await respondByApi(sub._id, token, 'accept')).status, 200);
+    }
+    const responses = await Promise.all([
+      removeByApi(sub._id, ownerToken, String(dana._id)),
+      removeByApi(sub._id, ownerToken, dana.email),
+    ]);
+    assert.deepEqual(responses.map((r) => r.status).sort((a, b) => a - b), [200, 404]);
+    const rejection = responses.find((r) => r.status === 404);
+    assert.equal((await rejection.json()).error.code, 'RESOURCE_NOT_FOUND');
+    const stored = await Subscription.findById(sub._id).lean();
+    assert.equal(stored.participants.length, 2);
+    assert.deepEqual(stored.participants.map((p) => p.email).sort(), [owner.email, noa.email].sort());
+    const notifications = await Notification.find({ relatedEntityId: sub._id, type: 'SharedUpdate' }).lean();
+    assert.deepEqual(notifications.map((n) => String(n.userId)), [String(dana._id)]);
+    const view = await subscriptionView(sub._id, ownerToken);
+    assert.equal(view.status, 200);
+    assert.equal((await view.json()).data.personalShare, 50);
+  });
+
+  it('preserves concurrent removals of different participants and assigns the full cost to the remaining owner', async () => {
+    const sub = await createBaseSubscription([dana.email, noa.email, 'guest@example.com']);
+    for (const token of [danaToken, noaToken]) {
+      assert.equal((await respondByApi(sub._id, token, 'accept')).status, 200);
+    }
+    const responses = await Promise.all([
+      removeByApi(sub._id, danaToken, dana.email),
+      removeByApi(sub._id, noaToken, String(noa._id)),
+    ]);
+    assert.deepEqual(responses.map((r) => r.status), [200, 200]);
+    const stored = await Subscription.findById(sub._id).lean();
+    assert.deepEqual(stored.participants.map((p) => p.email).sort(), [owner.email, 'guest@example.com'].sort());
+    const result = await subscriptionView(sub._id, ownerToken);
+    assert.equal(result.status, 200);
+    const { data } = await result.json();
+    assert.equal(data.acceptedParticipantsCount, 1);
+    assert.equal(data.personalShare, 100);
+    assert.deepEqual(Object.fromEntries(data.participants.map((p) => [p.email, p.shareAmount])), {
+      [owner.email]: 100, 'guest@example.com': 0,
+    });
+    assert.equal(await Notification.countDocuments({
+      relatedEntityId: sub._id, type: 'SharedUpdate',
+    }), 0);
+  });
+
+  it('preserves the original paidAt and does not create a second notification on repeated Paid requests', async () => {
+    const sub = await createBaseSubscription([dana.email]);
+    assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
+    const first = await paymentByApi(sub._id, danaToken, 'Paid');
+    assert.equal(first.status, 200);
+    const original = (await first.json()).data.participant;
+    assert.ok(original.paidAt);
+    // Ensure a write using a new Date() would produce a different value.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = await paymentByApi(sub._id, danaToken, 'Paid');
+    assert.equal(second.status, 200);
+    assert.deepEqual((await second.json()).data.participant, original);
+    const stored = await Subscription.findById(sub._id).lean();
+    assert.equal(stored.participants.find((p) => p.email === dana.email).paidAt.toISOString(), original.paidAt);
+    const notifications = await Notification.find({
+      relatedEntityId: sub._id, type: 'SharedUpdate',
+    }).lean();
+    assert.deepEqual(notifications.map((n) => String(n.userId)), [String(owner._id)]);
+  });
+
+
+  // Cancellation must win over any invitation whose database write has not happened yet.
+  for (const shared of [false, true]) {
+    it(`rejects a concurrent invitation when cancellation wins on a ${shared ? 'shared' : 'personal'} subscription`, { timeout: 10000 }, async (t) => {
+      const sub = await createBaseSubscription(shared ? [noa.email] : []);
+      const before = await Subscription.findById(sub._id).lean();
+      const repository = require('../../../src/repositories/subscription.repository');
+      const originalAdd = repository.addParticipants;
+      let markReached;
+      let release;
+      const reached = new Promise((resolve) => { markReached = resolve; });
+      const proceed = new Promise((resolve) => { release = resolve; });
+      t.mock.method(repository, 'addParticipants', async (...args) => {
+        markReached();
+        await proceed;
+        return originalAdd.apply(repository, args);
+      });
+
+      const inviting = inviteByApi(sub._id, [dana.email, 'new-guest@example.com']);
+      let canceled;
+      try {
+        await Promise.race([
+          reached,
+          inviting.then((r) => { throw new Error(`Invitation finished before its write: ${r.status}`); }),
+        ]);
+        canceled = await fetch(`${baseUrl}/api/v1/subscriptions/${sub._id}/cancel`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${ownerToken}` },
+        });
+        assert.equal(canceled.status, 200);
+        assert.equal((await canceled.json()).data.status, 'Canceled');
+      } finally {
+        release();
+      }
+
+      const result = await inviting;
+      assert.equal(result.status, 400, 'Invitations must not succeed after cancellation');
+      assert.equal((await result.json()).error.code, 'BUSINESS_RULE_VIOLATION');
+      const after = await Subscription.findById(sub._id).lean();
+      assert.equal(after.status, 'Canceled');
+      assert.deepEqual(after.participants, before.participants);
+      assert.equal(await Notification.countDocuments({
+        relatedEntityId: sub._id, userId: dana._id, type: 'SharedInvite',
+      }), 0);
+    });
+  }
 
 });
 

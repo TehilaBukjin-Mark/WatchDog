@@ -414,6 +414,7 @@ test('addParticipants appends participants atomically and populates users', asyn
         [
             {
                 _id: subscriptionId,
+                status: { $ne: 'Canceled' },
                 'participants.email': {
                     $nin: ['user@example.com', 'registered@example.com'],
                 },
