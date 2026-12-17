@@ -1,12 +1,14 @@
-const app = require('./app');
+﻿const app = require('./app');
 const env = require('./config/env');
 const { connectDB } = require('./config/db');
 const { startScheduler } = require('./jobs/scheduler');
+const { startFileCleanupJob } = require('./jobs/file-cleanup.job');
 
 const startServer = async () => {
     try {
         await connectDB(env.mongoUri);
         startScheduler();
+        startFileCleanupJob();
 
         app.listen(env.port, () => {
             console.log(`Server running on port ${env.port}`);

@@ -57,7 +57,22 @@ const findUserSubscriptions = async (userId) => {
         .sort({ nextBillingDate: 1 });
 };
 
-const updateSubscriptionById = async (subscriptionId, updateData) => {
+const updateSubscriptionById = async (
+    subscriptionId,
+    updateData,
+    expectedFields = {}
+) => {
+    if (Object.keys(expectedFields).length > 0) {
+        return Subscription.findOneAndUpdate(
+            {
+                ...expectedFields,
+                _id: subscriptionId,
+            },
+            { $set: updateData },
+            UPDATE_OPTIONS
+        );
+    }
+
     return Subscription.findByIdAndUpdate(
         subscriptionId,
         { $set: updateData },
@@ -100,9 +115,17 @@ const addParticipants = async (subscriptionId, newParticipants) => {
 const updateParticipant = async (
     subscriptionId,
     identifier,
-    updateFields
+    updateFields,
+    expectedFields = {}
 ) => {
     const matchCondition = getParticipantMatch(identifier);
+
+    for (const field of ['paymentStatus', 'invitationStatus']) {
+        if (expectedFields[field] !== undefined) {
+            matchCondition[field] = expectedFields[field];
+        }
+    }
+
     const fieldsToSet = {};
 
     for (const field of PARTICIPANT_FIELDS) {
