@@ -17,6 +17,7 @@ export const cancelSubscription = (id) =>
 
 export const deleteSubscription = (id) =>
     client.delete(`/subscriptions/${id}`);
+
 export const addParticipants = (id, emails) =>
     client.post(`/subscriptions/${id}/participants`, { emails });
 

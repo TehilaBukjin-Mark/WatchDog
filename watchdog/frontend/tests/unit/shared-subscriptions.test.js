@@ -48,6 +48,57 @@ describe('Shared Subscriptions Mock API (Issue 4.3)', () => {
     });
 
     describe('Participant invitations', () => {
+        it('identifies registered and unregistered participants during creation', async () => {
+            const response = await mockClient.post('/subscriptions', {
+                name: 'Shared Creation Test',
+                category: 'Other',
+                price: 100,
+                currency: 'ILS',
+                frequency: 'monthly',
+                installmentsCount: 1,
+                originalBillingDate: '2026-12-15T00:00:00.000Z',
+                offer: null,
+                participantEmails: [
+                    'dana@example.com',
+                    'new@example.com'
+                ]
+            });
+
+            assert.equal(response.success, true);
+
+            const subscription = await getSubscription(response.data._id);
+
+            const registered = subscription.participants.find(
+                (p) => p.email === 'dana@example.com'
+            );
+
+            const unregistered = subscription.participants.find(
+                (p) => p.email === 'new@example.com'
+            );
+
+            assert.ok(registered);
+            assert.ok(unregistered);
+
+            assert.equal(registered.userId, '674f1a2b3c4d5e6f7a8b9c02');
+            assert.equal(registered.name, 'Dana Cohen');
+
+            assert.equal(unregistered.userId, null);
+            assert.equal(unregistered.name, null);
+
+            for (const participant of [registered, unregistered]) {
+                assert.equal(participant.invitationStatus, 'Pending');
+                assert.equal(participant.paymentStatus, 'Unpaid');
+                assert.equal(participant.paidAt, null);
+                assert.equal(participant.shareAmount, 0);
+            }
+
+            assert.equal(subscription.isShared, true);
+            assert.equal(subscription.isOwner, true);
+            assert.equal(subscription.participants.length, 3);
+            assert.equal(subscription.acceptedParticipantsCount, 1);
+            assert.equal(subscription.personalShare, 100);
+        });
+
         it('invites a registered user as a pending participant', async () => {
             const response = await inviteParticipants(
                 ICLOUD_ID,

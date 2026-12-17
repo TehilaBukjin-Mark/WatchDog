@@ -655,16 +655,7 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
                     paidAt: null,
                     shareAmount: totalActivePrice
                 },
-                ...uniqueOtherEmails.map((email) => ({
-                    userId: null,
-                    name: null,
-                    email,
-                    isOwner: false,
-                    invitationStatus: 'Pending',
-                    paymentStatus: 'Unpaid',
-                    paidAt: null,
-                    shareAmount: 0
-                }))
+                ...uniqueOtherEmails.map(createMockPendingParticipant)
             ];
         }
     }

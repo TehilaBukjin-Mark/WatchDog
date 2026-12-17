@@ -9,6 +9,7 @@ import {
 
 export default function SubscriptionCard({
     subscription,
+    onViewDetails,
     onEdit,
     onRequestCancel,
     onRequestDelete,
@@ -128,46 +129,59 @@ export default function SubscriptionCard({
                 </div>
             </div>
 
-            {isOwner && (
-                <div className="sub-card-actions">
-                    {!isCanceled && (
-                        <>
-                            <Button
-                                variant="secondary"
-                                onClick={() => onEdit(subscription)}
-                                disabled={isMutating}
-                            >
-                                <span className="btn-icon-label">
-                                    <Edit2 size={14} />
-                                    Edit
-                                </span>
-                            </Button>
+            <div className="sub-card-actions">
+                <Button
+                    variant="secondary"
+                    onClick={() => onViewDetails(subscription)}
+                    disabled={isMutating}
+                >
+                    <span className="btn-icon-label">
+                        <Users size={14} />
+                        View Details
+                    </span>
+                </Button>
 
-                            <Button
-                                variant="secondary"
-                                onClick={() => onRequestCancel(subscription)}
-                                disabled={isMutating}
-                            >
-                                <span className="btn-icon-label">
-                                    <Ban size={14} />
-                                    Cancel Subscription
-                                </span>
-                            </Button>
-                        </>
-                    )}
+                {isOwner && (
+                    <>
+                        {!isCanceled && (
+                            <>
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => onEdit(subscription)}
+                                    disabled={isMutating}
+                                >
+                                    <span className="btn-icon-label">
+                                        <Edit2 size={14} />
+                                        Edit
+                                    </span>
+                                </Button>
 
-                    <Button
-                        variant="danger"
-                        onClick={() => onRequestDelete(subscription)}
-                        disabled={isMutating}
-                    >
-                        <span className="btn-icon-label">
-                            <Trash2 size={14} />
-                            Delete
-                        </span>
-                    </Button>
-                </div>
-            )}
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => onRequestCancel(subscription)}
+                                    disabled={isMutating}
+                                >
+                                    <span className="btn-icon-label">
+                                        <Ban size={14} />
+                                        Cancel Subscription
+                                    </span>
+                                </Button>
+                            </>
+                        )}
+
+                        <Button
+                            variant="danger"
+                            onClick={() => onRequestDelete(subscription)}
+                            disabled={isMutating}
+                        >
+                            <span className="btn-icon-label">
+                                <Trash2 size={14} />
+                                Delete
+                            </span>
+                        </Button>
+                    </>
+                )}
+            </div>
         </article>
     );
 }
