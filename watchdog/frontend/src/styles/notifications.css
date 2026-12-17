@@ -1,0 +1,351 @@
+
+/* WatchDog notifications page */
+
+.wd-notifications-page {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.wd-notifications-page .page-header {
+    margin-bottom: 0;
+}
+
+.wd-notifications-page .button,
+.wd-notification-confirm .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.wd-notifications-page .button svg {
+    width: 17px;
+    height: 17px;
+}
+
+.wd-notification-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px;
+    background: #faf8f3;
+    border: 1px solid #ded7ce;
+    border-radius: 12px;
+}
+
+.wd-notification-tabs button {
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #60432f;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .2s;
+}
+
+.wd-notification-tabs button:hover {
+    background: #eee5da;
+}
+
+.wd-notification-tabs button.bg-blue-600 {
+    background: #60432f;
+    color: #fff;
+}
+
+.wd-notification-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.wd-notification-card {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 22px;
+    background: #faf8f3;
+    border: 1px solid #ded7ce;
+    border-radius: 14px;
+    transition: box-shadow .2s;
+}
+
+.wd-notification-card:hover {
+    box-shadow: 0 4px 14px rgba(54,43,36,.08);
+}
+
+.wd-notification-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    flex: 1;
+    min-width: 0;
+}
+
+.wd-notification-icon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 13px;
+    background: #eee5da;
+    color: #60432f;
+}
+
+.wd-notification-icon.bg-amber-50 {
+    background: #f9edcf;
+    color: #98701e;
+}
+
+.wd-notification-icon.bg-blue-50 {
+    background: #e9e1d6;
+    color: #60432f;
+}
+
+.wd-notification-icon svg {
+    width: 23px;
+    height: 23px;
+}
+
+.wd-notification-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.wd-notification-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wd-notification-title h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #362b24;
+    overflow-wrap: anywhere;
+}
+
+.wd-notification-email {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 20px;
+    background: #eee5da;
+    color: #80766c;
+    font-size: 11px;
+}
+
+.wd-notification-email svg {
+    width: 13px;
+    height: 13px;
+}
+
+.wd-notification-message {
+    margin: 10px 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #62584f;
+    overflow-wrap: anywhere;
+}
+
+.wd-notification-time {
+    margin: 0;
+    color: #80766c;
+    font-size: 12px;
+}
+
+.wd-notification-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.wd-notification-delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #ded7ce;
+    border-radius: 9px;
+    background: transparent;
+    color: #a74b42;
+    cursor: pointer;
+}
+
+.wd-notification-delete:hover {
+    background: #fceeee;
+    border-color: #e4b8b8;
+    color: #b33d3d;
+}
+
+.wd-notification-delete:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.wd-notification-delete svg {
+    width: 18px;
+    height: 18px;
+}
+
+.wd-notification-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 48px 24px;
+    text-align: center;
+}
+
+.wd-notification-empty h3 {
+    margin: 0 0 8px;
+    color: #60432f;
+    font-size: 20px;
+}
+
+.wd-notification-empty p {
+    max-width: 440px;
+    margin: 0;
+    color: #80766c;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.wd-notification-empty-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: #eee5da;
+    color: #60432f;
+}
+
+.wd-notification-success {
+    background: #e5f1e7;
+    color: #41764b;
+}
+
+.wd-notification-error {
+    background: #fceeee;
+    color: #b33d3d;
+}
+
+.wd-notification-empty-icon svg {
+    width: 30px;
+    height: 30px;
+}
+
+.wd-notification-loading {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 24px;
+    animation: wd-notification-pulse 1.4s infinite alternate;
+}
+
+.wd-notification-loading-icon {
+    width: 48px;
+    height: 48px;
+    background: #eee5da;
+    border-radius: 12px;
+}
+
+.wd-notification-loading-text {
+    flex: 1;
+}
+
+.wd-notification-loading-line {
+    height: 12px;
+    width: 35%;
+    margin: 8px 0;
+    background: #eee5da;
+    border-radius: 5px;
+}
+
+.wd-notification-loading-wide {
+    width: 65%;
+}
+
+@keyframes wd-notification-pulse {
+    from { opacity: .5; }
+    to { opacity: 1; }
+}
+
+.wd-notification-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(40,30,23,.48);
+    backdrop-filter: blur(3px);
+}
+
+.wd-notification-confirm {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 440px;
+    padding: 26px;
+    border: 1px solid #ded7ce;
+    border-radius: 16px;
+    background: white;
+    box-shadow: 0 20px 60px rgba(0,0,0,.18);
+}
+
+.wd-notification-confirm h3 {
+    margin: 0 0 14px;
+    color: #60432f;
+    font-size: 21px;
+}
+
+.wd-notification-confirm p {
+    margin: 0;
+    color: #62584f;
+    line-height: 1.7;
+    font-size: 14px;
+}
+
+.wd-notification-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+@media (max-width: 700px) {
+    .wd-notification-card {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 16px;
+    }
+
+    .wd-notification-actions {
+        padding-top: 12px;
+        border-top: 1px solid #ded7ce;
+    }
+
+    .wd-notification-tabs {
+        display: flex;
+    }
+
+    .wd-notification-tabs button {
+        flex: 1;
+        padding: 9px;
+    }
+}

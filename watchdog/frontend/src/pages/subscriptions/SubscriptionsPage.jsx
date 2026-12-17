@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, Plus, RotateCcw } from 'lucide-react';
+import { Search, RotateCcw } from 'lucide-react';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
 import Button from '../../components/common/Button.jsx';
 import Loading from '../../components/common/Loading.jsx';
@@ -119,12 +119,6 @@ export default function SubscriptionsPage() {
         setSortOrder('asc');
     };
 
-    const openCreateModal = () => {
-        setEditingSubscription(null);
-        setFormError('');
-        setActionError('');
-        setIsFormOpen(true);
-    };
 
     const openEditModal = (sub) => {
         setEditingSubscription(sub);
@@ -217,12 +211,7 @@ export default function SubscriptionsPage() {
                         </p>
                     </div>
 
-                    <Button onClick={openCreateModal}>
-                        <span className="btn-icon-label">
-                            <Plus size={16} />
-                            Add Subscription
-                        </span>
-                    </Button>
+
                 </header>
 
                 {actionBanner && (
@@ -331,12 +320,7 @@ export default function SubscriptionsPage() {
                                 <p>
                                     Add your first recurring service to track upcoming charges, trials, and monthly expenses.
                                 </p>
-                                <Button onClick={openCreateModal}>
-                                    <span className="btn-icon-label">
-                                        <Plus size={16} />
-                                        Add First Subscription
-                                    </span>
-                                </Button>
+
                             </section>
                         ) : filteredSubscriptions.length === 0 ? (
                             <section className="sub-empty-state">
@@ -366,7 +350,7 @@ export default function SubscriptionsPage() {
 
             {/* Sticky Monthly Summary Bar */}
             {!isLoading && !loadError && (
-                <StickySummaryBar summary={summary} onAddClick={openCreateModal} />
+                <StickySummaryBar summary={summary} />
             )}
 
             {/* Add / Edit Subscription Modal */}

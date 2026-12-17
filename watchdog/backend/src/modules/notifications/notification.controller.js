@@ -39,7 +39,7 @@ const deleteNotification = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
         success: true,
-        message: 'ההתראה נמחקה'
+        message: 'Notification deleted'
     });
 });
 
@@ -52,7 +52,7 @@ const deleteAllNotifications = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
         success: true,
-        message: 'כל ההתראות נמחקו',
+        message: 'All notifications deleted',
         data: {
             deletedCount
         }
