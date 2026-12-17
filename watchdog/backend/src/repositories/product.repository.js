@@ -119,7 +119,40 @@ const deleteProductAndReturnDocument = async (productId) => {
     return Product.findByIdAndDelete(productId);
 };
 
+const isStorageFileReferenced = async (storageId) => {
+    const product = await Product.exists({
+        $or: [
+            { 'documents.storageId': storageId },
+            { 'documents.filePath': storageId },
+        ],
+    });
+
+    return product !== null;
+};
+
+const deleteProductIfDocumentsUnchanged = async (
+    productId,
+    expectedDocumentIds
+) => {
+    const filter = {
+        _id: productId,
+        documents: {
+            $size: expectedDocumentIds.length,
+        },
+    };
+
+    if (expectedDocumentIds.length > 0) {
+        filter['documents._id'] = {
+            $all: expectedDocumentIds,
+        };
+    }
+
+    return Product.findOneAndDelete(filter);
+};
+
 module.exports = {
+    deleteProductIfDocumentsUnchanged,
+    isStorageFileReferenced,
     createProduct,
     findProductById,
     findUserProducts,
