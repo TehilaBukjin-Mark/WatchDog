@@ -3,6 +3,7 @@
 const productRepository = require('../../repositories/product.repository');
 const { AppError } = require('../../utils/AppError');
 const storageService = require('../../services-shared/storage.service');
+const fileCleanupService = require('../../services-shared/file-cleanup.service');
 
 const {
     MAX_PRODUCT_DOCUMENTS,
@@ -200,39 +201,30 @@ function resolveWarrantyEndDate(data, purchaseDate) {
     return warrantyEndDate;
 }
 
-async function cleanupDocuments(documents, strict = false) {
+async function cleanupDocuments(documents, productId) {
     const results = await Promise.allSettled(
-        documents.map(document =>
-            storageService.deleteFile(
-                document.storageId || document.filePath
-            )
-        )
-    );
+        documents.map(async document => {
+            const task = await fileCleanupService.scheduleFileCleanup(
+                document.storageId || document.filePath,
+                productId
+            );
 
-    let hasFailures = false;
+            return fileCleanupService.processCleanupTask(task);
+        })
+    );
 
     for (const [index, result] of results.entries()) {
         if (result.status === 'rejected') {
-            hasFailures = true;
-
             console.error(
-                'Failed to clean up stored document:',
+                'Failed to schedule or process document cleanup:',
                 documents[index].storageId,
                 result.reason
             );
         }
     }
-
-    if (strict && hasFailures) {
-        throw new AppError(
-            500,
-            'INTERNAL_SERVER_ERROR',
-            'Failed to delete one or more stored documents'
-        );
-    }
 }
 
-async function uploadDocuments(validatedDocuments) {
+async function uploadDocuments(validatedDocuments, productId) {
     const uploadedDocuments = [];
 
     try {
@@ -250,7 +242,7 @@ async function uploadDocuments(validatedDocuments) {
 
         return uploadedDocuments;
     } catch (error) {
-        await cleanupDocuments(uploadedDocuments);
+        await cleanupDocuments(uploadedDocuments, productId);
         console.error('Document upload failed:', error);
 
         throw new AppError(
@@ -274,12 +266,19 @@ async function createProduct(userId, body, files = []) {
         body?.documentTypes
     );
 
-    const documents = await uploadDocuments(validatedDocuments);
+    //const documents = await uploadDocuments(validatedDocuments);
+    const productId = new mongoose.Types.ObjectId();
+
+    const documents = await uploadDocuments(
+    validatedDocuments,
+    productId
+    );
 
     let product;
 
     try {
         product = await productRepository.createProduct({
+            _id: productId,
             userId,
             name: validated.name,
             purchaseDate: validated.purchaseDate,
@@ -289,7 +288,7 @@ async function createProduct(userId, body, files = []) {
             documents,
         });
     } catch (error) {
-        await cleanupDocuments(documents);        
+       await cleanupDocuments(documents, productId);       
         throw error;
     }
 
@@ -317,7 +316,11 @@ async function addDocuments(userId, productId, files = [], documentTypes) {
         );
     }
 
-    const documents = await uploadDocuments(validatedDocuments);
+    // const documents = await uploadDocuments(validatedDocuments);
+    const documents = await uploadDocuments(
+    validatedDocuments,
+    productId
+    );
 
     let updatedProduct;
 
@@ -351,15 +354,49 @@ async function addDocuments(userId, productId, files = [], documentTypes) {
             );
         }
     } catch (error) {
-        await cleanupDocuments(documents);      
+      await cleanupDocuments(documents, productId);
         throw error;
     }
 
     return formatProduct(updatedProduct);
 }
 
+async function scheduleDocumentCleanup(documents, productId) {
+    return Promise.all(
+        documents.map(document =>
+            fileCleanupService.scheduleFileCleanup(
+                document.storageId || document.filePath,
+                productId
+            )
+        )
+    );
+}
+
+async function processDocumentCleanup(tasks) {
+    const results = await Promise.allSettled(
+        tasks.map(task =>
+            fileCleanupService.processCleanupTask(
+                task,
+                { afterDeletion: true }
+            )
+        )
+    );
+
+    const hasFailures = results.some(
+        result =>
+            result.status === 'rejected' ||
+            result.value !== true
+    );
+
+    if (hasFailures) {
+        console.warn(
+            'Document cleanup incomplete; pending tasks will be retried'
+        );
+    }
+}
+
 async function deleteDocument(userId, productId, docId) {
-    await getOwnedProduct(userId, productId);
+    const product = await getOwnedProduct(userId, productId);
 
     if (!mongoose.isObjectIdOrHexString(docId)) {
         throw new AppError(
@@ -368,6 +405,21 @@ async function deleteDocument(userId, productId, docId) {
             'Invalid document ID'
         );
     }
+
+    const document = product.documents.id(docId);
+
+    if (!document) {
+        throw new AppError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Product or document not found'
+        );
+    }
+
+    const tasks = await scheduleDocumentCleanup(
+        [document],
+        productId
+    );
 
     const result = await productRepository.removeProductDocument(
         productId,
@@ -382,28 +434,40 @@ async function deleteDocument(userId, productId, docId) {
         );
     }
 
-    await cleanupDocuments([result.removedDocument], true);
+    await processDocumentCleanup(tasks);
 
     return formatProduct(result.updatedProduct);
 }
 
 async function deleteProduct(userId, productId) {
-    await getOwnedProduct(userId, productId);
+    const product = await getOwnedProduct(userId, productId);
+
+    const expectedDocumentIds = product.documents.map(
+        document => document._id
+    );
+
+    const tasks = await scheduleDocumentCleanup(
+        product.documents,
+        productId
+    );
 
     const deletedProduct =
-        await productRepository.deleteProductAndReturnDocument(
-            productId
+        await productRepository.deleteProductIfDocumentsUnchanged(
+            productId,
+            expectedDocumentIds
         );
 
     if (!deletedProduct) {
+        await getOwnedProduct(userId, productId);
+
         throw new AppError(
-            404,
-            'RESOURCE_NOT_FOUND',
-            'Product not found'
+            409,
+            'CONFLICT',
+            'Product documents changed during deletion'
         );
     }
 
-    await cleanupDocuments(deletedProduct.documents, true);
+    await processDocumentCleanup(tasks);
 
     return true;
 }

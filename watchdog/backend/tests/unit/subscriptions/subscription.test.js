@@ -191,3 +191,326 @@ describe('Subscriptions Helpers - Unit Tests (Issue 3.1)', () => {
     });
   });
 });
+describe('Subscription Notification Integration', () => {
+  const { subscriptionService } = require(
+    '../../../src/modules/subscriptions/subscription.service'
+  );
+
+  const repository = require(
+    '../../../src/repositories/subscription.repository'
+  );
+
+  const userRepository = require(
+    '../../../src/repositories/user.repository'
+  );
+
+  const notificationService = require(
+    '../../../src/modules/notifications/notification.service'
+  );
+
+  const emailService = require(
+    '../../../src/services-shared/email.service'
+  );
+
+  const subscriptionId = '507f1f77bcf86cd799439011';
+  const ownerId = '507f1f77bcf86cd799439012';
+  const memberId = '507f1f77bcf86cd799439013';
+  const pendingId = '507f1f77bcf86cd799439014';
+
+  const now = new Date('2026-12-14T00:00:00.000Z');
+
+  const payload = {
+    name: 'Netflix',
+    category: 'Streaming',
+    price: 60,
+    currency: 'ILS',
+    frequency: 'monthly',
+    installmentsCount: 1,
+    originalBillingDate: '2026-12-01',
+  };
+
+  const createFixture = () => ({
+    ...payload,
+    _id: subscriptionId,
+    ownerUserId: ownerId,
+    originalBillingDate: new Date('2026-12-01'),
+    nextBillingDate: new Date('2027-01-01'),
+    status: 'Active',
+    offer: null,
+    canceledAt: null,
+    participants: [
+      {
+        userId: ownerId,
+        email: 'owner@test.com',
+        invitationStatus: 'Accepted',
+        paymentStatus: 'Unpaid',
+      },
+      {
+        userId: memberId,
+        email: 'member@test.com',
+        invitationStatus: 'Accepted',
+        paymentStatus: 'Unpaid',
+      },
+      {
+        userId: pendingId,
+        email: 'pending@test.com',
+        invitationStatus: 'Pending',
+        paymentStatus: 'Unpaid',
+      },
+      {
+        userId: null,
+        email: 'guest@test.com',
+        invitationStatus: 'Pending',
+        paymentStatus: 'Unpaid',
+      },
+    ],
+  });
+
+  const mockDispatch = (t) =>
+    t.mock.method(
+      notificationService,
+      'dispatchNotification',
+      async () => ({})
+    );
+
+  const mockCreation = (t) => {
+    let created;
+
+    t.mock.method(userRepository, 'findUserById',
+      async () => ({
+        _id: ownerId,
+        email: 'owner@test.com',
+      }));
+
+    t.mock.method(userRepository, 'findUserByEmail',
+      async (email) =>
+        email === 'member@test.com'
+          ? { _id: memberId }
+          : null);
+
+    t.mock.method(repository, 'createSubscription',
+      async (data) => {
+        created = { ...data, _id: subscriptionId };
+        return created;
+      });
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => created);
+  };
+
+  const mockUpdate = (t, initial = createFixture()) => {
+    let current = initial;
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => current);
+
+    return t.mock.method(
+      repository,
+      'updateSubscriptionById',
+      async (id, data) => {
+        current = { ...current, ...data };
+        return current;
+      }
+    );
+  };
+
+  it('sends invitations when creating a shared subscription', async (t) => {
+    mockCreation(t);
+
+    const dispatch = mockDispatch(t);
+
+    const emailMock = t.mock.method(
+      emailService, 'sendEmail', async () => ({})
+    );
+
+    await subscriptionService.createSubscription(
+      ownerId,
+      {
+        ...payload,
+        participantEmails: [
+          'owner@test.com',
+          'member@test.com',
+          'guest@test.com',
+          ' MEMBER@test.com ',
+        ],
+      },
+      now
+    );
+
+    assert.equal(dispatch.mock.callCount(), 1);
+    assert.equal(emailMock.mock.callCount(), 1);
+
+    const notification = dispatch.mock.calls[0].arguments[0];
+
+    assert.equal(notification.userId, memberId);
+    assert.equal(notification.type, 'SharedInvite');
+    assert.equal(notification.relatedEntityId, subscriptionId);
+
+    assert.equal(
+      emailMock.mock.calls[0].arguments[0].to,
+      'guest@test.com'
+    );
+  });
+
+  it('does not send notifications for a personal subscription', async (t) => {
+    mockCreation(t);
+
+    const dispatch = mockDispatch(t);
+
+    const emailMock = t.mock.method(
+      emailService, 'sendEmail', async () => ({})
+    );
+
+    await subscriptionService.createSubscription(
+      ownerId, payload, now
+    );
+
+    assert.equal(dispatch.mock.callCount(), 0);
+    assert.equal(emailMock.mock.callCount(), 0);
+  });
+
+  it('notifies registered participants after subscription update', async (t) => {
+    mockUpdate(t);
+
+    const dispatch = mockDispatch(t);
+
+    const emailMock = t.mock.method(
+      emailService, 'sendEmail', async () => ({})
+    );
+
+    await subscriptionService.updateSubscription(
+      subscriptionId,
+      ownerId,
+      { price: 80 },
+      now
+    );
+
+    assert.equal(dispatch.mock.callCount(), 2);
+    assert.equal(emailMock.mock.callCount(), 0);
+
+    const notifications = dispatch.mock.calls.map(
+      call => call.arguments[0]
+    );
+
+    assert.deepEqual(
+      notifications.map(n => n.userId).sort(),
+      [memberId, pendingId].sort()
+    );
+
+    for (const notification of notifications) {
+      assert.equal(notification.type, 'SharedUpdate');
+      assert.equal(notification.relatedEntityId, subscriptionId);
+    }
+  });
+
+  it('notifies registered participants after cancellation', async (t) => {
+    const updateMock = mockUpdate(t);
+    const dispatch = mockDispatch(t);
+
+    const emailMock = t.mock.method(
+      emailService, 'sendEmail', async () => ({})
+    );
+
+    await subscriptionService.cancelSubscription(
+      subscriptionId, ownerId, now
+    );
+
+    assert.equal(dispatch.mock.callCount(), 2);
+    assert.equal(emailMock.mock.callCount(), 0);
+
+    assert.deepEqual(
+      updateMock.mock.calls[0].arguments[1],
+      { status: 'Canceled', canceledAt: now }
+    );
+
+    const notifications = dispatch.mock.calls.map(
+      call => call.arguments[0]
+    );
+
+    assert.deepEqual(
+      notifications.map(n => n.userId).sort(),
+      [memberId, pendingId].sort()
+    );
+
+    for (const notification of notifications) {
+      assert.equal(notification.type, 'SharedUpdate');
+      assert.equal(
+        notification.title,
+        'Shared subscription canceled'
+      );
+    }
+  });
+
+  it('does not notify after an unauthorized update', async (t) => {
+    const updateMock = mockUpdate(t);
+    const dispatch = mockDispatch(t);
+
+    await assert.rejects(
+      () => subscriptionService.updateSubscription(
+        subscriptionId, memberId, { price: 80 }, now
+      ),
+      error => error.code === 'NOT_SUBSCRIPTION_OWNER'
+    );
+
+    assert.equal(updateMock.mock.callCount(), 0);
+    assert.equal(dispatch.mock.callCount(), 0);
+  });
+
+  it('does not notify when the database update fails', async (t) => {
+    const dispatch = mockDispatch(t);
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => createFixture());
+
+    t.mock.method(repository, 'updateSubscriptionById',
+      async () => {
+        throw new Error('Database failure');
+      });
+
+    await assert.rejects(
+      () => subscriptionService.updateSubscription(
+        subscriptionId, ownerId, { price: 80 }, now
+      ),
+      /Database failure/
+    );
+
+    assert.equal(dispatch.mock.callCount(), 0);
+  });
+
+  it('does not notify when subscription creation fails', async (t) => {
+    const dispatch = mockDispatch(t);
+
+    const emailMock = t.mock.method(
+      emailService, 'sendEmail', async () => ({})
+    );
+
+    t.mock.method(userRepository, 'findUserById',
+      async () => ({
+        _id: ownerId,
+        email: 'owner@test.com',
+      }));
+
+    t.mock.method(userRepository, 'findUserByEmail',
+      async () => ({ _id: memberId }));
+
+    t.mock.method(repository, 'createSubscription',
+      async () => {
+        throw new Error('Database failure');
+      });
+
+    await assert.rejects(
+      () => subscriptionService.createSubscription(
+        ownerId,
+        {
+          ...payload,
+          participantEmails: ['member@test.com'],
+        },
+        now
+      ),
+      /Database failure/
+    );
+
+    assert.equal(dispatch.mock.callCount(), 0);
+    assert.equal(emailMock.mock.callCount(), 0);
+  });
+});
