@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../../utils/api-error.utils.js';
 import { useEffect, useRef, useState } from 'react';
 import {
     X,
@@ -32,6 +33,7 @@ import { fetchDocumentBlob } from '../../api/products.api';
 export default function ProductDetailDrawer({
     product,
     loading = false,
+    isMutating = false,
     onClose,
     onEdit,
     onDeleteProduct,
@@ -105,7 +107,7 @@ export default function ProductDetailDrawer({
         } catch (err) {
             if (requestId === previewRequestRef.current) {
                 onNotify?.(
-                    err?.error?.message || 'Unable to preview the document',
+                    getApiErrorMessage(err, 'Unable to preview the document'),
                     'error'
                 );
             }
@@ -132,11 +134,12 @@ export default function ProductDetailDrawer({
             anchor.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (err) {
-            onNotify?.(err?.error?.message || 'Failed to download document', 'error');
+            onNotify?.(getApiErrorMessage(err, 'Failed to download document'), 'error');
         }
     };
 
     const handleFilesSelected = async (fileList) => {
+        if (isMutating) return;
         setUploadError('');
         const files = Array.from(fileList || []);
         if (files.length === 0 || !product?._id) return;
@@ -167,6 +170,7 @@ export default function ProductDetailDrawer({
     };
 
     const handleRemoveDocument = async (docId) => {
+        if (isMutating) return;
         if (!product?._id) return;
         setDeletingDocId(docId);
         try {
@@ -191,6 +195,7 @@ export default function ProductDetailDrawer({
                         <button
                             type="button"
                             onClick={onClose}
+                            disabled={isMutating}
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
                             aria-label="Close product details"
                         >
@@ -341,7 +346,7 @@ export default function ProductDetailDrawer({
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleRemoveDocument(doc._id)}
-                                                                disabled={deletingDocId === doc._id}
+                                                                disabled={isMutating || deletingDocId !== null}
                                                                 className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
                                                                 title="Delete Document"
                                                                 aria-label={`Delete ${doc.fileName}`}
@@ -365,6 +370,7 @@ export default function ProductDetailDrawer({
                                                 <div className="wd-form-inline">
                                                     <select
                                                         value={selectedUploadType}
+                                                        disabled={isMutating}
                                                         onChange={(e) =>
                                                             setSelectedUploadType(e.target.value)
                                                         }
@@ -394,7 +400,7 @@ export default function ProductDetailDrawer({
                                                         type="button"
                                                         size="sm"
                                                         variant="secondary"
-                                                        disabled={uploadingDocs}
+                                                        disabled={isMutating || uploadingDocs}
                                                         onClick={() => fileInputRef.current?.click()}
                                                     >
                                                         <Upload className="h-3.5 w-3.5 ml-1.5" />
@@ -424,6 +430,7 @@ export default function ProductDetailDrawer({
                                 variant="danger"
                                 size="sm"
                                 onClick={() => onDeleteProduct(product)}
+                                disabled={isMutating}
                             >
                                 <Trash2 className="h-4 w-4 ml-1.5" />
                                 Delete Product
@@ -434,6 +441,7 @@ export default function ProductDetailDrawer({
                                 variant="primary"
                                 size="sm"
                                 onClick={() => onEdit(product)}
+                                disabled={isMutating}
                             >
                                 <Pencil className="h-4 w-4 ml-1.5" />
                                 Edit Details

@@ -142,8 +142,12 @@ export default function SubscriptionFormModal({
         }
 
         const parsedInstallments = frequency === 'yearly' ? Number(installmentsCount) : 1;
-        if (!Number.isInteger(parsedInstallments) || parsedInstallments < 1) {
-            setValidationError('Installments count must be a whole number of at least 1.');
+        if (
+            !Number.isInteger(parsedInstallments) ||
+            parsedInstallments < 1 ||
+            parsedInstallments > 12
+        ) {
+            setValidationError('Installments count must be a whole number between 1 and 12.');
             return;
         }
 

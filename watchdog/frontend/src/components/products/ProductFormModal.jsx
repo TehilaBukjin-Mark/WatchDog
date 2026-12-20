@@ -174,6 +174,15 @@ export default function ProductFormModal({
             const durationNum = Number(form.warrantyDurationValue);
             if (!Number.isSafeInteger(durationNum) || durationNum <= 0) {
                 errors.warrantyDurationValue = 'Warranty duration must be a positive integer';
+            } else if (
+                form.purchaseDate &&
+                !calculateWarrantyEndDateFromDuration(
+                    form.purchaseDate,
+                    durationNum,
+                    form.warrantyDurationUnit
+                )
+            ) {
+                errors.warrantyDurationValue = 'Warranty duration must produce a valid expiration date';
             }
         }
 

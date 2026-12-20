@@ -8,6 +8,9 @@ import useAuth from '../../hooks/useAuth.js';
 import {
     getApiErrorMessage,
     isValidEmail,
+    isValidName,
+    MIN_NAME_LENGTH,
+    MAX_NAME_LENGTH,
     MIN_PASSWORD_LENGTH
 } from '../../utils/auth.utils.js';
 
@@ -26,8 +29,10 @@ export default function RegisterPage() {
         event.preventDefault();
         setErrorMessage('');
 
-        if (!name.trim()) {
-            setErrorMessage('Full name is required.');
+        if (!isValidName(name)) {
+            setErrorMessage(
+                `Full name must contain between ${MIN_NAME_LENGTH} and ${MAX_NAME_LENGTH} characters.`
+            );
             return;
         }
         if (!isValidEmail(email)) {

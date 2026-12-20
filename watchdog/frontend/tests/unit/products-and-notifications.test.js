@@ -45,6 +45,79 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
         assert.equal(calculateWarrantyEndDateFromDuration('2026-01-31', 12, 'days'), null);
     });
 
+    it('clamps warranty expiration correctly during leap years', () => {
+        const end = calculateWarrantyEndDateFromDuration('2028-01-31', 1, 'months');
+        assert.equal(end.toISOString(), '2028-02-29T00:00:00.000Z');
+
+        const nextYear = calculateWarrantyEndDateFromDuration('2028-02-29', 1, 'years');
+        assert.equal(nextYear.toISOString(), '2029-02-28T00:00:00.000Z');
+    });
+
+    it('rejects negative, fractional, and non-finite warranty durations', () => {
+        for (const duration of [-1, 1.5, NaN, Infinity, -Infinity]) {
+            assert.equal(
+                calculateWarrantyEndDateFromDuration('2026-01-31', duration, 'months'),
+                null
+            );
+        }
+    });
+
+    it('rejects missing and invalid purchase dates', () => {
+        for (const purchaseDate of ['', null, undefined, 'invalid-date']) {
+            assert.equal(
+                calculateWarrantyEndDateFromDuration(purchaseDate, 12, 'months'),
+                null
+            );
+        }
+    });
+
+    it('rejects warranty durations outside the supported date range', () => {
+        assert.equal(
+            calculateWarrantyEndDateFromDuration('2026-01-31', Number.MAX_SAFE_INTEGER, 'months'),
+            null
+        );
+
+        assert.equal(
+            calculateWarrantyEndDateFromDuration('2026-01-31', Number.MAX_SAFE_INTEGER, 'years'),
+            null
+        );
+
+        assert.equal(
+            calculateWarrantyEndDateFromDuration('2026-01-31', 4000000, 'months'),
+            null
+        );
+
+        assert.equal(
+            calculateWarrantyEndDateFromDuration('2026-01-30', 3284959, 'months'),
+            null
+        );
+    });
+
+    it('accepts supported image formats for product images', () => {
+        for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
+            const file = { name: 'product-image', size: 1024, type };
+            assert.equal(validateSingleDocumentFile(file, 'ProductImage'), null);
+        }
+    });
+
+    it('enforces the exact document file size boundary', () => {
+        const maxSize = 5 * 1024 * 1024;
+        const file = {
+            name: 'receipt.pdf',
+            size: maxSize,
+            type: 'application/pdf',
+        };
+
+        assert.equal(validateSingleDocumentFile(file, 'Receipt'), null);
+
+        assert.ok(
+            validateSingleDocumentFile(
+                { ...file, size: maxSize + 1 },
+                'Receipt'
+            )
+        );
+    });
+
     it('classifies warranty status badges (active, expiringSoon <= 30d, expired) and computes KPI summary', async () => {
         const res = await mockClient.get('/products');
         const products = res.data.products;

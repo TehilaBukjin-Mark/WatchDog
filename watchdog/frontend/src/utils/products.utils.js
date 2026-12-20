@@ -74,6 +74,8 @@ export function calculateWarrantyEndDateFromDuration(purchaseDateStr, durationVa
     const originalDay = start.getUTCDate();
     const monthsToAdd = durationUnit === 'years' ? amount * 12 : amount;
 
+    if (!Number.isSafeInteger(monthsToAdd)) return null;
+
     const end = new Date(start.getTime());
     end.setUTCDate(1);
     end.setUTCMonth(end.getUTCMonth() + monthsToAdd);
@@ -84,7 +86,8 @@ export function calculateWarrantyEndDateFromDuration(purchaseDateStr, durationVa
     lastDayOfMonth.setUTCMonth(lastDayOfMonth.getUTCMonth() + 1, 0);
 
     end.setUTCDate(Math.min(originalDay, lastDayOfMonth.getUTCDate()));
-    return end;
+
+    return Number.isNaN(end.getTime()) ? null : end;
 }
 
 export function getWarrantyDisplayMeta(product) {
