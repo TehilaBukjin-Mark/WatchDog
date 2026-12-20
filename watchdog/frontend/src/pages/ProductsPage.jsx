@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/api-error.utils.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
     Search,
@@ -17,6 +18,7 @@ import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import StatusBadge from '../components/common/StatusBadge';
 import Toast from '../components/common/Toast';
+import ConfirmationModal from '../components/common/ConfirmationModal.jsx';
 import ProductThumbnail from '../components/products/ProductThumbnail';
 import ProductFormModal from '../components/products/ProductFormModal';
 import ProductDetailDrawer from '../components/products/ProductDetailDrawer';
@@ -38,6 +40,10 @@ import {
 
 export default function ProductsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
+    const productsRequestRef = useRef(0);
+    const detailRequestRef = useRef(0);
+    const mutationLockRef = useRef(false);
+    const [isMutating, setIsMutating] = useState(false);
 
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -58,7 +64,7 @@ export default function ProductsPage() {
     const [loadingDetail, setLoadingDetail] = useState(false);
 
     const [productToDelete, setProductToDelete] = useState(null);
-    const [deletingProduct, setDeletingProduct] = useState(false);
+
 
     const [toast, setToast] = useState(null);
 
@@ -66,48 +72,93 @@ export default function ProductsPage() {
         setToast({ id: Date.now(), message, type });
     }, []);
 
-    const fetchProducts = useCallback(async () => {
-        setLoading(true);
+    const fetchProducts = useCallback(async ({ silent = false } = {}) => {
+        const requestId = ++productsRequestRef.current;
+
+        if (!silent) {
+            setLoading(true);
+        }
+
         setError('');
+
         try {
             const response = await listProducts();
-            setProducts(response?.data?.products || []);
+
+            if (requestId === productsRequestRef.current) {
+                setProducts(response?.data?.products || []);
+            }
         } catch (err) {
-            setError(err?.error?.message || 'Failed to load products');
+            if (requestId === productsRequestRef.current) {
+                setError(getApiErrorMessage(err, 'Failed to load products'));
+            }
         } finally {
-            setLoading(false);
+            if (requestId === productsRequestRef.current) {
+                setLoading(false);
+            }
         }
     }, []);
 
     useEffect(() => {
         fetchProducts();
+
+        return () => {
+            productsRequestRef.current += 1;
+        };
     }, [fetchProducts]);
+
+    const closeProductDetails = useCallback(() => {
+        if (mutationLockRef.current) return;
+        detailRequestRef.current += 1;
+        setSelectedProduct(null);
+        setLoadingDetail(false);
+    }, []);
 
     const openProductDetails = useCallback(
         async (productId) => {
+            if (mutationLockRef.current) return;
+            const requestId = ++detailRequestRef.current;
+
+            setSelectedProduct(null);
             setLoadingDetail(true);
+
             try {
                 const response = await getProductById(productId);
-                setSelectedProduct(response?.data?.product || null);
+
+                if (requestId === detailRequestRef.current) {
+                    setSelectedProduct(response?.data?.product || null);
+                }
             } catch (err) {
-                showToast(err?.error?.message || 'Failed to load product details', 'error');
+                if (requestId === detailRequestRef.current) {
+                    showToast(
+                        getApiErrorMessage(err, 'Failed to load product details'),
+                        'error'
+                    );
+                }
             } finally {
-                setLoadingDetail(false);
+                if (requestId === detailRequestRef.current) {
+                    setLoadingDetail(false);
+                }
             }
         },
         [showToast]
     );
 
+    useEffect(() => {
+        return () => {
+            detailRequestRef.current += 1;
+        };
+    }, []);
+
     // Support deep link from notifications: /products?productId=...
     useEffect(() => {
         const deepLinkedId = searchParams.get('productId');
-        if (deepLinkedId && !loading && products.length > 0) {
+        if (deepLinkedId && !loading && !isMutating && !mutationLockRef.current) {
             openProductDetails(deepLinkedId);
             const next = new URLSearchParams(searchParams);
             next.delete('productId');
             setSearchParams(next, { replace: true });
         }
-    }, [searchParams, setSearchParams, loading, products.length, openProductDetails]);
+    }, [searchParams, setSearchParams, loading, isMutating, openProductDetails]);
 
     const summary = useMemo(() => computeProductsSummary(products), [products]);
 
@@ -123,7 +174,7 @@ export default function ProductsPage() {
     );
 
     useEffect(() => {
-        if (searchParams.get('add') === '1') {
+        if (searchParams.get('add') === '1' && !isMutating && !mutationLockRef.current) {
             setEditingProduct(null);
             setIsFormOpen(true);
 
@@ -131,14 +182,48 @@ export default function ProductsPage() {
             next.delete('add');
             setSearchParams(next, { replace: true });
         }
-    }, [searchParams, setSearchParams]);
+    }, [searchParams, setSearchParams, isMutating]);
 
     const handleOpenEdit = (product) => {
+        if (mutationLockRef.current) return;
         setEditingProduct(product);
         setIsFormOpen(true);
     };
 
+    const recoverAfterMutationError = async (error, productId = null) => {
+        const code = error?.error?.code ?? error?.code;
+
+        if (
+            !shouldRefreshAfterMutationError(error) &&
+            code !== 'MAX_FILES_EXCEEDED'
+        ) {
+            return;
+        }
+
+        if (productId && selectedProduct?._id === productId) {
+            const requestId = ++detailRequestRef.current;
+
+            try {
+                const response = await getProductById(productId);
+
+                if (requestId === detailRequestRef.current) {
+                    setSelectedProduct(response?.data?.product || null);
+                }
+            } catch {
+                if (requestId === detailRequestRef.current) {
+                    setSelectedProduct(null);
+                }
+            }
+        }
+
+        await fetchProducts({ silent: true });
+    };
+
     const handleFormSubmit = async (payload, attachments) => {
+        if (mutationLockRef.current) return;
+
+        mutationLockRef.current = true;
+        setIsMutating(true);
         setSubmittingForm(true);
         try {
             if (editingProduct) {
@@ -147,7 +232,7 @@ export default function ProductsPage() {
                 showToast('Product updated successfully');
                 setIsFormOpen(false);
                 setEditingProduct(null);
-                await fetchProducts();
+                await fetchProducts({ silent: true });
                 if (selectedProduct?._id === updated?._id) {
                     setSelectedProduct(updated);
                 }
@@ -155,44 +240,67 @@ export default function ProductsPage() {
                 await createProduct(payload, attachments);
                 showToast('Product added successfully');
                 setIsFormOpen(false);
-                await fetchProducts();
+                await fetchProducts({ silent: true });
             }
         } catch (err) {
-            showToast(err?.error?.message || 'Failed to save product', 'error');
+            showToast(getApiErrorMessage(err, 'Failed to save product'), 'error');
+            await recoverAfterMutationError(err, editingProduct?._id);
         } finally {
+            mutationLockRef.current = false;
+            setIsMutating(false);
             setSubmittingForm(false);
         }
     };
 
     const handleUploadDocuments = async (productId, attachments) => {
+        if (mutationLockRef.current) return;
+
+        mutationLockRef.current = true;
+        setIsMutating(true);
+
         try {
             const res = await addProductDocuments(productId, attachments);
             if (res?.data?.product) {
                 setSelectedProduct(res.data.product);
             }
             showToast('Documents uploaded successfully');
-            await fetchProducts();
+            await fetchProducts({ silent: true });
         } catch (err) {
-            showToast(err?.error?.message || 'Failed to upload documents', 'error');
+            showToast(getApiErrorMessage(err, 'Failed to upload documents'), 'error');
+            await recoverAfterMutationError(err, productId);
+        } finally {
+            mutationLockRef.current = false;
+            setIsMutating(false);
         }
     };
 
     const handleDeleteDocument = async (productId, docId) => {
+        if (mutationLockRef.current) return;
+
+        mutationLockRef.current = true;
+        setIsMutating(true);
+
         try {
             const res = await deleteProductDocument(productId, docId);
             if (res?.data?.product) {
                 setSelectedProduct(res.data.product);
             }
             showToast('Document deleted');
-            await fetchProducts();
+            await fetchProducts({ silent: true });
         } catch (err) {
-            showToast(err?.error?.message || 'Failed to delete document', 'error');
+            showToast(getApiErrorMessage(err, 'Failed to delete document'), 'error');
+            await recoverAfterMutationError(err, productId);
+        } finally {
+            mutationLockRef.current = false;
+            setIsMutating(false);
         }
     };
 
     const handleConfirmDeleteProduct = async () => {
-        if (!productToDelete) return;
-        setDeletingProduct(true);
+        if (!productToDelete || mutationLockRef.current) return;
+
+        mutationLockRef.current = true;
+        setIsMutating(true);
         try {
             await deleteProduct(productToDelete._id);
             showToast(`Product "${productToDelete.name}" deleted`);
@@ -200,11 +308,13 @@ export default function ProductsPage() {
                 setSelectedProduct(null);
             }
             setProductToDelete(null);
-            await fetchProducts();
+            await fetchProducts({ silent: true });
         } catch (err) {
-            showToast(err?.error?.message || 'Failed to delete product', 'error');
+            showToast(getApiErrorMessage(err, 'Failed to delete product'), 'error');
+            await recoverAfterMutationError(err, productToDelete._id);
         } finally {
-            setDeletingProduct(false);
+            mutationLockRef.current = false;
+            setIsMutating(false);
         }
     };
 
@@ -486,61 +596,55 @@ export default function ProductsPage() {
             <ProductFormModal
                 isOpen={isFormOpen}
                 onClose={() => {
+                    if (mutationLockRef.current) return;
                     setIsFormOpen(false);
                     setEditingProduct(null);
                 }}
                 onSubmit={handleFormSubmit}
                 initialProduct={editingProduct}
-                submitting={submittingForm}
+                submitting={submittingForm || isMutating}
             />
 
             {/* Detail & Documents Drawer */}
             <ProductDetailDrawer
                 product={selectedProduct}
                 loading={loadingDetail}
-                onClose={() => setSelectedProduct(null)}
+                isMutating={isMutating}
+                onClose={closeProductDetails}
                 onEdit={(prod) => handleOpenEdit(prod)}
-                onDeleteProduct={(prod) => setProductToDelete(prod)}
+                onDeleteProduct={(prod) => {
+                    if (!mutationLockRef.current) {
+                        setProductToDelete(prod);
+                    }
+                }}
                 onUploadDocuments={handleUploadDocuments}
                 onDeleteDocument={handleDeleteDocument}
                 onNotify={showToast}
             />
 
             {/* Delete Confirmation Modal */}
-            {productToDelete && (
-                <div
-                    className="modal-backdrop"
-                    role="dialog"
-                    aria-modal="true"
-                >
-                    <div className="modal-panel">
-                        <h3 className="text-lg font-bold text-slate-900">Delete Product</h3>
-                        <p className="text-sm text-slate-600">
-                            Are you sure you want to delete{' '}
-                            <span className="font-semibold text-slate-900">
-                                "{productToDelete.name}"
-                            </span>
-                            ? This will also permanently delete all attached receipts and documents.
-                        </p>
-                        <div className="product-actions">
-                            <Button
-                                variant="secondary"
-                                onClick={() => setProductToDelete(null)}
-                                disabled={deletingProduct}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                variant="danger"
-                                onClick={handleConfirmDeleteProduct}
-                                disabled={deletingProduct}
-                            >
-                                {deletingProduct ? 'Deleting...' : 'Yes, Delete Product'}
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmationModal
+                isOpen={Boolean(productToDelete)}
+                onClose={() => {
+                    if (!mutationLockRef.current) {
+                        setProductToDelete(null);
+                    }
+                }}
+                onConfirm={handleConfirmDeleteProduct}
+                title="Delete Product"
+                confirmLabel="Yes, Delete Product"
+                pendingLabel="Deleting..."
+                confirmVariant="danger"
+                isPending={isMutating}
+            >
+                <p className="text-sm text-slate-600">
+                    Are you sure you want to delete{' '}
+                    <span className="font-semibold text-slate-900">
+                        "{productToDelete?.name}"
+                    </span>
+                    ? This will also permanently delete all attached receipts and documents.
+                </p>
+            </ConfirmationModal>
         </>
     );
 }

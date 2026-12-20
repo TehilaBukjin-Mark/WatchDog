@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useEffect, useState, useContext } from 'react';
-import { TOKEN_STORAGE_KEY } from '../constants/auth.constants.js';
+import { TOKEN_STORAGE_KEY, AUTH_SESSION_EXPIRED_EVENT } from '../constants/auth.constants.js';
 import * as authApi from '../api/auth.api.js';
 import * as userApi from '../api/user.api.js';
 
@@ -15,6 +15,19 @@ export function AuthProvider({ children }) {
         setUser(null);
     }, []);
 
+    // Synchronize authentication state when the API rejects the current token.
+    useEffect(() => {
+        const handleSessionExpired = () => {
+            setUser(null);
+        };
+
+        window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
+
+        return () => {
+            window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
+        };
+    }, []);
+
     // fetch current user profile from server to verify an existing session
     const refreshUser = useCallback(async () => {
         const token = localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -26,17 +39,26 @@ export function AuthProvider({ children }) {
         try {
             const response = await userApi.getMe();
             const fetchedUser = response?.data?.user ?? response?.data ?? null;
+
+            // Ignore profile responses from a previous session.
+            if (localStorage.getItem(TOKEN_STORAGE_KEY) !== token) {
+                return null;
+            }
+
             setUser(fetchedUser);
             return fetchedUser;
         } catch (err) {
-            // drop stored token if the server rejected authentication
-            if (err?.status === 401) {
-                localStorage.removeItem(TOKEN_STORAGE_KEY);
-                setUser(null);
+            // Do not invalidate a newer session or reject valid credentials.
+            const isSessionError =
+                err?.status === 401 &&
+                ['TOKEN_EXPIRED', 'UNAUTHORIZED'].includes(err?.error?.code);
+
+            if (isSessionError && localStorage.getItem(TOKEN_STORAGE_KEY) === token) {
+                logout();
             }
             throw err;
         }
-    }, []);
+    }, [logout]);
 
     // hydrate auth session once on app startup
     useEffect(() => {
