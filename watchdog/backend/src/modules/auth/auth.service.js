@@ -156,11 +156,16 @@ const authService = {
 
       const resetUrl = `${env.clientUrl}/reset-password?token=${rawToken}`;
 
-      await sendEmailIfAvailable({
-        to: user.email,
-        subject: 'Password Reset - WatchDog',
-        text: `To reset your password, please follow this link: ${resetUrl}`,
-      });
+      try {
+          await sendEmailIfAvailable({
+            to: user.email,
+            subject: 'Password Reset - WatchDog',
+            text: `To reset your password, please follow this link: ${resetUrl}`,
+          });
+        } catch (_err) {
+          // Preserve the generic response without exposing sensitive data.
+          console.error('Failed to send password reset email');
+        }
     }
 
     // Return the same response to prevent email enumeration.
