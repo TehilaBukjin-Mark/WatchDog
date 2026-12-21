@@ -195,7 +195,15 @@ const addParticipants = async (
   );
 
   for (const email of normalizedEmails) {
-    if (email === ownerEmailNormalized || existingEmailSet.has(email)) {
+    if (email === ownerEmailNormalized) {
+      throw new AppError(
+        400,
+        'SELF_INVITATION_NOT_ALLOWED',
+        'You cannot invite yourself.'
+      );
+    }
+
+    if (existingEmailSet.has(email)) {
       throw new AppError(
         409,
         'PARTICIPANT_ALREADY_EXISTS',
@@ -514,6 +522,25 @@ const removeParticipant = async (
       type: 'SharedUpdate',
       title: 'Removed from shared subscription',
       message: `You have been removed from the shared subscription ${subscription.name}.`,
+    });
+  }
+
+  if (
+    !isCallerOwner &&
+    isCallerSelf &&
+    targetParticipant.invitationStatus === 'Accepted'
+  ) {
+    const participantName =
+      targetParticipant.userId?.name || targetParticipant.email;
+
+    await notifyParticipantsSafely({
+      subscriptionId: extractIdString(updatedPopulated._id),
+      participants: updatedPopulated.participants || [],
+      excludedUserIds: [callerIdStr],
+      invitationStatuses: ['Accepted'],
+      type: 'SharedUpdate',
+      title: 'Participant left subscription',
+      message: `${participantName} has left the shared subscription ${updatedPopulated.name}. Your share has been recalculated.`,
     });
   }
 

@@ -17,6 +17,7 @@ const API_ERROR_MESSAGES = Object.freeze({
     BUSINESS_RULE_VIOLATION: 'This action is not allowed in the current state.',
     NOT_SUBSCRIPTION_OWNER: 'Only the subscription owner can perform this action.',
     NOT_PARTICIPANT: 'You are not an eligible participant in this subscription.',
+    SELF_INVITATION_NOT_ALLOWED: 'You cannot invite yourself.',
     PARTICIPANT_ALREADY_EXISTS: 'This participant is already in the subscription.',
     OWNER_CANNOT_LEAVE: 'The owner cannot leave their own subscription.',
     WARRANTY_REQUIRED: 'Warranty information is required.',
