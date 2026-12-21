@@ -339,7 +339,7 @@ export default function SubscriptionDetailsModal({
                     <section className="sub-details-participants">
                         <h3>Invite participants</h3>
 
-                        <form onSubmit={handleInvite}>
+                        <form onSubmit={handleInvite} noValidate>
                             <Input
                                 id="participant-email"
                                 label="Email address"
