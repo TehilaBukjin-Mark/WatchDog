@@ -202,6 +202,106 @@ describe('Shared Notifications Integration Tests (Issue 4.2)', () => {
         );
     });
 
+    it('links pending invitations and creates notifications after registration', async () => {
+        const guestEmail = 'new-guest@example.com';
+
+        const first = await createSubscription([
+            dana.email,
+            guestEmail,
+        ]);
+
+        const second = await createSubscription([guestEmail]);
+
+        const beforeRegistration = await Subscription.findById(first._id);
+        const unlinked = beforeRegistration.participants.find(
+            participant => participant.email === guestEmail
+        );
+
+        assert.equal(unlinked.userId, null);
+        assert.equal(unlinked.invitationStatus, 'Pending');
+
+        await clearNotifications();
+
+        const response = await fetch(`${baseUrl}/api/v1/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: 'New Guest',
+                email: guestEmail,
+                password: 'Password123!',
+            }),
+        });
+
+        const body = await response.json();
+
+        assert.equal(response.status, 201, JSON.stringify(body));
+
+        const guest = await User.findOne({ email: guestEmail });
+        assert.ok(guest);
+
+        for (const subscriptionId of [first._id, second._id]) {
+            const saved = await Subscription.findById(subscriptionId);
+
+            const participant = saved.participants.find(
+                entry => entry.email === guestEmail
+            );
+
+            assert.equal(String(participant.userId), String(guest._id));
+            assert.equal(participant.invitationStatus, 'Pending');
+
+            const notifications = await assertRecipients(
+                subscriptionId,
+                'SharedInvite',
+                [guest]
+            );
+
+            assert.equal(notifications.length, 1);
+
+            assert.equal(
+                notifications[0].dedupKey,
+                `invite:${subscriptionId}:${guestEmail}:registration:${guest._id}`
+            );
+        }
+
+        assert.equal(await Notification.countDocuments({}), 2);
+
+        const duplicateResponse = await fetch(
+            `${baseUrl}/api/v1/auth/register`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: 'Duplicate Guest',
+                    email: guestEmail,
+                    password: 'Password123!',
+                }),
+            }
+        );
+
+        assert.equal(duplicateResponse.status, 409);
+        assert.equal(await Notification.countDocuments({}), 2);
+
+        await acceptInvitation(first._id, guest);
+
+        const accepted = await Subscription.findById(first._id);
+
+        assert.equal(
+            accepted.participants.find(
+                entry => entry.email === guestEmail
+            ).invitationStatus,
+            'Accepted'
+        );
+
+        const stillPending = await Subscription.findById(second._id);
+
+        assert.equal(
+            stillPending.participants.find(
+                entry => entry.email === guestEmail
+            ).invitationStatus,
+            'Pending'
+        );
+    });
+
     it('does not send duplicate invitations when adding an existing participant', async () => {
         const subscription = await createSubscription();
 
