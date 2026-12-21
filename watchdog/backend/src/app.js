@@ -31,7 +31,7 @@ app.use((req, res, next) => {
   return next(new AppError(
     404,
     'RESOURCE_NOT_FOUND',
-    'הנתיב המבוקש לא נמצא'
+    'Route not found'
   ));
 });
 

@@ -18,7 +18,7 @@ const getUsdToIlsRate = () => env.usdToIlsRate;
 
 const convertToILS = (amount, currency, rate = env.usdToIlsRate) => {
   if (!SUPPORTED_CURRENCIES.includes(currency)) {
-    throw new AppError(400, 'VALIDATION_ERROR', `מטבע לא נתמך: ${currency}`);
+    throw new AppError(400, 'VALIDATION_ERROR', `Unsupported currency: ${currency}`);
   }
 
   const numericAmount = Number(amount);

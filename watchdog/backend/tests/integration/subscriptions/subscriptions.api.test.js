@@ -370,7 +370,7 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
     assert.equal(deleteRes.status, 200);
     assert.deepEqual(deleteBody, {
       success: true,
-      message: 'המנוי נמחק בהצלחה',
+      message: 'Subscription deleted successfully',
     });
     assert.equal('data' in deleteBody, false);
 

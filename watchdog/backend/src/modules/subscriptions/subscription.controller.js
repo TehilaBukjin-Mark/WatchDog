@@ -74,7 +74,7 @@ const subscriptionController = {
 
     return res.status(200).json({
       success: true,
-      message: 'המנוי נמחק בהצלחה',
+      message: 'Subscription deleted successfully',
     });
   }),
 };
