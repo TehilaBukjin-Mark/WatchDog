@@ -366,7 +366,7 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         const deletedRes = await mockClient.delete(`/subscriptions/${createdRes.data._id}`);
         assert.deepEqual(deletedRes, {
             success: true,
-            message: 'המנוי נמחק בהצלחה'
+            message: 'Subscription deleted successfully'
         });
 
         const afterDelete = await mockClient.get('/subscriptions');

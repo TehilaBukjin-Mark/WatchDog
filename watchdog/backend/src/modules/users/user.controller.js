@@ -51,7 +51,7 @@ const userController = {
 
     return res.status(200).json({
       success: true,
-      message: 'Verification email sent to the new email address',
+      message: 'Verification email sent to the new address',
       data: result,
       meta: {},
     });
@@ -63,7 +63,7 @@ const userController = {
 
     return res.status(200).json({
       success: true,
-      message: 'Email address verified and updated successfully',
+      message: 'Email verified and updated successfully',
       data: result,
       meta: {},
     });

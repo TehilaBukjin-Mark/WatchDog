@@ -19,7 +19,7 @@ const extractIdString = (value) => {
 
 const ensureValidObjectId = (id) => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'מזהה מנוי אינו תקין');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid subscription ID');
   }
 };
 
@@ -121,13 +121,13 @@ const formatSharedSubscriptionResponse = (
 
 const ensureSubscriptionAcceptsInvitations = (subscription) => {
   if (!subscription) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
   }
   if (subscription.status === 'Canceled') {
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
-      'לא ניתן להוסיף משתתפים למנוי שבוטל'
+      'Cannot add participants to a canceled subscription'
     );
   }
 };
@@ -144,7 +144,7 @@ const addParticipants = async (
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'יש לספק כתובת דוא"ל אחת לפחות'
+      'Provide at least one email address'
     );
   }
 
@@ -152,14 +152,14 @@ const addParticipants = async (
     subscriptionId
   );
   if (!subscription) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
   }
 
   if (extractIdString(subscription.ownerUserId) !== String(ownerUserId)) {
     throw new AppError(
       403,
       'NOT_SUBSCRIPTION_OWNER',
-      'רק בעל המנוי רשאי להזמין משתתפים'
+      'Only the subscription owner can invite participants'
     );
   }
 
@@ -167,7 +167,7 @@ const addParticipants = async (
 
   const ownerUser = await userRepository.findUserById(ownerUserId);
   if (!ownerUser) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'משתמש אחראי לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription owner not found');
   }
 
   const ownerEmailNormalized = ownerUser.email.trim().toLowerCase();
@@ -183,7 +183,7 @@ const addParticipants = async (
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'יש לספק כתובת דוא"ל תקינה אחת לפחות'
+      'Provide at least one valid email address'
     );
   }
 
@@ -207,7 +207,7 @@ const addParticipants = async (
       throw new AppError(
         409,
         'PARTICIPANT_ALREADY_EXISTS',
-        `המשתתף עם כתובת הדוא"ל ${email} כבר קיים במנוי`
+        `A participant with email ${email} is already in the subscription`
       );
     }
   }
@@ -279,7 +279,7 @@ if (!updatedPopulated) {
     throw new AppError(
       409,
       'PARTICIPANT_ALREADY_EXISTS',
-      'אחד המשתתפים כבר קיים במנוי'
+      'One of the participants is already in the subscription'
     );
   }
 }
@@ -337,7 +337,7 @@ const throwInvitationWriteConflict = async (subscriptionId, userId) => {
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
-      'לא ניתן להגיב להזמנה עבור מנוי שבוטל'
+      'Cannot respond to an invitation for a canceled subscription'
     );
   }
   const participant = latest?.participants?.find(
@@ -347,13 +347,13 @@ const throwInvitationWriteConflict = async (subscriptionId, userId) => {
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
-      'הזמנה זו כבר אושרה בעבר'
+      'This invitation has already been accepted'
     );
   }
   throw new AppError(
     404,
     'RESOURCE_NOT_FOUND',
-    'המנוי או המשתתף המבוקש לא נמצא'
+    'Subscription or participant not found'
   );
 };
 
@@ -391,13 +391,13 @@ const removeParticipant = async (
     subscriptionId
   );
   if (!subscription) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
   }
   if (subscription.status === 'Canceled') {
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
-      'לא ניתן להסיר משתתפים ממנוי שבוטל'
+      'Cannot remove participants from a canceled subscription'
     );
   }
 
@@ -409,7 +409,7 @@ const removeParticipant = async (
   }
 
   if (!decodedIdentifier) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'מזהה משתתף נדרש');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Participant identifier is required');
   }
 
   const participants = Array.isArray(subscription.participants)
@@ -428,7 +428,7 @@ const removeParticipant = async (
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
-      'המשתתף המבוקש לא נמצא במנוי'
+      'Participant not found in this subscription'
     );
   }
 
@@ -444,7 +444,7 @@ const removeParticipant = async (
     throw new AppError(
       403,
       'FORBIDDEN',
-      'אין לך הרשאה להסיר משתתף זה מהמנוי'
+      'You do not have permission to remove this participant'
     );
   }
 
@@ -455,7 +455,7 @@ const removeParticipant = async (
     throw new AppError(
       422,
       'OWNER_CANNOT_LEAVE',
-      'בעל המנוי אינו יכול להסיר את עצמו; עליו לבטל או למחוק את המנוי'
+      'The subscription owner cannot leave; cancel or delete the subscription instead'
     );
   }
 
@@ -469,7 +469,7 @@ const removeParticipant = async (
         throw new AppError(
           400,
           'BUSINESS_RULE_VIOLATION',
-          'הזמנה זו כבר אושרה בעבר'
+          'This invitation has already been accepted'
         );
       }
     }
@@ -492,13 +492,13 @@ const removeParticipant = async (
       throw new AppError(
         400,
         'BUSINESS_RULE_VIOLATION',
-        'לא ניתן להסיר משתתפים ממנוי שבוטל'
+        'Cannot remove participants from a canceled subscription'
       );
     }
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
-      'המנוי או המשתתף המבוקש לא נמצא'
+      'Subscription or participant not found'
     );
   }
 
@@ -509,7 +509,7 @@ const removeParticipant = async (
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
-      'המנוי המבוקש לא נמצא'
+      'Subscription not found'
     );
   }
 
@@ -559,7 +559,7 @@ const respondToInvitation = async (
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'הפעולה חייבת להיות accept או decline'
+      'Action must be accept or decline'
     );
   }
 
@@ -567,13 +567,13 @@ const respondToInvitation = async (
     subscriptionId
   );
   if (!subscription) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
   }
   if (subscription.status === 'Canceled') {
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
-      'לא ניתן להגיב להזמנה עבור מנוי שבוטל'
+      'Cannot respond to an invitation for a canceled subscription'
     );
   }
 
@@ -590,7 +590,7 @@ const respondToInvitation = async (
     throw new AppError(
       403,
       'NOT_PARTICIPANT',
-      'אינך רשום כמשתתף מוזמן במנוי זה'
+      'You are not an invited participant in this subscription'
     );
   }
 
@@ -599,7 +599,7 @@ const respondToInvitation = async (
     throw new AppError(
       422,
       'OWNER_CANNOT_LEAVE',
-      'בעל המנוי אינו יכול לדחות או לצאת ממנוי שבבעלותו'
+      'The subscription owner cannot decline or leave their own subscription'
     );
   }
 
@@ -607,7 +607,7 @@ const respondToInvitation = async (
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
-      'הזמנה זו כבר אושרה בעבר'
+      'This invitation has already been accepted'
     );
   }
 
@@ -649,7 +649,7 @@ if (action === 'decline') {
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
-      'המנוי המבוקש לא נמצא'
+      'Subscription not found'
     );
   }
 
@@ -674,7 +674,7 @@ const updatePaymentStatus = async (
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'סטטוס התשלום חייב להיות Paid או Unpaid'
+      'Payment status must be Paid or Unpaid'
     );
   }
 
@@ -682,7 +682,7 @@ const updatePaymentStatus = async (
     subscriptionId
   );
   if (!subscription) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
   }
 
   const userIdStr = String(userId);
@@ -698,7 +698,7 @@ const updatePaymentStatus = async (
     throw new AppError(
       403,
       'NOT_PARTICIPANT',
-      'רק משתתף מאושר במנוי רשאי לעדכן סטטוס תשלום'
+      'Only participants who have accepted the invitation can update their payment status'
     );
   }
 
@@ -716,7 +716,7 @@ const updatePaymentStatus = async (
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
-      'לא ניתן לעדכן סטטוס תשלום לאחר תום תקופת החיוב האחרונה של מנוי שבוטל'
+      'Cannot update payment status after the final billing period of a canceled subscription'
     );
   }
 
@@ -748,7 +748,7 @@ const updatePaymentStatus = async (
       throw new AppError(
         400,
         'BUSINESS_RULE_VIOLATION',
-        'לא ניתן לעדכן סטטוס תשלום לאחר תום תקופת החיוב האחרונה של מנוי שבוטל'
+        'Cannot update payment status after the final billing period of a canceled subscription'
       );
     }
 
@@ -774,7 +774,7 @@ const updatePaymentStatus = async (
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
-      'המנוי או המשתתף המבוקש לא נמצא'
+      'Subscription or participant not found'
     );
   }
 
@@ -785,7 +785,7 @@ const updatePaymentStatus = async (
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
-      'המנוי המבוקש לא נמצא'
+      'Subscription not found'
     );
   }
   const updatedParticipant = updatedPopulated.participants.find(
@@ -796,7 +796,7 @@ const updatePaymentStatus = async (
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
-      'המשתתף המבוקש לא נמצא במנוי'
+      'Participant not found in this subscription'
     );
   }
 

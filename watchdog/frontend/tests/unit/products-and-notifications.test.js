@@ -247,12 +247,14 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
         const firstId = listRes.data.notifications[0]._id;
         const delOne = await mockClient.delete(`/notifications/${firstId}`);
         assert.equal(delOne.success, true);
+        assert.equal(delOne.message, 'Notification deleted');
 
         const afterOne = await mockClient.get('/notifications');
         assert.equal(afterOne.data.notifications.length, 3);
 
         const delAll = await mockClient.delete('/notifications');
         assert.equal(delAll.success, true);
+        assert.equal(delAll.message, 'All notifications deleted');
         assert.equal(delAll.data.deletedCount, 3);
 
         const afterAll = await mockClient.get('/notifications');

@@ -251,8 +251,8 @@ async function dispatchSubscriptionBillingAlerts(now, dateKey) {
                 const created = await notificationService.dispatchNotification({
                     userId,
                     type: 'SubscriptionBilling',
-                    title: `חיוב קרוב: ${subscription.name}`,
-                    message: `המנוי ${subscription.name} יחויב מחר (${billingDateLabel}) בסך ${terms.price} ${terms.currency}.`,
+                    title: 'Upcoming subscription billing',
+                    message: `${subscription.name} will be billed tomorrow (${billingDateLabel.split('-').reverse().join('/')}): ${terms.currency} ${Number(terms.price).toFixed(2)}`,
                     relatedEntityId: subId,
                     relatedEntityType: 'Subscription',
                     dedupKey: `billing:${subId}:${userId}:${dateKey}`,
@@ -295,8 +295,8 @@ async function dispatchOfferEndingAlerts(now, dateKey) {
                 const created = await notificationService.dispatchNotification({
                     userId,
                     type: 'OfferEnding',
-                    title: `תקופת ההטבה מסתיימת מחר: ${subscription.name}`,
-                    message: `תקופת ההטבה עבור ${subscription.name} תסתיים מחר (${offerEndLabel}), ולאחריה המנוי יחויב בתעריף הרגיל (${subscription.price} ${subscription.currency}).`,
+                    title: `Offer ends tomorrow: ${subscription.name}`,
+                    message: `The offer for ${subscription.name} ends tomorrow (${offerEndLabel}). The subscription will then be billed at the regular rate (${subscription.currency} ${subscription.price}).`,
                     relatedEntityId: subId,
                     relatedEntityType: 'Subscription',
                     dedupKey: `offer_end:${subId}:${userId}:${dateKey}`,
@@ -343,11 +343,11 @@ async function dispatchWarrantyAlertsForOffset(now, dateKey, daysOffset) {
                 userId,
                 type: 'WarrantyExpiring',
                 title: isOneDay
-                    ? `האחריות פוקעת מחר: ${product.name}`
-                    : `האחריות פוקעת בעוד 30 יום: ${product.name}`,
+                    ? `Warranty expires tomorrow: ${product.name}`
+                    : `Warranty expires in 30 days: ${product.name}`,
                 message: isOneDay
-                    ? `האחריות עבור המוצר ${product.name} תפוג מחר (${expiryLabel}).`
-                    : `האחריות עבור המוצר ${product.name} תפוג בעוד 30 יום (${expiryLabel}).`,
+                    ? `The warranty for ${product.name} expires tomorrow (${expiryLabel}).`
+                    : `The warranty for ${product.name} expires in 30 days (${expiryLabel}).`,
                 relatedEntityId: productId,
                 relatedEntityType: 'Product',
                 dedupKey: `${keyPrefix}:${productId}:${dateKey}`,
