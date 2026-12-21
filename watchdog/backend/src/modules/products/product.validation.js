@@ -54,6 +54,18 @@ function validateDate(value, field) {
 
     date.setUTCHours(0, 0, 0, 0);
 
+    if (field === 'purchaseDate') {
+        const today = new Date();
+        today.setUTCHours(0, 0, 0, 0);
+
+        if (date > today) {
+            validationError(
+                field,
+                'Purchase date cannot be in the future'
+            );
+        }
+    }
+
     return date;
 }
 

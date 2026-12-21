@@ -446,15 +446,24 @@ describe('Product Service', () => {
         });
 
         it('rejects a purchase date later than the existing warranty end', async t => {
+            product = makeProduct({
+                purchaseDate: new Date('2020-01-01'),
+                warrantyEndDate: new Date('2021-01-01'),
+            });
+
             t.mock.method(repository, 'findProductById', async () => product);
 
             const update = t.mock.method(repository, 'updateProductById');
 
             await assert.rejects(
                 service.updateProduct(USER_ID, PRODUCT_ID, {
-                    purchaseDate: '2028-01-01',
+                    purchaseDate: '2022-01-01',
                 }),
-                expectError(400, 'VALIDATION_ERROR')
+                {
+                    statusCode: 400,
+                    code: 'VALIDATION_ERROR',
+                    message: 'Warranty end date cannot precede purchase date',
+                }
             );
 
             assert.equal(update.mock.callCount(), 0);
