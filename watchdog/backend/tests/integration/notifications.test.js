@@ -140,6 +140,7 @@ test('GET /notifications returns user notifications', async (t) => {
         relatedEntityId: null,
         relatedEntityType: null,
         emailSent: false,
+        canNavigate: false,
         createdAt: NOTIFICATION.createdAt
     }]);
 

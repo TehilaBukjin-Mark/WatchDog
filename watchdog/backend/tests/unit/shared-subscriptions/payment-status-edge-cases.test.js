@@ -126,26 +126,10 @@ describe('Payment status edge cases (Issue 5.2)', () => {
     assert.deepEqual(persisted.participants.slice(2), original.participants.slice(2));
   });
 
-  it('allows the shared owner to mark their own payment Unpaid and clears paidAt', async (t) => {
-    const original = subscription();
-    const persisted = subscription();
-    let applied = false;
-    const { write } = setup(t, {
-      find: async () => applied ? persisted : original,
-      write: async (_id, _identifier, fields) => {
-        Object.assign(persisted.participants[0], fields);
-        applied = true;
-        return persisted;
-      },
-    });
-    const result = await pay('Unpaid', ownerId);
-    assert.equal(write.mock.callCount(), 1);
-    assert.equal(write.mock.calls[0].arguments[1].userId, ownerId);
-    assert.deepEqual(write.mock.calls[0].arguments[2], { paymentStatus: 'Unpaid', paidAt: null });
-    assert.equal(result.participant.userId, ownerId);
-    assert.equal(result.participant.paymentStatus, 'Unpaid');
-    assert.equal(result.participant.paidAt, null);
-    assert.deepEqual(persisted.participants.slice(1), original.participants.slice(1));
+  it('rejects payment updates by the shared owner without writing', async (t) => {
+    const { write } = setup(t, {});
+    await expectError(() => pay('Unpaid', ownerId), 400, 'BUSINESS_RULE_VIOLATION');
+    assert.equal(write.mock.callCount(), 0);
   });
 
   it('propagates unexpected repository payment errors instead of reporting success', async (t) => {

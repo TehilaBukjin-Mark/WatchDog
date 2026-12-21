@@ -12,7 +12,14 @@ export default function ProductThumbnail({ product, size = 'md' }) {
     const [objectUrl, setObjectUrl] = useState(null);
     const [hasError, setHasError] = useState(false);
 
-    const docId = extractDocIdFromUrl(product?.thumbnailUrl);
+    const productImage = product?.documents?.find(
+        (document) => document.type === 'ProductImage'
+    );
+
+    const docId =
+        extractDocIdFromUrl(product?.thumbnailUrl) ??
+        productImage?._id ??
+        null;
 
     useEffect(() => {
         let active = true;

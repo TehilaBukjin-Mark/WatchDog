@@ -9,6 +9,9 @@ import * as userApi from '../../api/user.api.js';
 import {
     getApiErrorMessage,
     isValidEmail,
+    isValidName,
+    MIN_NAME_LENGTH,
+    MAX_NAME_LENGTH,
     MIN_PASSWORD_LENGTH
 } from '../../utils/auth.utils.js';
 
@@ -53,8 +56,10 @@ export default function ProfilePage() {
         setProfileError('');
         setProfileSuccess('');
 
-        if (!name.trim()) {
-            setProfileError('Full name cannot be empty.');
+        if (!isValidName(name)) {
+            setProfileError(
+                `Full name must contain between ${MIN_NAME_LENGTH} and ${MAX_NAME_LENGTH} characters.`
+            );
             return;
         }
 
@@ -93,6 +98,11 @@ export default function ProfilePage() {
             setPasswordError(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
             return;
         }
+        if (newPassword === currentPassword) {
+            setPasswordError('New password must be different from the current password.');
+            return;
+        }
+
         if (newPassword !== confirmNewPassword) {
             setPasswordError('New passwords do not match.');
             return;

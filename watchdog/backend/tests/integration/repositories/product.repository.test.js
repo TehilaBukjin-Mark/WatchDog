@@ -591,3 +591,44 @@ test('deleteProductAndReturnDocument returns deleted product metadata', async ()
         null
     );
 });
+
+
+test('findAccessibleProductIds excludes foreign and deleted products', async () => {
+    const owned = await create({});
+    const second = await create({});
+    const foreign = await create({ userId: otherUser._id });
+    const deleted = await create({});
+
+    await repo.deleteProductById(deleted._id);
+
+    const candidates = [
+        owned._id,
+        second._id,
+        foreign._id,
+        deleted._id
+    ].map(String);
+
+    const lookup = async () => (
+        await repo.findAccessibleProductIds(
+            String(owner._id),
+            candidates
+        )
+    ).map(String).sort();
+
+    assert.deepEqual(
+        await lookup(),
+        [owned._id, second._id].map(String).sort()
+    );
+
+    await repo.deleteProductById(owned._id);
+
+    assert.deepEqual(
+        await lookup(),
+        [String(second._id)]
+    );
+
+    assert.deepEqual(
+        await repo.findAccessibleProductIds(String(owner._id), []),
+        []
+    );
+});

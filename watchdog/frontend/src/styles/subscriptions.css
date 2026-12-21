@@ -402,6 +402,44 @@
 
 /* Modal Form Layout */
 
+.sub-form-section fieldset.form-control {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.sub-form-section fieldset.form-control legend {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text);
+    margin-bottom: 10px;
+    padding: 0;
+}
+
+.sub-form-section .form-control .sub-radio-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.sub-form-section .sub-radio-option input[type="radio"] {
+    appearance: auto;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+}
+
+.sub-form-section .sub-radio-option input:disabled {
+    cursor: not-allowed;
+}
+
 .sub-form-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

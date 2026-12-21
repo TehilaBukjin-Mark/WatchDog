@@ -120,6 +120,7 @@ describe('Participant removal edge cases (Issue 5.2)', () => {
     assert.deepEqual(write.mock.calls[0].arguments, [
       subscriptionId,
       { userId: memberId },
+      {},
       { status: { $ne: 'Canceled' } },
     ]);
     assert.equal(result.acceptedParticipantsCount, 2);
@@ -140,6 +141,7 @@ describe('Participant removal edge cases (Issue 5.2)', () => {
     assert.deepEqual(write.mock.calls[0].arguments, [
       subscriptionId,
       { email: 'guest+watchdog@example.com' },
+      {},
       { status: { $ne: 'Canceled' } },
     ]);
     assert.equal(result.acceptedParticipantsCount, 3);
@@ -156,6 +158,7 @@ describe('Participant removal edge cases (Issue 5.2)', () => {
     assert.deepEqual(write.mock.calls[0].arguments, [
       subscriptionId,
       { userId: memberId },
+      {},
       { status: { $ne: 'Canceled' } },
     ]);
     assert.equal(result.personalShare, 0);

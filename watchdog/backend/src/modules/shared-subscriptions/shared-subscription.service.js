@@ -312,7 +312,6 @@ if (!updatedPopulated) {
   };
 };
 
-// A failed conditional invitation write may mean another request already accepted it.
 const isCanceledPaymentWindowClosed = (subscription, now) => {
   if (subscription.status !== 'Canceled') {
     return false;
@@ -350,12 +349,33 @@ const throwInvitationWriteConflict = async (subscriptionId, userId) => {
   );
 };
 
+const notifyOwnerOfInvitationResponse = async (
+  subscription,
+  participant,
+  action
+) => {
+  const participantName = participant.userId?.name || participant.email;
+  const accepted = action === 'accept';
+
+  await notifyParticipantsSafely({
+    subscriptionId: extractIdString(subscription._id),
+    participants: [{
+      userId: extractIdString(subscription.ownerUserId),
+      invitationStatus: 'Accepted',
+    }],
+    invitationStatuses: ['Accepted'],
+    type: 'SharedUpdate',
+    title: accepted ? 'Invitation accepted' : 'Invitation declined',
+    message: `${participantName} has ${accepted ? 'accepted' : 'declined'} your invitation to ${subscription.name}.`,
+  });
+};
+
 const removeParticipant = async (
   subscriptionId,
   callerUserId,
   identifier,
   now = new Date(),
-  expectedInvitationStatus
+  expectedFields = {}
 ) => {
   ensureValidObjectId(subscriptionId);
 
@@ -435,24 +455,23 @@ const removeParticipant = async (
     ? { userId: targetUserIdStr }
     : { email: targetParticipant.email };
 
-  // Only a decline requires a Pending entry; normal owner removal/self-leave can
-  // still remove an accepted participant. Match the state in the atomic $pull.
-  if (expectedInvitationStatus !== undefined) {
-    if (targetParticipant.invitationStatus !== expectedInvitationStatus) {
-      throw new AppError(
-        400,
-        'BUSINESS_RULE_VIOLATION',
-        'הזמנה זו כבר אושרה בעבר'
-      );
+    const expectedInvitationStatus = expectedFields?.invitationStatus;
+    if (expectedInvitationStatus !== undefined) {
+      if (targetParticipant.invitationStatus !== expectedInvitationStatus) {
+        throw new AppError(
+          400,
+          'BUSINESS_RULE_VIOLATION',
+          'הזמנה זו כבר אושרה בעבר'
+        );
+      }
     }
-    repoIdentifier.expectedInvitationStatus = expectedInvitationStatus;
-  }
-
-  const removed = await subscriptionRepository.removeParticipant(
-    subscriptionId,
-    repoIdentifier,
-    { status: { $ne: 'Canceled' } }
-  );
+  
+    const removed = await subscriptionRepository.removeParticipant(
+      subscriptionId,
+      repoIdentifier,
+      expectedFields,
+      { status: { $ne: 'Canceled' } }
+    );
 
   if (!removed) {
     if (expectedInvitationStatus !== undefined) {
@@ -565,16 +584,30 @@ const respondToInvitation = async (
     );
   }
 
-  if (action === 'decline') {
-    return removeParticipant(subscriptionId, userIdStr, userIdStr, now, 'Pending');
+if (action === 'decline') {
+    const result = await removeParticipant(
+      subscriptionId,
+      userIdStr,
+      userIdStr,
+      now,
+      { invitationStatus: 'Pending' }
+    );
+
+    await notifyOwnerOfInvitationResponse(
+      subscription,
+      participant,
+      action
+    );
+
+    return result;
   }
 
   // Compare-and-set: match both the participant and the Pending state atomically.
   const updated = await subscriptionRepository.updateParticipant(
     subscriptionId,
-    { userId: userIdStr, expectedInvitationStatus: 'Pending' },
+    { userId: userIdStr },
     { invitationStatus: 'Accepted' },
-    {},
+    { invitationStatus: 'Pending' },
     { status: { $ne: 'Canceled' } }
   );
 
@@ -592,6 +625,12 @@ const respondToInvitation = async (
       'המנוי המבוקש לא נמצא'
     );
   }
+
+  await notifyOwnerOfInvitationResponse(
+    subscription,
+    participant,
+    action
+  );
 
   return formatSharedSubscriptionResponse(updatedPopulated, userId, now);
 };
@@ -636,6 +675,16 @@ const updatePaymentStatus = async (
     );
   }
 
+  const ownerIdStr = extractIdString(subscription.ownerUserId);
+
+  if (userIdStr === ownerIdStr) {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'Subscription owners do not have a payment status'
+    );
+  }
+
   if (isCanceledPaymentWindowClosed(subscription, now)) {
     throw new AppError(
       400,
@@ -675,7 +724,7 @@ const updatePaymentStatus = async (
         'לא ניתן לעדכן סטטוס תשלום לאחר תום תקופת החיוב האחרונה של מנוי שבוטל'
       );
     }
-
+    
     const currentParticipant = current?.participants?.find(
       (p) => extractIdString(p.userId) === userIdStr
     );

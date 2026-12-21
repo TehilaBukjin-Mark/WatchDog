@@ -82,6 +82,130 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
         await mongoose.disconnect();
     });
 
+    describe('Free trial persistence regression (Issue 5.4)', () => {
+        const now = new Date('2026-12-27T08:00:00Z');
+
+        const createTrial = () => Subscription.create({
+            ownerUserId: ownerUser._id,
+            name: 'Free Trial Regression',
+            category: 'Software',
+            price: 60,
+            currency: 'ILS',
+            frequency: 'monthly',
+            installmentsCount: 1,
+            originalBillingDate: new Date('2026-12-20T00:00:00Z'),
+            nextBillingDate: new Date('2026-12-27T00:00:00Z'),
+            status: 'Trial',
+            offer: {
+                type: 'freeTrial',
+                startDate: new Date('2026-12-20T00:00:00Z'),
+                endDate: new Date('2026-12-27T00:00:00Z'),
+                price: 0,
+                currency: 'ILS',
+                frequency: 'monthly',
+            },
+        });
+
+        it('persists the completed trial and rolls billing forward from its end date', async () => {
+            const sub = await createTrial();
+
+            await scheduler.processExpiredOffers(now);
+            await scheduler.processBillingRollover(now);
+
+            const stored = await Subscription.findById(sub._id).lean();
+
+            assert.equal(stored.status, 'Active');
+            assert.equal(stored.offer, null);
+            assert.equal(stored.lastCompletedOffer.type, 'freeTrial');
+            assert.equal(
+                stored.lastCompletedOffer.endDate.toISOString(),
+                '2026-12-27T00:00:00.000Z'
+            );
+            assert.equal(
+                stored.nextBillingDate.toISOString(),
+                '2027-01-27T00:00:00.000Z'
+            );
+
+            await scheduler.processExpiredOffers(now);
+            await scheduler.processBillingRollover(now);
+
+            const repeated = await Subscription.findById(sub._id).lean();
+
+            assert.equal(
+                repeated.nextBillingDate.toISOString(),
+                '2027-01-27T00:00:00.000Z'
+            );
+        });
+
+        it('preserves the trial anchor when offer and regular frequencies differ', async () => {
+            const sub = await createTrial();
+
+            await Subscription.updateOne(
+                { _id: sub._id },
+                {
+                    $set: {
+                        price: 120,
+                        frequency: 'yearly',
+                        'offer.frequency': 'weekly',
+                        nextBillingDate: new Date('2027-01-03T00:00:00Z'),
+                    },
+                }
+            );
+
+            await scheduler.processExpiredOffers(now);
+            await scheduler.processBillingRollover(now);
+
+            const stored = await Subscription.findById(sub._id).lean();
+
+            assert.equal(stored.status, 'Active');
+            assert.equal(stored.offer, null);
+            assert.equal(stored.frequency, 'yearly');
+            assert.equal(stored.lastCompletedOffer.frequency, 'weekly');
+
+            assert.equal(
+                stored.nextBillingDate.toISOString(),
+                '2027-12-27T00:00:00.000Z'
+            );
+        });
+
+        it('rejects a stale user edit after the scheduler completes a trial', async (t) => {
+            const sub = await createTrial();
+            const originalUpdate = subscriptionRepository.updateSubscriptionById;
+
+            t.mock.method(
+                subscriptionRepository,
+                'updateSubscriptionById',
+                async (...args) => {
+                    await scheduler.processExpiredOffers(now);
+                    await scheduler.processBillingRollover(now);
+
+                    return originalUpdate(...args);
+                }
+            );
+
+            await assert.rejects(
+                () => subscriptionService.updateSubscription(
+                    sub._id,
+                    ownerUser._id,
+                    { price: 80 },
+                    now
+                ),
+                (error) => error.code === 'CONFLICT'
+            );
+
+            const stored = await Subscription.findById(sub._id).lean();
+
+            assert.equal(stored.price, 60);
+            assert.equal(stored.status, 'Active');
+            assert.equal(stored.offer, null);
+            assert.equal(stored.lastCompletedOffer.type, 'freeTrial');
+            assert.equal(
+                stored.nextBillingDate.toISOString(),
+                '2027-01-27T00:00:00.000Z'
+            );
+        });
+    });
+
     it('executes full daily jobs atomically, preserves post-rollover payments, and prevents duplicates on re-run', async () => {
         const now = new Date('2026-01-31T08:00:00.000Z');
 

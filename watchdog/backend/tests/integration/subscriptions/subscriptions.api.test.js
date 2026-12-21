@@ -9,6 +9,8 @@ const env = require('../../../src/config/env');
 const app = require('../../../src/app');
 const User = require('../../../src/models/user.model');
 const Subscription = require('../../../src/models/subscription.model');
+const Notification = require('../../../src/models/notification.model');
+const emailService = require('../../../src/services-shared/email.service');
 
 const DATABASE_NAME = `watchdog_test_subs_api_${randomUUID()}`;
 const MONGO_URI = `mongodb://localhost:27017/${DATABASE_NAME}`;
@@ -25,10 +27,15 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
   let ownerToken;
   let memberToken;
   let outsiderToken;
+  const originalSendEmail = emailService.sendEmail;
 
   before(async () => {
     await connectDatabase(MONGO_URI);
-    await Promise.all([User.init(), Subscription.init()]);
+    await Promise.all([User.init(), Subscription.init(), Notification.init()]);
+
+    // Shared subscription operations now dispatch notifications (Issue 4.2).
+    // Keep real notification persistence, but prevent external SMTP calls.
+    emailService.sendEmail = async () => ({});
 
     await new Promise((resolve) => {
       server = app.listen(0, '127.0.0.1', () => {
@@ -39,7 +46,12 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
   });
 
   beforeEach(async () => {
-    await Promise.all([User.deleteMany({}), Subscription.deleteMany({})]);
+    assert.equal(mongoose.connection.name, DATABASE_NAME);
+    await Promise.all([
+      User.deleteMany({}),
+      Subscription.deleteMany({}),
+      Notification.deleteMany({}),
+    ]);
 
     owner = await User.create({
       name: 'איילה ביטון',
@@ -63,8 +75,11 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
   });
 
   after(async () => {
-    await new Promise((resolve) => server.close(resolve));
+    emailService.sendEmail = originalSendEmail;
     try {
+      if (server) {
+        await new Promise((resolve) => server.close(resolve));
+      }
       if (
         mongoose.connection.readyState === 1 &&
         mongoose.connection.name === DATABASE_NAME
@@ -362,4 +377,724 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
     const deletedInDb = await Subscription.findById(created._id);
     assert.equal(deletedInDb, null);
   });
+
+  // Billing date regressions (Issue 5.1).
+  it('POST persists the UTC start day for a subscription beginning in the future', async () => {
+    const year = new Date().getUTCFullYear() + 1;
+    const originalBillingDate = `${year}-02-01T01:00:00+02:00`;
+    const expectedNextDate = `${year}-01-31T00:00:00.000Z`;
+
+    const response = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({
+        name: 'Future Monthly Subscription',
+        price: 30,
+        currency: 'ILS',
+        frequency: 'monthly',
+        originalBillingDate,
+      }),
+    });
+
+    const body = await response.json();
+    assert.equal(response.status, 201);
+    assert.equal(body.data.nextBillingDate, expectedNextDate);
+
+    const stored = await Subscription.findById(body.data._id);
+    assert.ok(stored);
+    assert.equal(stored.originalBillingDate.toISOString(), new Date(originalBillingDate).toISOString());
+    assert.equal(stored.nextBillingDate.toISOString(), expectedNextDate);
+  });
+
+  it('stores February 29 when creating a monthly subscription anchored to January 31', async () => {
+    // Supply a fixed clock to the service while using the real repository and MongoDB.
+    const { subscriptionService } = require('../../../src/modules/subscriptions/subscription.service');
+    const created = await subscriptionService.createSubscription(
+      String(owner._id),
+      {
+        name: 'Leap Year Monthly Subscription',
+        price: 30,
+        currency: 'ILS',
+        frequency: 'monthly',
+        originalBillingDate: '2024-01-31T00:00:00.000Z',
+      },
+      new Date('2024-01-31T13:30:00.000Z')
+    );
+
+    assert.equal(new Date(created.nextBillingDate).toISOString(), '2024-02-29T00:00:00.000Z');
+    const stored = await Subscription.findById(created._id);
+    assert.ok(stored);
+    assert.equal(stored.originalBillingDate.toISOString(), '2024-01-31T00:00:00.000Z');
+    assert.equal(stored.nextBillingDate.toISOString(), '2024-02-29T00:00:00.000Z');
+  });
+
+  it('recalculates and persists the billing date when the billing frequency changes', async () => {
+    const { subscriptionService } = require('../../../src/modules/subscriptions/subscription.service');
+    const now = new Date('2026-04-30T12:00:00.000Z');
+    const created = await subscriptionService.createSubscription(
+      String(owner._id),
+      {
+        name: 'Subscription Changing Frequency',
+        price: 120,
+        currency: 'ILS',
+        frequency: 'monthly',
+        originalBillingDate: '2026-01-31T00:00:00.000Z',
+      },
+      now
+    );
+    assert.equal(new Date(created.nextBillingDate).toISOString(), '2026-05-31T00:00:00.000Z');
+
+    const updated = await subscriptionService.updateSubscription(
+      created._id,
+      String(owner._id),
+      { frequency: 'yearly' },
+      now
+    );
+
+    assert.equal(updated.frequency, 'yearly');
+    assert.equal(new Date(updated.nextBillingDate).toISOString(), '2027-01-31T00:00:00.000Z');
+
+    const stored = await Subscription.findById(created._id);
+    assert.ok(stored);
+    assert.equal(stored.frequency, 'yearly');
+    assert.equal(stored.originalBillingDate.toISOString(), '2026-01-31T00:00:00.000Z');
+    assert.equal(stored.nextBillingDate.toISOString(), '2027-01-31T00:00:00.000Z');
+  });
+
+
+  // Offer and installment regressions (Issue 5.1).
+  it('persists the calculated trial end date and transitions to Active at the exact boundary', async () => {
+    const { subscriptionService } = require('../../../src/modules/subscriptions/subscription.service');
+    const { processExpiredOffers } = require('../../../src/jobs/scheduler');
+    const start = new Date('2024-01-31T00:00:00.000Z');
+    const end = new Date('2024-03-01T00:00:00.000Z');
+    const beforeEnd = new Date(end.getTime() - 1);
+
+    const created = await subscriptionService.createSubscription(
+      String(owner._id),
+      {
+        name: 'Trial Across Leap February',
+        price: 45,
+        currency: 'ILS',
+        frequency: 'monthly',
+        originalBillingDate: start.toISOString(),
+        offer: { type: 'freeTrial', durationDays: 30 },
+      },
+      start
+    );
+
+    assert.equal(created.status, 'Trial');
+    assert.equal(created.totalActivePrice, 0);
+    const stored = await Subscription.findById(created._id);
+    assert.equal(stored.offer.startDate.toISOString(), start.toISOString());
+    assert.equal(stored.offer.endDate.toISOString(), end.toISOString());
+    assert.equal(stored.nextBillingDate.toISOString(), end.toISOString());
+
+    const earlyRun = await processExpiredOffers(beforeEnd);
+    assert.equal(earlyRun.transitioned, 0);
+    const stillTrial = await subscriptionService.getSubscriptionById(created._id, String(owner._id), beforeEnd);
+    assert.equal(stillTrial.status, 'Trial');
+    assert.equal(stillTrial.totalActivePrice, 0);
+
+    const atEnd = await subscriptionService.getSubscriptionById(created._id, String(owner._id), end);
+    assert.equal(atEnd.totalActivePrice, 45);
+
+    const transition = await processExpiredOffers(end);
+    assert.equal(transition.transitioned, 1);
+    const active = await Subscription.findById(created._id);
+    assert.equal(active.status, 'Active');
+    assert.equal(active.offer, null);
+    assert.equal(active.price, 45);
+    assert.equal(active.currency, 'ILS');
+    assert.equal(active.frequency, 'monthly');
+
+    const repeated = await processExpiredOffers(end);
+    assert.equal(repeated.transitioned, 0);
+  });
+
+  it('restores regular price, currency and yearly billing when an introductory offer expires', async () => {
+    const { subscriptionService } = require('../../../src/modules/subscriptions/subscription.service');
+    const { processExpiredOffers } = require('../../../src/jobs/scheduler');
+    const now = new Date('2026-11-10T00:00:00.000Z');
+    const end = new Date('2026-11-12T00:00:00.000Z');
+    const created = await subscriptionService.createSubscription(
+      String(owner._id),
+      {
+        name: 'Weekly Intro to Annual Plan',
+        price: 360,
+        currency: 'ILS',
+        frequency: 'yearly',
+        installmentsCount: 12,
+        originalBillingDate: '2026-11-01T00:00:00.000Z',
+        offer: {
+          type: 'introductoryPrice',
+          endDate: end.toISOString(),
+          price: 5,
+          currency: 'USD',
+          frequency: 'weekly',
+        },
+      },
+      now
+    );
+
+    assert.equal(created.status, 'Introductory');
+    assert.equal(created.totalActivePrice, 5);
+    assert.equal(created.frequency, 'yearly');
+    assert.equal(created.offer.currency, 'USD');
+    assert.equal(created.offer.frequency, 'weekly');
+    assert.equal(new Date(created.nextBillingDate).toISOString(), '2026-11-15T00:00:00.000Z');
+
+    const transition = await processExpiredOffers(end);
+    assert.equal(transition.transitioned, 1);
+    const active = await subscriptionService.getSubscriptionById(created._id, String(owner._id), end);
+    assert.equal(active.status, 'Active');
+    assert.equal(active.offer, null);
+    assert.equal(active.totalActivePrice, 360);
+    assert.equal(active.currency, 'ILS');
+    assert.equal(active.frequency, 'yearly');
+    assert.equal(active.installmentsCount, 12);
+    assert.equal(new Date(active.nextBillingDate).toISOString(), '2027-11-01T00:00:00.000Z');
+
+    const stored = await Subscription.findById(created._id);
+    assert.equal(stored.status, 'Active');
+    assert.equal(stored.nextBillingDate.toISOString(), '2027-11-01T00:00:00.000Z');
+  });
+
+  it('persists an annual six-installment plan and calculates expenses in its payment months only', async () => {
+    const { subscriptionService } = require('../../../src/modules/subscriptions/subscription.service');
+    const created = await subscriptionService.createSubscription(
+      String(owner._id),
+      {
+        name: 'Annual Six Installments',
+        price: 360,
+        currency: 'ILS',
+        frequency: 'yearly',
+        installmentsCount: 6,
+        originalBillingDate: '2026-11-01T00:00:00.000Z',
+      },
+      new Date('2026-11-10T00:00:00.000Z')
+    );
+    assert.equal(created.frequency, 'yearly');
+    assert.equal(created.installmentsCount, 6);
+    assert.equal(created.personalShareILS, 360);
+    assert.equal(created.currentMonthExpectedILS, 60);
+
+    const stored = await Subscription.findById(created._id);
+    assert.equal(stored.frequency, 'yearly');
+    assert.equal(stored.installmentsCount, 6);
+    assert.equal(stored.price, 360);
+
+    for (const [day, expected] of [
+      ['2027-04-15', 60],
+      ['2027-05-15', 0],
+      ['2027-11-15', 60],
+    ]) {
+      const view = await subscriptionService.getSubscriptionById(
+        created._id, String(owner._id), new Date(day)
+      );
+      assert.equal(view.currentMonthExpectedILS, expected, day);
+    }
+  });
+
+  it('POST rejects invalid offer dates and installments without creating subscriptions', async () => {
+    const base = {
+      name: 'Invalid Subscription',
+      price: 40,
+      currency: 'ILS',
+      frequency: 'monthly',
+      originalBillingDate: '2026-11-01T00:00:00.000Z',
+    };
+    const invalidPayloads = [
+      { ...base, installmentsCount: 2 },
+      { ...base, frequency: 'yearly', installmentsCount: 0 },
+      {
+        ...base,
+        offer: {
+          type: 'freeTrial',
+          startDate: '2026-11-10T00:00:00.000Z',
+          endDate: '2026-11-09T00:00:00.000Z',
+        },
+      },
+      { ...base, offer: { type: 'freeTrial' } },
+      { ...base, offer: { type: 'introductoryPrice', durationDays: 14 } },
+    ];
+
+    for (const payload of invalidPayloads) {
+      const response = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${ownerToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const body = await response.json();
+      assert.equal(response.status, 400, JSON.stringify(payload));
+      assert.equal(body.error.code, 'VALIDATION_ERROR');
+    }
+
+    assert.equal(await Subscription.countDocuments({ ownerUserId: owner._id }), 0);
+  });
+
+  it('removes an offer and recalculates billing when a subscription is edited to regular terms', async () => {
+    const { subscriptionService } = require('../../../src/modules/subscriptions/subscription.service');
+    const now = new Date('2026-11-10T00:00:00.000Z');
+    const created = await subscriptionService.createSubscription(
+      String(owner._id),
+      {
+        name: 'Trial Removed by Owner',
+        price: 50,
+        currency: 'ILS',
+        frequency: 'monthly',
+        originalBillingDate: '2026-11-01T00:00:00.000Z',
+        offer: { type: 'freeTrial', durationDays: 14 },
+      },
+      now
+    );
+    assert.equal(created.status, 'Trial');
+    assert.equal(new Date(created.nextBillingDate).toISOString(), '2026-11-15T00:00:00.000Z');
+
+    const updated = await subscriptionService.updateSubscription(
+      created._id, String(owner._id), { offer: null }, now
+    );
+
+    assert.equal(updated.status, 'Active');
+    assert.equal(updated.offer, null);
+    assert.equal(updated.totalActivePrice, 50);
+    assert.equal(new Date(updated.nextBillingDate).toISOString(), '2026-12-01T00:00:00.000Z');
+    const stored = await Subscription.findById(created._id);
+    assert.equal(stored.status, 'Active');
+    assert.equal(stored.offer, null);
+    assert.equal(stored.nextBillingDate.toISOString(), '2026-12-01T00:00:00.000Z');
+  });
+
+
+  // Currency and monthly summary regressions (Issue 5.1).
+  it('GET returns an empty monthly summary with zero status counters', async () => {
+    const response = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.data.subscriptions, []);
+    assert.deepEqual(body.meta.summary, {
+      month: new Date().toISOString().slice(0, 7),
+      totalExpectedILS: 0,
+      exchangeRateUsdToIls: env.usdToIlsRate,
+      counts: { active: 0, trial: 0, introductory: 0, canceled: 0 },
+    });
+  });
+
+  it('GET aggregates mixed currencies and offers, and ignores subscriptions without accepted participation', async (t) => {
+    const originalRate = env.usdToIlsRate;
+    env.usdToIlsRate = 4;
+    t.after(() => { env.usdToIlsRate = originalRate; });
+
+    const now = new Date();
+    const firstDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const base = {
+      ownerUserId: owner._id,
+      category: 'Software',
+      price: 30,
+      currency: 'ILS',
+      frequency: 'monthly',
+      installmentsCount: 1,
+      originalBillingDate: firstDay,
+      nextBillingDate: nextMonth,
+      status: 'Active',
+      offer: null,
+      participants: [],
+    };
+    await Subscription.create([
+      { ...base, name: 'Monthly ILS' },
+      { ...base, name: 'Monthly USD', price: 10, currency: 'USD' },
+      {
+        ...base, name: 'Trial', status: 'Trial',
+        offer: {
+          type: 'freeTrial', startDate: firstDay, endDate: nextMonth,
+          price: 0, currency: 'ILS', frequency: 'monthly',
+        },
+      },
+      {
+        ...base, name: 'Intro', status: 'Introductory',
+        offer: {
+          type: 'introductoryPrice', startDate: firstDay, endDate: nextMonth,
+          price: 5, currency: 'USD', frequency: 'monthly',
+        },
+      },
+      { ...base, name: 'Canceled', price: 100, status: 'Canceled', canceledAt: now },
+      { ...base, name: 'Future', originalBillingDate: nextMonth, nextBillingDate: nextMonth },
+      {
+        ...base, ownerUserId: member._id, name: 'Shared USD', price: 12, currency: 'USD',
+        participants: [
+          { userId: member._id, email: member.email, invitationStatus: 'Accepted', paymentStatus: 'Unpaid' },
+          { userId: owner._id, email: owner.email, invitationStatus: 'Accepted', paymentStatus: 'Unpaid' },
+          { userId: outsider._id, email: outsider.email, invitationStatus: 'Pending', paymentStatus: 'Unpaid' },
+        ],
+      },
+      { ...base, ownerUserId: outsider._id, name: 'Unrelated', price: 500 },
+    ]);
+
+    const response = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.data.subscriptions.length, 7);
+    assert.deepEqual(Object.fromEntries(body.data.subscriptions.map((sub) => [
+      sub.name, sub.currentMonthExpectedILS,
+    ])), {
+      'Monthly ILS': 30,
+      'Monthly USD': 40,
+      Trial: 0,
+      Intro: 20,
+      Canceled: 0,
+      Future: 0,
+      'Shared USD': 24,
+    });
+    assert.deepEqual(body.meta.summary, {
+      month: firstDay.toISOString().slice(0, 7),
+      totalExpectedILS: 114,
+      exchangeRateUsdToIls: 4,
+      counts: { active: 4, trial: 1, introductory: 1, canceled: 1 },
+    });
+
+    const outsiderResponse = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+      headers: { Authorization: `Bearer ${outsiderToken}` },
+    });
+    const outsiderBody = await outsiderResponse.json();
+    assert.equal(outsiderResponse.status, 200);
+    assert.deepEqual(outsiderBody.data.subscriptions.map((sub) => sub.name), ['Unrelated']);
+    assert.equal(outsiderBody.meta.summary.totalExpectedILS, 500);
+  });
+
+  it('POST and GET expose a correctly rounded USD amount without changing the stored currency', async (t) => {
+    const originalRate = env.usdToIlsRate;
+    env.usdToIlsRate = 3.65;
+    t.after(() => { env.usdToIlsRate = originalRate; });
+
+    const now = new Date();
+    const firstDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const response = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({
+        name: 'Half Agora USD',
+        price: 0.70,
+        currency: 'USD',
+        frequency: 'monthly',
+        originalBillingDate: firstDay.toISOString(),
+      }),
+    });
+    const created = await response.json();
+    assert.equal(response.status, 201);
+    assert.equal(created.data.price, 0.70);
+    assert.equal(created.data.currency, 'USD');
+    assert.equal(created.data.personalShareILS, 2.56);
+    assert.equal(created.data.currentMonthExpectedILS, 2.56);
+
+    const stored = await Subscription.findById(created.data._id);
+    assert.equal(stored.price, 0.70);
+    assert.equal(stored.currency, 'USD');
+
+    const listResponse = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    });
+    const list = await listResponse.json();
+    assert.equal(listResponse.status, 200);
+    assert.equal(list.meta.summary.totalExpectedILS, 2.56);
+    assert.equal(list.meta.summary.exchangeRateUsdToIls, 3.65);
+  });
+
+
+  // Subscription authorization regressions (Issue 5.1).
+  it('returns 401 for unauthenticated or invalid-token requests to every subscription endpoint', async () => {
+    const id = new mongoose.Types.ObjectId().toString();
+    const operations = [
+      ['GET', '/subscriptions'],
+      ['POST', '/subscriptions', {
+        name: 'Unauthorized Subscription',
+        price: 40,
+        currency: 'ILS',
+        frequency: 'monthly',
+        originalBillingDate: '2026-11-01T00:00:00.000Z',
+      }],
+      ['GET', `/subscriptions/${id}`],
+      ['PUT', `/subscriptions/${id}`, { name: 'Unauthorized Edit' }],
+      ['PATCH', `/subscriptions/${id}/cancel`],
+      ['DELETE', `/subscriptions/${id}`],
+    ];
+
+    for (const [method, path, payload] of operations) {
+      for (const token of [undefined, 'not-a-valid-jwt']) {
+        const response = await fetch(`${baseUrl}/api/v1${path}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token && { Authorization: `Bearer ${token}` }),
+          },
+          ...(payload && { body: JSON.stringify(payload) }),
+        });
+        const body = await response.json();
+        assert.equal(response.status, 401, `${method} ${path}`);
+        assert.equal(body.error.code, 'UNAUTHORIZED');
+      }
+    }
+    assert.equal(await Subscription.countDocuments({}), 0);
+  });
+
+  it('returns 400 for malformed IDs and 404 for missing subscriptions after authentication', async () => {
+    const missing = new mongoose.Types.ObjectId().toString();
+
+    for (const [id, status, code] of [
+      ['not-an-object-id', 400, 'VALIDATION_ERROR'],
+      [missing, 404, 'RESOURCE_NOT_FOUND'],
+    ]) {
+      const operations = [
+        ['GET', `/subscriptions/${id}`],
+        ['PUT', `/subscriptions/${id}`, { name: 'Changed Name' }],
+        ['PATCH', `/subscriptions/${id}/cancel`],
+        ['DELETE', `/subscriptions/${id}`],
+      ];
+      for (const [method, path, payload] of operations) {
+        const response = await fetch(`${baseUrl}/api/v1${path}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${ownerToken}`,
+          },
+          ...(payload && { body: JSON.stringify(payload) }),
+        });
+        const body = await response.json();
+        assert.equal(response.status, status, `${method} ${path}`);
+        assert.equal(body.error.code, code);
+      }
+    }
+  });
+
+  it('allows owner and participants to read but prevents all non-owners from modifying a shared subscription', async () => {
+    const pendingUser = await User.create({
+      name: 'Pending Member',
+      email: 'pending.permissions@example.com',
+      passwordHash: 'hashed_pw',
+    });
+    const pendingToken = createToken(pendingUser._id);
+    const sub = await Subscription.create({
+      ownerUserId: owner._id,
+      name: 'Protected Shared Subscription',
+      category: 'Software',
+      price: 60,
+      currency: 'ILS',
+      frequency: 'monthly',
+      originalBillingDate: new Date('2026-11-01T00:00:00.000Z'),
+      nextBillingDate: new Date('2026-12-01T00:00:00.000Z'),
+      status: 'Active',
+      participants: [
+        { userId: owner._id, email: owner.email, invitationStatus: 'Accepted', paymentStatus: 'Unpaid' },
+        { userId: member._id, email: member.email, invitationStatus: 'Accepted', paymentStatus: 'Unpaid' },
+        { userId: pendingUser._id, email: pendingUser.email, invitationStatus: 'Pending', paymentStatus: 'Unpaid' },
+      ],
+    });
+    const url = `${baseUrl}/api/v1/subscriptions/${sub._id}`;
+
+    for (const token of [ownerToken, memberToken, pendingToken]) {
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      const body = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(body.data._id, String(sub._id));
+    }
+
+    const forbiddenRead = await fetch(url, { headers: { Authorization: `Bearer ${outsiderToken}` } });
+    assert.equal(forbiddenRead.status, 403);
+    assert.equal((await forbiddenRead.json()).error.code, 'FORBIDDEN');
+
+    for (const token of [memberToken, pendingToken, outsiderToken]) {
+      for (const [method, destination, payload] of [
+        ['PUT', url, { name: 'Unauthorized Rename', price: 1 }],
+        ['PATCH', `${url}/cancel`],
+        ['DELETE', url],
+      ]) {
+        const response = await fetch(destination, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          ...(payload && { body: JSON.stringify(payload) }),
+        });
+        const body = await response.json();
+        assert.equal(response.status, 403, method);
+        assert.equal(body.error.code, 'NOT_SUBSCRIPTION_OWNER');
+      }
+    }
+
+    const stored = await Subscription.findById(sub._id);
+    assert.ok(stored);
+    assert.equal(stored.name, 'Protected Shared Subscription');
+    assert.equal(stored.price, 60);
+    assert.equal(stored.status, 'Active');
+    assert.equal(stored.canceledAt, null);
+    assert.equal(stored.participants.length, 3);
+    assert.equal(String(stored.ownerUserId), String(owner._id));
+  });
+
+  it('prevents edits to canceled subscriptions and preserves the cancellation date', async () => {
+    const now = new Date();
+    const sub = await Subscription.create({
+      ownerUserId: owner._id,
+      name: 'Canceled Subscription',
+      category: 'Software',
+      price: 60,
+      currency: 'ILS',
+      frequency: 'monthly',
+      originalBillingDate: now,
+      nextBillingDate: now,
+      status: 'Canceled',
+      canceledAt: now,
+      participants: [],
+    });
+
+    const response = await fetch(`${baseUrl}/api/v1/subscriptions/${sub._id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({ name: 'Reactivated', status: 'Active' }),
+    });
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, 'BUSINESS_RULE_VIOLATION');
+
+    const stored = await Subscription.findById(sub._id);
+    assert.equal(stored.name, 'Canceled Subscription');
+    assert.equal(stored.status, 'Canceled');
+    assert.equal(stored.canceledAt.toISOString(), now.toISOString());
+  });
+
+  it('ignores attempts to overwrite server-managed billing or cancellation fields in PUT', async () => {
+    const originalBillingDate = new Date('2026-11-01T00:00:00.000Z');
+    const nextBillingDate = new Date('2026-12-01T00:00:00.000Z');
+    const sub = await Subscription.create({
+      ownerUserId: owner._id,
+      name: 'Original Name',
+      category: 'Software',
+      price: 60,
+      currency: 'ILS',
+      frequency: 'monthly',
+      originalBillingDate,
+      nextBillingDate,
+      status: 'Active',
+      participants: [],
+    });
+
+    const response = await fetch(`${baseUrl}/api/v1/subscriptions/${sub._id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({
+        name: 'Allowed Name Change',
+        status: 'Canceled',
+        canceledAt: new Date().toISOString(),
+        nextBillingDate: '2099-01-01T00:00:00.000Z',
+        ownerUserId: String(outsider._id),
+      }),
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.data.name, 'Allowed Name Change');
+
+    const stored = await Subscription.findById(sub._id);
+    assert.equal(stored.status, 'Active');
+    assert.equal(stored.canceledAt, null);
+    assert.equal(stored.nextBillingDate.toISOString(), nextBillingDate.toISOString());
+    assert.equal(String(stored.ownerUserId), String(owner._id));
+  });
+
+
+  // Full-month expense regressions (Issue 5.1).
+  it('preserves annual and biennial expenses in the billing month after the real scheduler rolls over both dates', async () => {
+    const { subscriptionService } = require('../../../src/modules/subscriptions/subscription.service');
+    const { processBillingRollover } = require('../../../src/jobs/scheduler');
+    const now = new Date('2026-12-17T12:00:00.000Z');
+    const base = {
+      ownerUserId: owner._id,
+      category: 'Software',
+      currency: 'ILS',
+      installmentsCount: 1,
+      nextBillingDate: new Date('2026-12-01T00:00:00.000Z'),
+      status: 'Active',
+      participants: [],
+    };
+    const [annual, biennial] = await Subscription.create([
+      {
+        ...base,
+        name: 'Annual Rollover',
+        price: 600,
+        frequency: 'yearly',
+        originalBillingDate: new Date('2025-12-01T00:00:00.000Z'),
+      },
+      {
+        ...base,
+        name: 'Biennial Rollover',
+        price: 300,
+        frequency: 'biennial',
+        originalBillingDate: new Date('2024-12-01T00:00:00.000Z'),
+      },
+    ]);
+
+    const before = await subscriptionService.listSubscriptions(String(owner._id), {}, now);
+    assert.equal(before.summary.totalExpectedILS, 900);
+    const rollover = await processBillingRollover(now);
+    assert.equal(rollover.rolledOver, 2);
+
+    const storedAnnual = await Subscription.findById(annual._id);
+    const storedBiennial = await Subscription.findById(biennial._id);
+    assert.equal(storedAnnual.nextBillingDate.toISOString(), '2027-12-01T00:00:00.000Z');
+    assert.equal(storedBiennial.nextBillingDate.toISOString(), '2028-12-01T00:00:00.000Z');
+
+    const after = await subscriptionService.listSubscriptions(String(owner._id), {}, now);
+    assert.equal(after.summary.month, '2026-12');
+    assert.equal(after.summary.totalExpectedILS, before.summary.totalExpectedILS);
+    assert.deepEqual(Object.fromEntries(after.subscriptions.map((sub) => [
+      sub.name, sub.currentMonthExpectedILS,
+    ])), { 'Annual Rollover': 600, 'Biennial Rollover': 300 });
+
+    const january = await subscriptionService.listSubscriptions(
+      String(owner._id), {}, new Date('2027-01-01T00:00:00.000Z')
+    );
+    assert.equal(january.summary.totalExpectedILS, 0);
+  });
+
+  it('includes an annual subscription created after its billing day in the same month', async () => {
+    const { subscriptionService } = require('../../../src/modules/subscriptions/subscription.service');
+    const now = new Date('2026-12-17T12:00:00.000Z');
+    const created = await subscriptionService.createSubscription(
+      String(owner._id),
+      {
+        name: 'Annual Subscription Added Later',
+        price: 600,
+        currency: 'ILS',
+        frequency: 'yearly',
+        originalBillingDate: '2026-12-01T00:00:00.000Z',
+      },
+      now
+    );
+
+    assert.equal(new Date(created.nextBillingDate).toISOString(), '2027-12-01T00:00:00.000Z');
+    assert.equal(created.currentMonthExpectedILS, 600);
+    const list = await subscriptionService.listSubscriptions(String(owner._id), {}, now);
+    assert.equal(list.summary.totalExpectedILS, 600);
+  });
+
 });

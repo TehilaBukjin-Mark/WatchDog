@@ -1265,26 +1265,17 @@ it('supports concurrent invitations to different participants', async () => {
     }
   );
 
-  it('lets the shared owner mark only their own payment without changing personal shares', async () => {
+  it('rejects payment updates by the shared owner without changing participants or personal shares', async () => {
     const sub = await createBaseSubscription([dana.email, noa.email]);
     assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
     const before = await Subscription.findById(sub._id).lean();
-    const start = Date.now();
-    const paid = await paymentByApi(sub._id, ownerToken, 'Paid');
-    assert.equal(paid.status, 200);
-    const { data } = await paid.json();
-    const finish = Date.now();
-    assert.equal(data.subscriptionId, sub._id);
-    assert.equal(data.participant.userId, String(owner._id));
-    assert.equal(data.participant.paymentStatus, 'Paid');
-    const timestamp = new Date(data.participant.paidAt).getTime();
-    assert.ok(timestamp >= start && timestamp <= finish);
+    for (const status of ['Paid', 'Unpaid']) {
+      const response = await paymentByApi(sub._id, ownerToken, status);
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).error.code, 'BUSINESS_RULE_VIOLATION');
+    }
     const stored = await Subscription.findById(sub._id).lean();
-    assert.equal(stored.participants.find((p) => String(p.userId) === String(owner._id)).paidAt.getTime(), timestamp);
-    assert.deepEqual(
-      stored.participants.filter((p) => String(p.userId) !== String(owner._id)),
-      before.participants.filter((p) => String(p.userId) !== String(owner._id))
-    );
+    assert.deepEqual(stored.participants, before.participants);
     for (const [token, share] of [[ownerToken, 50], [danaToken, 50], [noaToken, 0]]) {
       const view = await subscriptionView(sub._id, token);
       assert.equal(view.status, 200);
@@ -1292,13 +1283,6 @@ it('supports concurrent invitations to different participants', async () => {
       assert.equal(body.personalShare, share);
       assert.equal(body.acceptedParticipantsCount, 2);
     }
-    const unpaid = await paymentByApi(sub._id, ownerToken, 'Unpaid');
-    assert.equal(unpaid.status, 200);
-    const cleared = (await unpaid.json()).data.participant;
-    assert.equal(cleared.paymentStatus, 'Unpaid');
-    assert.equal(cleared.paidAt, null);
-    const after = await Subscription.findById(sub._id).lean();
-    assert.deepEqual(after.participants, before.participants);
   });
 
   it('uses the JWT identity and server timestamp rather than supplied participant or paidAt fields', async () => {
@@ -1351,7 +1335,6 @@ it('supports concurrent invitations to different participants', async () => {
       assert.equal((await respondByApi(sub._id, token, 'accept')).status, 200);
     }
     assert.equal((await paymentByApi(sub._id, danaToken, 'Paid')).status, 200);
-    assert.equal((await paymentByApi(sub._id, ownerToken, 'Paid')).status, 200);
     const before = await Subscription.findById(sub._id).lean();
     const results = await Promise.all([
       paymentByApi(sub._id, danaToken, 'Unpaid'),
@@ -1371,9 +1354,7 @@ it('supports concurrent invitations to different participants', async () => {
   it('clears every payment on billing rollover without changing accepted membership or personal shares', async () => {
     const sub = await createBaseSubscription([dana.email, noa.email, 'guest@example.com']);
     assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
-    for (const token of [ownerToken, danaToken]) {
-      assert.equal((await paymentByApi(sub._id, token, 'Paid')).status, 200);
-    }
+    assert.equal((await paymentByApi(sub._id, danaToken, 'Paid')).status, 200);
     const repository = require('../../../src/repositories/subscription.repository');
     const before = await Subscription.findById(sub._id).lean();
     const { calculateNextBillingDate } = require('../../../src/modules/subscriptions/subscription.service');
@@ -1478,6 +1459,7 @@ it('supports concurrent invitations to different participants', async () => {
   it('prevents owner self-removal by email and cross-removals by Pending members and outsiders', async () => {
     const sub = await createBaseSubscription([dana.email, noa.email, 'guest@example.com']);
     assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
+    await Notification.deleteMany({ relatedEntityId: sub._id });
     const before = await Subscription.findById(sub._id).lean();
     const cases = [
       [ownerToken, 'AYALA@EXAMPLE.COM', 422, 'OWNER_CANNOT_LEAVE'],
@@ -1502,6 +1484,7 @@ it('supports concurrent invitations to different participants', async () => {
     const email = 'guest+watchdog@example.com';
     const sub = await createBaseSubscription([dana.email, email]);
     assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
+    await Notification.deleteMany({ relatedEntityId: sub._id });
     const before = await Subscription.findById(sub._id).lean();
     const removed = await removeByApi(sub._id, ownerToken, email.toUpperCase());
     assert.equal(removed.status, 200);
@@ -1519,6 +1502,7 @@ it('supports concurrent invitations to different participants', async () => {
     const sub = await createBaseSubscription([dana.email, noa.email]);
     for (const token of [danaToken, noaToken]) {
       assert.equal((await respondByApi(sub._id, token, 'accept')).status, 200);
+      await Notification.deleteMany({ relatedEntityId: sub._id });
     }
     const responses = await Promise.all([
       removeByApi(sub._id, ownerToken, String(dana._id)),
@@ -1541,6 +1525,7 @@ it('supports concurrent invitations to different participants', async () => {
     const sub = await createBaseSubscription([dana.email, noa.email, 'guest@example.com']);
     for (const token of [danaToken, noaToken]) {
       assert.equal((await respondByApi(sub._id, token, 'accept')).status, 200);
+      await Notification.deleteMany({ relatedEntityId: sub._id });
     }
     const responses = await Promise.all([
       removeByApi(sub._id, danaToken, dana.email),
@@ -1565,6 +1550,7 @@ it('supports concurrent invitations to different participants', async () => {
   it('preserves the original paidAt and does not create a second notification on repeated Paid requests', async () => {
     const sub = await createBaseSubscription([dana.email]);
     assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
+    await Notification.deleteMany({ relatedEntityId: sub._id });
     const first = await paymentByApi(sub._id, danaToken, 'Paid');
     assert.equal(first.status, 200);
     const original = (await first.json()).data.participant;

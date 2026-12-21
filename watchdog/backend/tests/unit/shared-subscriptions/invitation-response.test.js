@@ -125,10 +125,12 @@ describe('Invitation response edge cases (Issue 5.2)', () => {
     });
     const result = await respond('accept');
     assert.equal(update.mock.callCount(), 1);
-    const [id, identifier, fields] = update.mock.calls[0].arguments;
+    const [id, identifier, fields, expectedFields, subscriptionFilter] = update.mock.calls[0].arguments;
     assert.equal(id, subscriptionId);
-    assert.deepEqual(identifier, { userId: memberId, expectedInvitationStatus: 'Pending' });
+    assert.deepEqual(identifier, { userId: memberId });
     assert.deepEqual(fields, { invitationStatus: 'Accepted' });
+    assert.deepEqual(expectedFields, { invitationStatus: 'Pending' });
+    assert.deepEqual(subscriptionFilter, { status: { $ne: 'Canceled' } });
     assert.equal(remove.mock.callCount(), 0);
     assert.equal(result.acceptedParticipantsCount, 3);
     assert.equal(result.personalShare, 33.33);
@@ -149,10 +151,12 @@ describe('Invitation response edge cases (Issue 5.2)', () => {
     });
     const result = await respond('decline');
     assert.equal(remove.mock.callCount(), 1);
-    assert.equal(remove.mock.calls[0].arguments[0], subscriptionId);
-    assert.deepEqual(remove.mock.calls[0].arguments[1], {
-      userId: memberId, expectedInvitationStatus: 'Pending',
-    });
+    assert.deepEqual(remove.mock.calls[0].arguments, [
+      subscriptionId,
+      { userId: memberId },
+      { invitationStatus: 'Pending' },
+      { status: { $ne: 'Canceled' } },
+    ]);
     assert.equal(update.mock.callCount(), 0);
     assert.equal(result.personalShare, 0);
     assert.equal(result.acceptedParticipantsCount, 2);
@@ -198,9 +202,12 @@ describe('Invitation response edge cases (Issue 5.2)', () => {
     });
     await expectError(() => respond('decline'), 400, 'BUSINESS_RULE_VIOLATION');
     assert.equal(remove.mock.callCount(), 1);
-    assert.deepEqual(remove.mock.calls[0].arguments[1], {
-      userId: memberId, expectedInvitationStatus: 'Pending',
-    });
+    assert.deepEqual(remove.mock.calls[0].arguments, [
+      subscriptionId,
+      { userId: memberId },
+      { invitationStatus: 'Pending' },
+      { status: { $ne: 'Canceled' } },
+    ]);
   });
 
 });

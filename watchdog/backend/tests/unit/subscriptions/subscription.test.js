@@ -216,6 +216,7 @@ describe('Subscription Notification Integration', () => {
   const ownerId = '507f1f77bcf86cd799439012';
   const memberId = '507f1f77bcf86cd799439013';
   const pendingId = '507f1f77bcf86cd799439014';
+  const outsiderId = '507f1f77bcf86cd799439015';
 
   const now = new Date('2026-12-14T00:00:00.000Z');
 
@@ -441,18 +442,24 @@ describe('Subscription Notification Integration', () => {
     }
   });
 
-  it('does not notify after an unauthorized update', async (t) => {
+  it('rejects updates by accepted members, pending members and outsiders without writes or notifications', async (t) => {
     const updateMock = mockUpdate(t);
+    const removeMock = t.mock.method(repository, 'deleteSubscriptionById', async () => {
+      throw new Error('Unexpected subscription deletion');
+    });
     const dispatch = mockDispatch(t);
 
-    await assert.rejects(
-      () => subscriptionService.updateSubscription(
-        subscriptionId, memberId, { price: 80 }, now
-      ),
-      error => error.code === 'NOT_SUBSCRIPTION_OWNER'
-    );
+    for (const userId of [memberId, pendingId, outsiderId]) {
+      await assert.rejects(
+        () => subscriptionService.updateSubscription(
+          subscriptionId, userId, { price: 80 }, now
+        ),
+        { statusCode: 403, code: 'NOT_SUBSCRIPTION_OWNER' }
+      );
+    }
 
     assert.equal(updateMock.mock.callCount(), 0);
+    assert.equal(removeMock.mock.callCount(), 0);
     assert.equal(dispatch.mock.callCount(), 0);
   });
 

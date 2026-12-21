@@ -8,7 +8,9 @@ const roundAmount = (amount) => {
   if (!Number.isFinite(numeric)) {
     return 0;
   }
-  const rounded = Math.round((numeric + Number.EPSILON) * 100) / 100;
+  const rounded = Math.round(
+  (numeric + Number.EPSILON * Math.max(1, Math.abs(numeric))) * 100
+) / 100;
   return rounded === 0 ? 0 : rounded;
 };
 

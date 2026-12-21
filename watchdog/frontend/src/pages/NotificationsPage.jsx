@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/api-error.utils.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Bell,
@@ -16,6 +17,7 @@ import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import StatusBadge from '../components/common/StatusBadge';
 import Toast from '../components/common/Toast';
+import ConfirmationModal from '../components/common/ConfirmationModal.jsx';
 import {
     listNotifications,
     deleteNotification,
@@ -48,15 +50,17 @@ function getNotificationMeta(notification) {
 
 export default function NotificationsPage() {
     const navigate = useNavigate();
+    const notificationsRequestRef = useRef(0);
+    const isMountedRef = useRef(false);
+    const mutationLockRef = useRef(false);
+    const [isMutating, setIsMutating] = useState(false);
 
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [filter, setFilter] = useState('ALL'); // 'ALL' | 'Subscription' | 'Product'
 
-    const [deletingId, setDeletingId] = useState(null);
     const [confirmClearAll, setConfirmClearAll] = useState(false);
-    const [clearingAll, setClearingAll] = useState(false);
     const [toast, setToast] = useState(null);
 
     const showToast = useCallback((message, type = 'success') => {
@@ -69,23 +73,44 @@ export default function NotificationsPage() {
         );
     };
 
-    const fetchNotifications = useCallback(async () => {
-        setLoading(true);
+    const fetchNotifications = useCallback(async ({ silent = false } = {}) => {
+        if (!isMountedRef.current) return;
+
+        const requestId = ++notificationsRequestRef.current;
+
+        if (!silent) {
+            setLoading(true);
+        }
+
         setError('');
+
         try {
             const response = await listNotifications();
+
+            if (requestId !== notificationsRequestRef.current) return;
+
             const items = response?.data?.notifications || [];
             setNotifications(items);
             broadcastNotificationsCount(items.length);
         } catch (err) {
-            setError(err?.error?.message || 'Failed to load notifications');
+            if (requestId === notificationsRequestRef.current) {
+                setError(getApiErrorMessage(err, 'Failed to load notifications'));
+            }
         } finally {
-            setLoading(false);
+            if (requestId === notificationsRequestRef.current) {
+                setLoading(false);
+            }
         }
     }, []);
 
     useEffect(() => {
+        isMountedRef.current = true;
         fetchNotifications();
+
+        return () => {
+            isMountedRef.current = false;
+            notificationsRequestRef.current += 1;
+        };
     }, [fetchNotifications]);
 
     const visibleNotifications = useMemo(() => {
@@ -94,34 +119,79 @@ export default function NotificationsPage() {
     }, [notifications, filter]);
 
     const handleDeleteOne = async (notificationId) => {
-        setDeletingId(notificationId);
+        if (!isMountedRef.current || mutationLockRef.current) return;
+
+        mutationLockRef.current = true;
+        setIsMutating(true);
+
         try {
             await deleteNotification(notificationId);
-            setNotifications((prev) => {
-                const next = prev.filter((item) => item._id !== notificationId);
-                broadcastNotificationsCount(next.length);
-                return next;
-            });
+            if (!isMountedRef.current) {
+                window.dispatchEvent(
+                    new CustomEvent('watchdog:notifications-updated')
+                );
+                return;
+            }
             showToast('Notification deleted');
+            await fetchNotifications({ silent: true });
         } catch (err) {
-            showToast(err?.error?.message || 'Failed to delete notification', 'error');
+            if (!isMountedRef.current) {
+                window.dispatchEvent(
+                    new CustomEvent('watchdog:notifications-updated')
+                );
+                return;
+            }
+
+            showToast(getApiErrorMessage(err, 'Failed to delete notification'), 'error');
+
+            if (shouldRefreshAfterMutationError(err)) {
+                await fetchNotifications({ silent: true });
+            }
         } finally {
-            setDeletingId(null);
+            mutationLockRef.current = false;
+
+            if (isMountedRef.current) {
+                setIsMutating(false);
+            }
         }
     };
 
     const handleClearAll = async () => {
-        setClearingAll(true);
+        if (!isMountedRef.current || mutationLockRef.current) return;
+
+        mutationLockRef.current = true;
+        setIsMutating(true);
+
         try {
             await deleteAllNotifications();
-            setNotifications([]);
-            broadcastNotificationsCount(0);
+            if (!isMountedRef.current) {
+                window.dispatchEvent(
+                    new CustomEvent('watchdog:notifications-updated')
+                );
+                return;
+            }
             setConfirmClearAll(false);
             showToast('All notifications deleted successfully');
+            await fetchNotifications({ silent: true });
         } catch (err) {
-            showToast(err?.error?.message || 'Failed to clear notifications', 'error');
+            if (!isMountedRef.current) {
+                window.dispatchEvent(
+                    new CustomEvent('watchdog:notifications-updated')
+                );
+                return;
+            }
+
+            showToast(getApiErrorMessage(err, 'Failed to clear notifications'), 'error');
+
+            if (shouldRefreshAfterMutationError(err)) {
+                await fetchNotifications({ silent: true });
+            }
         } finally {
-            setClearingAll(false);
+            mutationLockRef.current = false;
+
+            if (isMountedRef.current) {
+                setIsMutating(false);
+            }
         }
     };
 
@@ -160,7 +230,12 @@ export default function NotificationsPage() {
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                onClick={() => setConfirmClearAll(true)}
+                                onClick={() => {
+                                    if (!mutationLockRef.current) {
+                                        setConfirmClearAll(true);
+                                    }
+                                }}
+                                disabled={isMutating || loading || Boolean(error)}
                             >
                                 <Trash2 className="h-4 w-4 ml-1.5 text-red-500" />
                                 Clear All ({notifications.length})
@@ -293,24 +368,26 @@ export default function NotificationsPage() {
                                     </div>
 
                                     <div className="wd-notification-actions">
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            size="sm"
-                                            onClick={() => handleNavigateToEntity(notification)}
-                                        >
-                                            <span>
-                                                {meta.category === 'Product'
-                                                    ? 'View Product'
-                                                    : notification.relatedEntityId ? 'View Subscription' : 'View Subscriptions'}
-                                            </span>
-                                            <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
-                                        </Button>
+                                        {notification.canNavigate === true && (
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                size="sm"
+                                                onClick={() => handleNavigateToEntity(notification)}
+                                            >
+                                                <span>
+                                                    {meta.category === 'Product'
+                                                        ? 'View Product'
+                                                        : notification.relatedEntityId ? 'View Subscription' : 'View Subscriptions'}
+                                                </span>
+                                                <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
+                                            </Button>
+                                        )}
 
                                         <button
                                             type="button"
                                             onClick={() => handleDeleteOne(notification._id)}
-                                            disabled={deletingId === notification._id}
+                                            disabled={isMutating || confirmClearAll}
                                             className="wd-notification-delete"
                                             title="Delete Notification"
                                             aria-label={`Delete Notification: ${notification.title}`}
@@ -326,36 +403,24 @@ export default function NotificationsPage() {
             </div>
 
             {/* Clear All Confirmation Modal */}
-            {confirmClearAll && (
-                <div
-                    className="wd-notification-overlay"
-                    role="dialog"
-                    aria-modal="true"
-                >
-                    <div className="wd-notification-confirm">
-                        <h3 className="text-lg font-bold text-slate-900">Clear All Notifications</h3>
-                        <p className="text-sm text-slate-600">
-                            Are you sure you want to permanently delete all {notifications.length} notifications?
-                        </p>
-                        <div className="wd-notification-confirm-actions">
-                            <Button
-                                variant="secondary"
-                                onClick={() => setConfirmClearAll(false)}
-                                disabled={clearingAll}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                variant="danger"
-                                onClick={handleClearAll}
-                                disabled={clearingAll}
-                            >
-                                {clearingAll ? 'Clearing...' : 'Yes, Clear All'}
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmationModal
+                isOpen={confirmClearAll}
+                onClose={() => {
+                    if (!mutationLockRef.current) {
+                        setConfirmClearAll(false);
+                    }
+                }}
+                onConfirm={handleClearAll}
+                title="Clear All Notifications"
+                confirmLabel="Yes, Clear All"
+                pendingLabel="Clearing..."
+                confirmVariant="danger"
+                isPending={isMutating}
+            >
+                <p className="text-sm text-slate-600">
+                    Are you sure you want to permanently delete all {notifications.length} notifications?
+                </p>
+            </ConfirmationModal>
         </>
     );
 }

@@ -521,11 +521,24 @@ it('returns 404 when a subscription is deleted during an update', async () => {
     });
 
     it('notifies accepted participants when another participant changes payment status', async () => {
+        const guestEmail = 'unlinked-guest@example.test';
+
         const subscription = await createSubscription([
             dana.email,
             noa.email,
             outsider.email,
+            guestEmail,
         ]);
+
+        const beforePayment = await Subscription.findById(subscription._id);
+
+        const guest = beforePayment.participants.find(
+            participant => participant.email === guestEmail
+        );
+
+        assert.ok(guest);
+        assert.ok(!guest.userId);
+        assert.equal(guest.invitationStatus, 'Pending');
 
         await acceptInvitation(subscription._id, dana);
         await acceptInvitation(subscription._id, noa);
