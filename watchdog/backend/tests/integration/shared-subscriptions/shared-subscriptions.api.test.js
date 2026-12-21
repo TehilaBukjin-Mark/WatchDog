@@ -924,8 +924,8 @@ it('supports concurrent invitations to different participants', async () => {
   it('rejects a normalized self-invitation without converting a personal subscription', async () => {
     const sub = await createBaseSubscription();
     const response = await inviteByApi(sub._id, [' AYALA@EXAMPLE.COM ', dana.email]);
-    assert.equal(response.status, 409);
-    assert.equal((await response.json()).error.code, 'PARTICIPANT_ALREADY_EXISTS');
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, 'SELF_INVITATION_NOT_ALLOWED');
     const stored = await Subscription.findById(sub._id).lean();
     assert.equal(stored.participants.length, 0);
   });
@@ -1542,9 +1542,15 @@ it('supports concurrent invitations to different participants', async () => {
     assert.deepEqual(Object.fromEntries(data.participants.map((p) => [p.email, p.shareAmount])), {
       [owner.email]: 100, 'guest@example.com': 0,
     });
-    assert.equal(await Notification.countDocuments({
-      relatedEntityId: sub._id, type: 'SharedUpdate',
-    }), 0);
+    const ownerNotifications = await Notification.find({
+      relatedEntityId: sub._id,
+      userId: owner._id,
+      type: 'SharedUpdate',
+    }).lean();
+    assert.equal(ownerNotifications.length, 2);
+    assert.ok(
+      ownerNotifications.every((n) => n.title === 'Participant left subscription')
+    );
   });
 
   it('preserves the original paidAt and does not create a second notification on repeated Paid requests', async () => {

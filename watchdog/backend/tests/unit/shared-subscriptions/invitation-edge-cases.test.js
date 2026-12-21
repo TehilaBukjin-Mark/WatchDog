@@ -98,7 +98,7 @@ describe('Invitation edge cases (Issue 5.2)', () => {
 
   it('rejects an invitation to the owner even with different casing and spaces', async (t) => {
     const { lookup, write } = setup(t);
-    await expectError(() => invite([' OWNER@example.COM ']), 409, 'PARTICIPANT_ALREADY_EXISTS');
+    await expectError(() => invite([' OWNER@example.COM ']), 400, 'SELF_INVITATION_NOT_ALLOWED');
     assert.equal(lookup.mock.callCount(), 0);
     assert.equal(write.mock.callCount(), 0);
   });

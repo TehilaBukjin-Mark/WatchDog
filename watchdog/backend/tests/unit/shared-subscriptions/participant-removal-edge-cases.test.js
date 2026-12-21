@@ -164,7 +164,15 @@ describe('Participant removal edge cases (Issue 5.2)', () => {
     assert.equal(result.personalShare, 0);
     assert.equal(result.acceptedParticipantsCount, 2);
     assert.equal(result.participants.some((p) => p.userId === memberId), false);
-    assert.equal(dispatch.mock.callCount(), 0);
+    assert.equal(dispatch.mock.callCount(), 2);
+    assert.deepEqual(
+      dispatch.mock.calls.map((call) => call.arguments[0].userId).sort(),
+      [ownerId, otherId].sort()
+    );
+    for (const call of dispatch.mock.calls) {
+      assert.equal(call.arguments[0].type, 'SharedUpdate');
+      assert.equal(call.arguments[0].title, 'Participant left subscription');
+    }
   });
 
   it('keeps the entire cost with the owner after the only accepted member is removed', async (t) => {
