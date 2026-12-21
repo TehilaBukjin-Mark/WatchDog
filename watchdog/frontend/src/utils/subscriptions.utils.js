@@ -128,9 +128,22 @@ export const filterAndSortSubscriptions = (
             return false;
         }
         if (normalizedQuery) {
-            const nameMatch = (sub.name || '').toLowerCase().includes(normalizedQuery);
-            const categoryMatch = (sub.category || '').toLowerCase().includes(normalizedQuery);
-            if (!nameMatch && !categoryMatch) {
+            const searchableValues = [
+                sub.name,
+                sub.category,
+                sub.nextBillingDate,
+                sub.offer?.endDate,
+                formatDate(sub.nextBillingDate),
+                formatDate(sub.offer?.endDate)
+            ];
+
+            const matches = searchableValues.some(value =>
+                String(value || '')
+                    .toLowerCase()
+                    .includes(normalizedQuery)
+            );
+
+            if (!matches) {
                 return false;
             }
         }
