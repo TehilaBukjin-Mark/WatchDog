@@ -1,11 +1,9 @@
 
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, User } from 'lucide-react';
-import Header from '../common/Header';
-import Navigation from '../common/Navigation';
-import StickyAdd from '../common/StickyAdd';
-import Button from '../common/Button';
+import { useLocation, useNavigate } from 'react-router-dom';
+import DashboardHeader from '../common/DashboardHeader';
+import FloatingNavigation from '../common/FloatingNavigation';
+import '../../styles/dashboard.css';
 import { useAuth } from '../../context/AuthContext';
 import { listNotifications } from '../../api/notifications.api';
 
@@ -57,37 +55,21 @@ export default function AppLayout({ children }) {
     }, [location.pathname]);
 
     return (
-        <div className="app-layout">
-            <Header navigation={<Navigation />}>
-                <Link
-                    to="/notifications"
-                    className="header-icon"
-                    aria-label="Notifications"
-                >
-                    <Bell size={20} />
-                    {notificationsCount > 0 && (
-                        <span>{notificationsCount}</span>
-                    )}
-                </Link>
-
-                <Link to="/profile" className="header-profile">
-                    <User size={20} />
-                    {user?.name || 'Profile'}
-                </Link>
-
-                <Button variant="secondary" onClick={logout}>
-                    Logout
-                </Button>
-            </Header>
-
-            <StickyAdd
-                onAddSubscription={() => navigate("/subscriptions?add=1")}
-                onAddProduct={() => navigate("/products?add=1")}
+        <div className="app-layout dashboard-shell">
+            <DashboardHeader
+                user={user}
+                onLogout={logout}
             />
 
             <main className="page-container">
                 {children}
             </main>
+
+            <FloatingNavigation
+                notificationsCount={notificationsCount}
+                onAddSubscription={() => navigate('/subscriptions?add=1')}
+                onAddProduct={() => navigate('/products?add=1')}
+            />
         </div>
     );
 }

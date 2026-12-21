@@ -1,24 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, RotateCcw } from 'lucide-react';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
 import Button from '../../components/common/Button.jsx';
 import Loading from '../../components/common/Loading.jsx';
 import Error from '../../components/common/Error.jsx';
 import Modal from '../../components/common/Modal.jsx';
-import SubscriptionCard from '../../components/subscriptions/SubscriptionCard.jsx';
+import SubscriptionTable from '../../components/subscriptions/SubscriptionTable.jsx';
 import SubscriptionDetailsModal from '../../components/subscriptions/SubscriptionDetailsModal.jsx';
 import useAuth from '../../hooks/useAuth.js';
 import useSharedSubscription from '../../hooks/useSharedSubscription.js';
 import SubscriptionFormModal from '../../components/subscriptions/SubscriptionFormModal.jsx';
-import SubscriptionChartsCard from '../../components/subscriptions/SubscriptionChartsCard.jsx';
-import StickySummaryBar from '../../components/subscriptions/StickySummaryBar.jsx';
 import { getApiErrorMessage } from '../../utils/auth.utils.js';
 import {
     SUBSCRIPTION_CATEGORIES,
     SUBSCRIPTION_STATUSES,
     filterAndSortSubscriptions
 } from '../../utils/subscriptions.utils.js';
+import DashboardHero from '../../components/subscriptions/DashboardHero.jsx';
+import '../../styles/dashboard.css';
+import DashboardHighlights from '../../components/subscriptions/DashboardHighlights.jsx';
 
 export default function SubscriptionsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -48,7 +48,21 @@ export default function SubscriptionsPage() {
     const [actionError, setActionError] = useState('');
 
     // Local filter, search & sort state
-    const [searchQuery, setSearchQuery] = useState('');
+    const searchQuery = searchParams.get('q') || '';
+
+    const setSearchQuery = (value) => {
+        setSearchParams(previous => {
+            const next = new URLSearchParams(previous);
+
+            if (value) {
+                next.set('q', value);
+            } else {
+                next.delete('q');
+            }
+
+            return next;
+        }, { replace: true });
+    };
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [categoryFilter, setCategoryFilter] = useState('ALL');
     const [ownershipFilter, setOwnershipFilter] = useState('ALL');
@@ -238,16 +252,7 @@ export default function SubscriptionsPage() {
     return (
         <div className="subscriptions-layout">
             <main className="subscriptions-page">
-                <header className="subscriptions-header">
-                    <div>
-                        <h1>Subscriptions & Recurring Expenses</h1>
-                        <p className="subscriptions-subtitle">
-                            Track personal and shared subscriptions, promotional trials, and monthly cashflow.
-                        </p>
-                    </div>
 
-
-                </header>
 
                 {actionBanner && (
                     <div className="status-banner status-banner--success" role="status">
@@ -264,130 +269,87 @@ export default function SubscriptionsPage() {
                 ) : (
                     <>
                         {/* Minimal local charts card */}
-                        <SubscriptionChartsCard subscriptions={subscriptions} />
 
-                        {/* Local Search, Filter & Sort Toolbar */}
-                        <section className="sub-toolbar" aria-label="Search and filter subscriptions">
-                            <div className="sub-search-box">
-                                <Search size={16} className="sub-search-icon" />
-                                <input
-                                    type="search"
-                                    placeholder="Search by service name or category..."
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    aria-label="Search subscriptions"
-                                />
-                            </div>
+                        <DashboardHero summary={summary} />
 
-                            <div className="sub-filters-row">
-                                <select
-                                    value={statusFilter}
-                                    onChange={(e) => setStatusFilter(e.target.value)}
-                                    aria-label="Filter by status"
-                                >
-                                    <option value="ALL">All Statuses</option>
-                                    {SUBSCRIPTION_STATUSES.map((status) => (
-                                        <option key={status} value={status}>
-                                            {status}
-                                        </option>
-                                    ))}
-                                </select>
+                        <DashboardHighlights
+                            subscriptions={subscriptions}
+                            onViewDetails={openDetailsModal}
+                            onCategorySelect={(category) => {
+                                setCategoryFilter(previous =>
+                                    previous === category ? 'ALL' : category
+                                );
+                                setStatusFilter('ALL');
+                            }}
+                        />
 
-                                <select
-                                    value={categoryFilter}
-                                    onChange={(e) => setCategoryFilter(e.target.value)}
-                                    aria-label="Filter by category"
-                                >
-                                    <option value="ALL">All Categories</option>
-                                    {SUBSCRIPTION_CATEGORIES.map((category) => (
-                                        <option key={category} value={category}>
-                                            {category}
-                                        </option>
-                                    ))}
-                                </select>
+                        <SubscriptionTable
+                            subscriptions={filteredSubscriptions}
+                            allSubscriptions={subscriptions}
+                            summary={summary}
+                            statusFilter={statusFilter}
+                            onStatusChange={setStatusFilter}
+                            sortBy={sortBy}
+                            sortOrder={sortOrder}
+                            onSortChange={(field, order) => {
+                                setSortBy(field);
+                                setSortOrder(order);
+                            }}
+                            onResetFilters={resetFilters}
+                            onViewDetails={openDetailsModal}
+                            onEdit={openEditModal}
+                            onRequestCancel={setSubscriptionToCancel}
+                            onRequestDelete={setSubscriptionToDelete}
+                            isMutating={isMutating}
+                        >
+                            <details className="dashboard-advanced-filters">
+                                <summary>More filters</summary>
 
-                                <select
-                                    value={ownershipFilter}
-                                    onChange={(e) => setOwnershipFilter(e.target.value)}
-                                    aria-label="Filter by type"
-                                >
-                                    <option value="ALL">Personal & Shared</option>
-                                    <option value="PERSONAL">Personal Only</option>
-                                    <option value="SHARED">Shared Only</option>
-                                </select>
+                                <div className="dashboard-advanced-controls">
 
-                                <select
-                                    value={`${sortBy}:${sortOrder}`}
-                                    onChange={(e) => {
-                                        const [nextSort, nextOrder] = e.target.value.split(':');
-                                        setSortBy(nextSort);
-                                        setSortOrder(nextOrder);
-                                    }}
-                                    aria-label="Sort subscriptions"
-                                >
-                                    <option value="nextBillingDate:asc">Next Billing (Soonest)</option>
-                                    <option value="nextBillingDate:desc">Next Billing (Latest)</option>
-                                    <option value="currentMonthExpectedILS:desc">
-                                        Monthly Cost (High → Low)
-                                    </option>
-                                    <option value="currentMonthExpectedILS:asc">
-                                        Monthly Cost (Low → High)
-                                    </option>
-                                    <option value="name:asc">Name (A → Z)</option>
-                                    <option value="name:desc">Name (Z → A)</option>
-                                </select>
+                                    <select
+                                        aria-label="Filter by category"
+                                        value={categoryFilter}
+                                        onChange={e => setCategoryFilter(e.target.value)}
+                                    >
+                                        <option value="ALL">All categories</option>
 
-                                {hasActiveFilters && (
-                                    <Button variant="secondary" onClick={resetFilters}>
-                                        <span className="btn-icon-label">
-                                            <RotateCcw size={14} />
+                                        {SUBSCRIPTION_CATEGORIES.map(category => (
+                                            <option key={category} value={category}>
+                                                {category}
+                                            </option>
+                                        ))}
+                                    </select>
+
+                                    <select
+                                        aria-label="Filter by ownership"
+                                        value={ownershipFilter}
+                                        onChange={e => setOwnershipFilter(e.target.value)}
+                                    >
+                                        <option value="ALL">Personal & Shared</option>
+                                        <option value="PERSONAL">Personal only</option>
+                                        <option value="SHARED">Shared only</option>
+                                    </select>
+
+                                    {hasActiveFilters && (
+                                        <button
+                                            type="button"
+                                            className="dashboard-filter-tab"
+                                            onClick={resetFilters}
+                                        >
                                             Reset
-                                        </span>
-                                    </Button>
-                                )}
-                            </div>
-                        </section>
+                                        </button>
+                                    )}
+                                </div>
+                            </details>
+                        </SubscriptionTable>
 
-                        {/* Subscriptions List / Empty States */}
-                        {subscriptions.length === 0 ? (
-                            <section className="sub-empty-state">
-                                <h2>No subscriptions yet</h2>
-                                <p>
-                                    Add your first recurring service to track upcoming charges, trials, and monthly expenses.
-                                </p>
 
-                            </section>
-                        ) : filteredSubscriptions.length === 0 ? (
-                            <section className="sub-empty-state">
-                                <h2>No matching subscriptions</h2>
-                                <p>Try clearing your search term or adjusting the filters.</p>
-                                <Button variant="secondary" onClick={resetFilters}>
-                                    Reset Filters
-                                </Button>
-                            </section>
-                        ) : (
-                            <section className="sub-list" aria-label="Subscriptions list">
-                                {filteredSubscriptions.map((sub) => (
-                                    <SubscriptionCard
-                                        key={sub._id}
-                                        subscription={sub}
-                                        onViewDetails={openDetailsModal}
-                                        onEdit={openEditModal}
-                                        onRequestCancel={setSubscriptionToCancel}
-                                        onRequestDelete={setSubscriptionToDelete}
-                                        isMutating={isMutating}
-                                    />
-                                ))}
-                            </section>
-                        )}
                     </>
                 )}
             </main>
 
-            {/* Sticky Monthly Summary Bar */}
-            {!isLoading && !loadError && (
-                <StickySummaryBar summary={summary} />
-            )}
+
 
             {/* Subscription Details Modal */}
             {detailsId && (
