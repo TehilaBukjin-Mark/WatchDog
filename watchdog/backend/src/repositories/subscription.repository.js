@@ -60,22 +60,28 @@ const findUserSubscriptions = async (userId) => {
 const updateSubscriptionById = async (
     subscriptionId,
     updateData,
-    expectedFields = {}
+    expectedFields = {},
+    extraUpdate = {}
 ) => {
+    const updateOperation = {
+        ...extraUpdate,
+        $set: updateData,
+    };
+
     if (Object.keys(expectedFields).length > 0) {
         return Subscription.findOneAndUpdate(
             {
                 ...expectedFields,
                 _id: subscriptionId,
             },
-            { $set: updateData },
+            updateOperation,
             UPDATE_OPTIONS
         );
     }
 
     return Subscription.findByIdAndUpdate(
         subscriptionId,
-        { $set: updateData },
+        updateOperation,
         UPDATE_OPTIONS
     );
 };
@@ -117,7 +123,8 @@ const updateParticipant = async (
     subscriptionId,
     identifier,
     updateFields,
-    expectedFields = {}
+    expectedFields = {},
+    subscriptionFilter = {}
 ) => {
     const matchCondition = getParticipantMatch(identifier);
 
@@ -136,6 +143,7 @@ const updateParticipant = async (
     }
 
     const filter = {
+        ...subscriptionFilter,
         _id: subscriptionId,
         participants: {
             $elemMatch: matchCondition,
@@ -153,11 +161,16 @@ const updateParticipant = async (
     );
 };
 
-const removeParticipant = async (subscriptionId, identifier) => {
+const removeParticipant = async (
+    subscriptionId,
+    identifier,
+    subscriptionFilter = {}
+) => {
     const matchCondition = getParticipantMatch(identifier);
 
     return Subscription.findOneAndUpdate(
         {
+            ...subscriptionFilter,
             _id: subscriptionId,
             participants: {
                 $elemMatch: matchCondition,

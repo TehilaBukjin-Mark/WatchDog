@@ -313,8 +313,26 @@ if (!updatedPopulated) {
 };
 
 // A failed conditional invitation write may mean another request already accepted it.
+const isCanceledPaymentWindowClosed = (subscription, now) => {
+  if (subscription.status !== 'Canceled') {
+    return false;
+  }
+  const nextBilling = new Date(subscription.nextBillingDate);
+  if (Number.isNaN(nextBilling.getTime())) {
+    return true;
+  }
+  return now.getTime() > nextBilling.getTime();
+};
+
 const throwInvitationWriteConflict = async (subscriptionId, userId) => {
   const latest = await subscriptionRepository.findSubscriptionById(subscriptionId);
+  if (latest?.status === 'Canceled') {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'לא ניתן להגיב להזמנה עבור מנוי שבוטל'
+    );
+  }
   const participant = latest?.participants?.find(
     (p) => extractIdString(p.userId) === String(userId)
   );
@@ -346,6 +364,13 @@ const removeParticipant = async (
   );
   if (!subscription) {
     throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+  }
+  if (subscription.status === 'Canceled') {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'לא ניתן להסיר משתתפים ממנוי שבוטל'
+    );
   }
 
   let decodedIdentifier = String(identifier || '').trim();
@@ -425,12 +450,23 @@ const removeParticipant = async (
 
   const removed = await subscriptionRepository.removeParticipant(
     subscriptionId,
-    repoIdentifier
+    repoIdentifier,
+    { status: { $ne: 'Canceled' } }
   );
 
   if (!removed) {
     if (expectedInvitationStatus !== undefined) {
       await throwInvitationWriteConflict(subscriptionId, targetUserIdStr);
+    }
+    const latest = await subscriptionRepository.findSubscriptionById(
+      subscriptionId
+    );
+    if (latest?.status === 'Canceled') {
+      throw new AppError(
+        400,
+        'BUSINESS_RULE_VIOLATION',
+        'לא ניתן להסיר משתתפים ממנוי שבוטל'
+      );
     }
     throw new AppError(
       404,
@@ -487,6 +523,13 @@ const respondToInvitation = async (
   if (!subscription) {
     throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
   }
+  if (subscription.status === 'Canceled') {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'לא ניתן להגיב להזמנה עבור מנוי שבוטל'
+    );
+  }
 
   const userIdStr = String(userId);
   const participants = Array.isArray(subscription.participants)
@@ -530,7 +573,9 @@ const respondToInvitation = async (
   const updated = await subscriptionRepository.updateParticipant(
     subscriptionId,
     { userId: userIdStr, expectedInvitationStatus: 'Pending' },
-    { invitationStatus: 'Accepted' }
+    { invitationStatus: 'Accepted' },
+    {},
+    { status: { $ne: 'Canceled' } }
   );
 
   if (!updated) {
@@ -551,7 +596,12 @@ const respondToInvitation = async (
   return formatSharedSubscriptionResponse(updatedPopulated, userId, now);
 };
 
-const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
+const updatePaymentStatus = async (
+  subscriptionId,
+  userId,
+  paymentStatus,
+  now = new Date()
+) => {
   ensureValidObjectId(subscriptionId);
 
   if (!['Paid', 'Unpaid'].includes(paymentStatus)) {
@@ -586,8 +636,17 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
     );
   }
 
-  const paidAt = paymentStatus === 'Paid' ? new Date() : null;
+  if (isCanceledPaymentWindowClosed(subscription, now)) {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'לא ניתן לעדכן סטטוס תשלום לאחר תום תקופת החיוב האחרונה של מנוי שבוטל'
+    );
+  }
 
+  const paidAt = paymentStatus === 'Paid' ? now : null;
+
+  // allow payment updates on canceled subscriptions only until nextBillingDate
   const updated = await subscriptionRepository.updateParticipant(
     subscriptionId,
     { userId: userIdStr },
@@ -595,6 +654,12 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
     {
       paymentStatus: { $ne: paymentStatus },
       invitationStatus: 'Accepted',
+    },
+    {
+      $or: [
+        { status: { $ne: 'Canceled' } },
+        { nextBillingDate: { $gte: now } },
+      ],
     }
   );
 
@@ -602,6 +667,14 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
     const current = await subscriptionRepository.findSubscriptionById(
       subscriptionId
     );
+
+    if (current && isCanceledPaymentWindowClosed(current, now)) {
+      throw new AppError(
+        400,
+        'BUSINESS_RULE_VIOLATION',
+        'לא ניתן לעדכן סטטוס תשלום לאחר תום תקופת החיוב האחרונה של מנוי שבוטל'
+      );
+    }
 
     const currentParticipant = current?.participants?.find(
       (p) => extractIdString(p.userId) === userIdStr

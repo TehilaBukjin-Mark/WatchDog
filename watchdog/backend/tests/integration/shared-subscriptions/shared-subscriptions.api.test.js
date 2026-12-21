@@ -1622,13 +1622,74 @@ it('supports concurrent invitations to different participants', async () => {
       assert.equal((await result.json()).error.code, 'BUSINESS_RULE_VIOLATION');
       const after = await Subscription.findById(sub._id).lean();
       assert.equal(after.status, 'Canceled');
-      assert.deepEqual(after.participants, before.participants);
+      assert.deepEqual(
+        after.participants,
+        before.participants.filter((p) => p.invitationStatus !== 'Pending')
+      );
       assert.equal(await Notification.countDocuments({
         relatedEntityId: sub._id, userId: dana._id, type: 'SharedInvite',
       }), 0);
     });
   }
 
+  it('removes pending invitations on cancellation and blocks invitation responses and participant removals', async () => {
+    const sub = await createBaseSubscription([dana.email, noa.email, 'guest@example.com']);
+    assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
+
+    const cancelRes = await fetch(`${baseUrl}/api/v1/subscriptions/${sub._id}/cancel`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    });
+    assert.equal(cancelRes.status, 200);
+
+    const stored = await Subscription.findById(sub._id).lean();
+    assert.equal(stored.status, 'Canceled');
+    assert.deepEqual(
+      stored.participants.map((p) => p.email).sort(),
+      [owner.email, dana.email].sort()
+    );
+
+    const acceptRes = await respondByApi(sub._id, noaToken, 'accept');
+    assert.equal(acceptRes.status, 400);
+    assert.equal((await acceptRes.json()).error.code, 'BUSINESS_RULE_VIOLATION');
+
+    const removeRes = await removeByApi(sub._id, ownerToken, dana.email);
+    assert.equal(removeRes.status, 400);
+    assert.equal((await removeRes.json()).error.code, 'BUSINESS_RULE_VIOLATION');
+  });
+
+  it('allows Paid and Unpaid updates on a canceled subscription until nextBillingDate', async () => {
+    const sub = await createBaseSubscription([dana.email]);
+    assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
+
+    const futureBilling = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await Subscription.updateOne(
+      { _id: sub._id },
+      { $set: { status: 'Canceled', canceledAt: new Date(), nextBillingDate: futureBilling } }
+    );
+
+    const paidRes = await paymentByApi(sub._id, danaToken, 'Paid');
+    assert.equal(paidRes.status, 200);
+    assert.equal((await paidRes.json()).data.participant.paymentStatus, 'Paid');
+
+    const unpaidRes = await paymentByApi(sub._id, danaToken, 'Unpaid');
+    assert.equal(unpaidRes.status, 200);
+    assert.equal((await unpaidRes.json()).data.participant.paymentStatus, 'Unpaid');
+  });
+
+  it('blocks payment updates on a canceled subscription after nextBillingDate has passed', async () => {
+    const sub = await createBaseSubscription([dana.email]);
+    assert.equal((await respondByApi(sub._id, danaToken, 'accept')).status, 200);
+
+    const pastBilling = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await Subscription.updateOne(
+      { _id: sub._id },
+      { $set: { status: 'Canceled', canceledAt: new Date(), nextBillingDate: pastBilling } }
+    );
+
+    const paidRes = await paymentByApi(sub._id, danaToken, 'Paid');
+    assert.equal(paidRes.status, 400);
+    assert.equal((await paidRes.json()).error.code, 'BUSINESS_RULE_VIOLATION');
+  });
+
 });
-
-

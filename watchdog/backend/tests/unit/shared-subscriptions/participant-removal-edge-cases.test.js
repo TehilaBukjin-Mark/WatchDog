@@ -117,7 +117,11 @@ describe('Participant removal edge cases (Issue 5.2)', () => {
     const after = subscription(before.participants.filter((p) => p.userId !== memberId));
     const { write, dispatch } = successfulRemoval(t, before, after);
     const result = await remove(' MEMBER%40EXAMPLE.COM ');
-    assert.deepEqual(write.mock.calls[0].arguments, [subscriptionId, { userId: memberId }]);
+    assert.deepEqual(write.mock.calls[0].arguments, [
+      subscriptionId,
+      { userId: memberId },
+      { status: { $ne: 'Canceled' } },
+    ]);
     assert.equal(result.acceptedParticipantsCount, 2);
     assert.equal(result.personalShare, 50);
     assert.deepEqual(result.participants.map((p) => p.shareAmount), [50, 50, 0, 0]);
@@ -133,7 +137,11 @@ describe('Participant removal edge cases (Issue 5.2)', () => {
     const after = subscription(before.participants.filter((p) => p.userId !== null));
     const { write, dispatch, email } = successfulRemoval(t, before, after);
     const result = await remove('GUEST%2BWATCHDOG%40EXAMPLE.COM');
-    assert.deepEqual(write.mock.calls[0].arguments, [subscriptionId, { email: 'guest+watchdog@example.com' }]);
+    assert.deepEqual(write.mock.calls[0].arguments, [
+      subscriptionId,
+      { email: 'guest+watchdog@example.com' },
+      { status: { $ne: 'Canceled' } },
+    ]);
     assert.equal(result.acceptedParticipantsCount, 3);
     assert.deepEqual(result.participants.map((p) => p.shareAmount), [33.34, 33.33, 33.33, 0]);
     assert.equal(dispatch.mock.callCount(), 0);
@@ -145,7 +153,11 @@ describe('Participant removal edge cases (Issue 5.2)', () => {
     const after = subscription(before.participants.filter((p) => p.userId !== memberId));
     const { write, dispatch } = successfulRemoval(t, before, after);
     const result = await remove('MEMBER@EXAMPLE.COM', memberId);
-    assert.deepEqual(write.mock.calls[0].arguments, [subscriptionId, { userId: memberId }]);
+    assert.deepEqual(write.mock.calls[0].arguments, [
+      subscriptionId,
+      { userId: memberId },
+      { status: { $ne: 'Canceled' } },
+    ]);
     assert.equal(result.personalShare, 0);
     assert.equal(result.acceptedParticipantsCount, 2);
     assert.equal(result.participants.some((p) => p.userId === memberId), false);
