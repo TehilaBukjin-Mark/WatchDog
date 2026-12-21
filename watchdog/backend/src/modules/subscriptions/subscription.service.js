@@ -1139,15 +1139,16 @@ const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
   const canceled = await subscriptionRepository.updateSubscriptionById(
     subscriptionId,
     {
-        status: 'Canceled',
-        canceledAt: now,
+      status: 'Canceled',
+      canceledAt: now,
     },
-    { status: { $ne: 'Canceled' } }
-);
+    { status: { $ne: 'Canceled' } },
+    { $pull: { participants: { invitationStatus: 'Pending' } } }
+  );
 
-if (!canceled) {
+  if (!canceled) {
     await handleSubscriptionUpdateConflict(subscriptionId);
-}
+  }
 
   const canceledPopulated = await subscriptionRepository.findSubscriptionById(
     subscriptionId
@@ -1155,22 +1156,34 @@ if (!canceled) {
 
   if (!canceledPopulated) {
     throw new AppError(
-        404,
-        'RESOURCE_NOT_FOUND',
-        'המנוי המבוקש לא נמצא'
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המנוי המבוקש לא נמצא'
     );
-}
+  }
 
-  if (
-    Array.isArray(canceledPopulated.participants) &&
-    canceledPopulated.participants.length > 0
-  ) {
-    await notifySubscriptionParticipantsSafely(canceledPopulated, {
-      type: 'SharedUpdate',
-      title: 'Shared subscription canceled',
-      message: `The shared subscription ${canceledPopulated.name} has been canceled by its owner.`,
-      invitationStatuses: ['Accepted', 'Pending'],
-    });
+  // include pre-cancel participants so removed pending invitees are still notified
+  const participantsToNotify = [
+    ...(Array.isArray(existing.participants) ? existing.participants : []),
+    ...(Array.isArray(canceledPopulated.participants)
+      ? canceledPopulated.participants
+      : []),
+  ];
+
+  if (participantsToNotify.length > 0) {
+    await notifySubscriptionParticipantsSafely(
+      {
+        _id: canceledPopulated._id,
+        ownerUserId: canceledPopulated.ownerUserId,
+        participants: participantsToNotify,
+      },
+      {
+        type: 'SharedUpdate',
+        title: 'Shared subscription canceled',
+        message: `The shared subscription ${canceledPopulated.name} has been canceled by its owner.`,
+        invitationStatuses: ['Accepted', 'Pending'],
+      }
+    );
   }
 
   return formatSubscriptionResponse(canceledPopulated, userId, now);
