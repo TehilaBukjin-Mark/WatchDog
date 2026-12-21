@@ -148,6 +148,7 @@ export function computeProductsSummary(products = []) {
             summary.expired += 1;
         } else if (meta.key === 'expiringSoon') {
             summary.expiringSoon += 1;
+            summary.active += 1;
         } else {
             summary.active += 1;
         }

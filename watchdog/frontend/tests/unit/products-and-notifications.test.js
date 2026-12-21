@@ -124,7 +124,7 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
 
         const summary = computeProductsSummary(products);
         assert.equal(summary.total, 3);
-        assert.equal(summary.active, 1);
+        assert.equal(summary.active, 2);
         assert.equal(summary.expiringSoon, 1);
         assert.equal(summary.expired, 1);
 
@@ -328,4 +328,71 @@ describe('Warranty display grammar regression', () => {
             assert.equal(result.subLabel, expected);
         });
     }
+});
+
+
+describe('Warranty summary and filter regression', () => {
+    const products = [365, 31, 30, 15, 1, 0, -1, -30].map(days => ({
+        name: 'Product ' + days,
+        daysUntilExpiration: days,
+        isWarrantyExpired: days < 0,
+    }));
+
+    it('includes expiring warranties in the active filter', () => {
+        const result = filterAndSortProducts(products, {
+            status: 'ACTIVE',
+        });
+
+        assert.deepEqual(
+            result.map(p => p.daysUntilExpiration),
+            [365, 31, 30, 15, 1, 0]
+        );
+    });
+
+    it('includes only warranties expiring within 0 to 30 days', () => {
+        const result = filterAndSortProducts(products, {
+            status: 'EXPIRING_SOON',
+        });
+
+        assert.deepEqual(
+            result.map(p => p.daysUntilExpiration),
+            [30, 15, 1, 0]
+        );
+    });
+
+    it('excludes warranties expiring today from expired results', () => {
+        const result = filterAndSortProducts(products, {
+            status: 'EXPIRED',
+        });
+
+        assert.deepEqual(
+            result.map(p => p.daysUntilExpiration),
+            [-1, -30]
+        );
+    });
+
+    it('keeps summary counters consistent with status filters', () => {
+        const summary = computeProductsSummary(products);
+
+        assert.deepEqual(summary, {
+            total: 8,
+            active: 6,
+            expiringSoon: 4,
+            expired: 2,
+        });
+
+        const statuses = {
+            total: 'ALL',
+            active: 'ACTIVE',
+            expiringSoon: 'EXPIRING_SOON',
+            expired: 'EXPIRED',
+        };
+
+        for (const [key, status] of Object.entries(statuses)) {
+            assert.equal(
+                summary[key],
+                filterAndSortProducts(products, { status }).length
+            );
+        }
+    });
 });
