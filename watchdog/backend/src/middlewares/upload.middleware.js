@@ -18,6 +18,27 @@ const MALFORMED_MULTIPART_ERRORS = new Set([
     'Unexpected end of file',
 ]);
 
+function normalizeFileName(fileName) {
+    if (!fileName || !/[^\x00-\x7F]/.test(fileName)) {
+        return fileName;
+    }
+
+    if ([...fileName].some(char => char.codePointAt(0) > 255)) {
+        return fileName;
+    }
+
+    try {
+        const decoded = new TextDecoder('utf-8', {
+            fatal: true,
+            ignoreBOM: true,
+        }).decode(Buffer.from(fileName, 'latin1'));
+
+        return decoded;
+    } catch {
+        return fileName;
+    }
+}
+
 const upload = multer({
     storage: multer.memoryStorage(),
 
@@ -34,6 +55,8 @@ const upload = multer({
                 'Unsupported file type'
             ));
         }
+
+        file.originalname = normalizeFileName(file.originalname);
 
         return cb(null, true);
     },

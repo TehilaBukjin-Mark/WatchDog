@@ -103,7 +103,12 @@ export function getWarrantyDisplayMeta(product) {
             key: 'expired',
             variant: 'danger',
             label: 'Expired',
-            subLabel: overdueDays === 0 ? 'Expired Today' : `Expired ${overdueDays} days ago`,
+            subLabel:
+                overdueDays === 0
+                    ? 'Expired Today'
+                    : overdueDays === 1
+                        ? 'Expired 1 day ago'
+                        : `Expired ${overdueDays} days ago`,
         };
     }
 

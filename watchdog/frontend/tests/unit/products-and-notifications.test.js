@@ -306,3 +306,26 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
         assert.equal(fetched.data.product.documents.length, 4);
     });
 });
+
+describe('Warranty display grammar regression', () => {
+    const cases = [
+        [-2, 'Expired 2 days ago'],
+        [-1, 'Expired 1 day ago'],
+        [0, 'Expires Today'],
+        [1, '1 day remaining'],
+        [2, '2 days remaining'],
+    ];
+
+    for (const [days, expected] of cases) {
+        it('displays correct grammar for ' + days + ' days', () => {
+            const product = {
+                daysUntilExpiration: days,
+                isWarrantyExpired: days < 0,
+            };
+
+            const result = getWarrantyDisplayMeta(product);
+
+            assert.equal(result.subLabel, expected);
+        });
+    }
+});
