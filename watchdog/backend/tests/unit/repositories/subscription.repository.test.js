@@ -1,4 +1,4 @@
-﻿const { test, beforeEach, after } = require('node:test');
+const { test, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 
 const modelPath = require.resolve(
@@ -503,6 +503,7 @@ test('updateParticipant updates a participant by userId', async (t) => {
         [
             {
                 _id: 'subscription-1',
+                'participants.1': { $exists: true },
                 participants: {
                     $elemMatch: { userId: 'user-1' },
                 },
@@ -666,6 +667,7 @@ test('updateParticipant prioritizes userId when both identifiers exist', async (
         mockSubscription.findOneAndUpdate.mock.calls[0].arguments[0],
         {
             _id: 'subscription-1',
+            'participants.1': { $exists: true },
             participants: {
                 $elemMatch: { userId: 'user-1' },
             },

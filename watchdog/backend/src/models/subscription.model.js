@@ -157,6 +157,10 @@ const subscriptionSchema = new mongoose.Schema(
       type: offerSchema,
       default: null,
     },
+    lastCompletedOffer: {
+      type: offerSchema,
+      default: null,
+    },
     participants: {
       type: [participantSchema],
       default: [],

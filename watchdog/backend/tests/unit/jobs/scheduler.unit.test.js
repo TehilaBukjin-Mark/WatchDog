@@ -450,3 +450,33 @@ describe('Scheduler Unit Tests (Issue 4.1)', () => {
         assert.deepEqual(actualNormalized, expectedNormalized);
     });
 });
+
+describe('Free trial billing regression (Issue 5.4)', () => {
+    it('anchors recurring payments to the completed free trial end date', () => {
+        const subscription = {
+            status: 'Active',
+            frequency: 'monthly',
+            originalBillingDate: new Date('2026-12-20T00:00:00Z'),
+            nextBillingDate: new Date('2026-12-27T00:00:00Z'),
+            offer: null,
+            lastCompletedOffer: {
+                type: 'freeTrial',
+                startDate: new Date('2026-12-20T00:00:00Z'),
+                endDate: new Date('2026-12-27T00:00:00Z'),
+                price: 0,
+                currency: 'ILS',
+                frequency: 'monthly',
+            },
+        };
+
+        const result = scheduler.computeRolledOverBillingDate(
+            subscription,
+            new Date('2026-12-27T10:00:00Z')
+        );
+
+        assert.equal(
+            result.toISOString(),
+            '2027-01-27T00:00:00.000Z'
+        );
+    });
+});

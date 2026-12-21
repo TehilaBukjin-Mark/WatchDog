@@ -730,3 +730,68 @@ test('subscription collection contains required scheduler indexes', async () => 
         );
     }
 });
+
+
+test('findAccessibleSubscriptionIds respects ownership and current membership', async () => {
+    const owned = await create({
+        ownerUserId: member._id
+    });
+
+    const accepted = await create({
+        participants: [participant(member, 'Accepted')]
+    });
+
+    const invited = await create({
+        participants: [participant(member, 'Pending')]
+    });
+
+    const unrelated = await create({
+        participants: [participant(other, 'Accepted')]
+    });
+
+    const deleted = await create({});
+
+    await Subscription.deleteOne({ _id: deleted._id });
+
+    const candidates = [
+        owned._id,
+        accepted._id,
+        invited._id,
+        unrelated._id,
+        deleted._id
+    ].map(String);
+
+    const lookup = async () => (
+        await repo.findAccessibleSubscriptionIds(
+            String(member._id),
+            candidates
+        )
+    ).map(String).sort();
+
+    assert.deepEqual(
+        await lookup(),
+        [owned._id, accepted._id, invited._id].map(String).sort()
+    );
+
+    await Subscription.updateOne(
+        { _id: accepted._id },
+        { $pull: { participants: { userId: member._id } } }
+    );
+
+    assert.deepEqual(
+        await lookup(),
+        [owned._id, invited._id].map(String).sort()
+    );
+
+    await Subscription.deleteOne({ _id: owned._id });
+
+    assert.deepEqual(
+        await lookup(),
+        [String(invited._id)]
+    );
+
+    assert.deepEqual(
+        await repo.findAccessibleSubscriptionIds(String(member._id), []),
+        []
+    );
+});

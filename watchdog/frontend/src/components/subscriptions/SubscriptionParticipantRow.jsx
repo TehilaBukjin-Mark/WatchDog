@@ -48,7 +48,7 @@ export default function SubscriptionParticipantRow({
                     {participant.invitationStatus}
                 </span>
 
-                {participant.invitationStatus === 'Accepted' && (
+                {!participant.isOwner && participant.invitationStatus === 'Accepted' && (
                     <span className={`sub-participant-state sub-participant-state--${participant.paymentStatus.toLowerCase()}`}>
                         {participant.paymentStatus}
                     </span>

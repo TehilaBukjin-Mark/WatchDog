@@ -140,6 +140,7 @@ test('GET /notifications returns user notifications', async (t) => {
         relatedEntityId: null,
         relatedEntityType: null,
         emailSent: false,
+        canNavigate: false,
         createdAt: NOTIFICATION.createdAt
     }]);
 
@@ -186,7 +187,7 @@ test('DELETE /notifications/:id deletes an owned notification', async (t) => {
 
     assert.deepEqual(body, {
         success: true,
-        message: 'ההתראה נמחקה'
+        message: 'Notification deleted'
     });
 
     assert.deepEqual(
@@ -261,7 +262,7 @@ test('DELETE /notifications deletes all notifications for the user', async (t) =
 
     assert.deepEqual(body, {
         success: true,
-        message: 'כל ההתראות נמחקו',
+        message: 'All notifications deleted',
         data: {
             deletedCount: 3
         }

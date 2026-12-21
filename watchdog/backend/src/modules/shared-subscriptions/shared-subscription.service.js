@@ -306,11 +306,33 @@ if (!updatedPopulated) {
   };
 };
 
+const notifyOwnerOfInvitationResponse = async (
+  subscription,
+  participant,
+  action
+) => {
+  const participantName = participant.userId?.name || participant.email;
+  const accepted = action === 'accept';
+
+  await notifyParticipantsSafely({
+    subscriptionId: extractIdString(subscription._id),
+    participants: [{
+      userId: extractIdString(subscription.ownerUserId),
+      invitationStatus: 'Accepted',
+    }],
+    invitationStatuses: ['Accepted'],
+    type: 'SharedUpdate',
+    title: accepted ? 'Invitation accepted' : 'Invitation declined',
+    message: `${participantName} has ${accepted ? 'accepted' : 'declined'} your invitation to ${subscription.name}.`,
+  });
+};
+
 const removeParticipant = async (
   subscriptionId,
   callerUserId,
   identifier,
-  now = new Date()
+  now = new Date(),
+  expectedFields = {}
 ) => {
   ensureValidObjectId(subscriptionId);
 
@@ -385,7 +407,8 @@ const removeParticipant = async (
 
   const removed = await subscriptionRepository.removeParticipant(
     subscriptionId,
-    repoIdentifier
+    repoIdentifier,
+    expectedFields
   );
 
   if (!removed) {
@@ -480,13 +503,28 @@ const respondToInvitation = async (
   }
 
   if (action === 'decline') {
-    return removeParticipant(subscriptionId, userIdStr, userIdStr, now);
+    const result = await removeParticipant(
+      subscriptionId,
+      userIdStr,
+      userIdStr,
+      now,
+      { invitationStatus: 'Pending' }
+    );
+
+    await notifyOwnerOfInvitationResponse(
+      subscription,
+      participant,
+      action
+    );
+
+    return result;
   }
 
   const updated = await subscriptionRepository.updateParticipant(
     subscriptionId,
     { userId: userIdStr },
-    { invitationStatus: 'Accepted' }
+    { invitationStatus: 'Accepted' },
+    { invitationStatus: 'Pending' }
   );
 
   if (!updated) {
@@ -507,6 +545,12 @@ const respondToInvitation = async (
       'המנוי המבוקש לא נמצא'
     );
   }
+
+  await notifyOwnerOfInvitationResponse(
+    subscription,
+    participant,
+    action
+  );
 
   return formatSharedSubscriptionResponse(updatedPopulated, userId, now);
 };
@@ -546,6 +590,16 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
     );
   }
 
+  const ownerIdStr = extractIdString(subscription.ownerUserId);
+
+  if (userIdStr === ownerIdStr) {
+    throw new AppError(
+      400,
+      'BUSINESS_RULE_VIOLATION',
+      'Subscription owners do not have a payment status'
+    );
+  }
+
   const paidAt = paymentStatus === 'Paid' ? new Date() : null;
 
   const updated = await subscriptionRepository.updateParticipant(
@@ -562,6 +616,7 @@ const updatePaymentStatus = async (subscriptionId, userId, paymentStatus) => {
     const current = await subscriptionRepository.findSubscriptionById(
       subscriptionId
     );
+
 
     const currentParticipant = current?.participants?.find(
       (p) => extractIdString(p.userId) === userIdStr

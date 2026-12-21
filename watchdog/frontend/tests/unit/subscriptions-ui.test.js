@@ -20,6 +20,10 @@ import mockClient, {
     setMockSubscriptionState
 } from '../../src/mocks/mockClient.js';
 import {
+    isValidPriceInput,
+    isValidPrice,
+    getOfferEndDate,
+    SUBSCRIPTION_FREQUENCIES,
     formatCurrency,
     filterAndSortSubscriptions,
     buildCategoryChartData,
@@ -393,5 +397,180 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(localStorage.getItem('watchdog_mock_sub_state'), null);
         const restoredRes = await mockClient.get('/subscriptions');
         assert.equal(restoredRes.data.subscriptions.length, 7);
+    });
+});
+
+
+describe('Subscription Form Validation', () => {
+    it('allows valid price input while typing', () => {
+        for (const value of ['', '0', '10', '10.', '10.5', '10.50', '.5', '.']) {
+            assert.equal(isValidPriceInput(value), true, value);
+        }
+    });
+
+    it('blocks negative prices, letters and excessive decimal digits', () => {
+        for (const value of ['-', '-10', 'abc', '10.123', '1.2.3', '1e3', '10,50']) {
+            assert.equal(isValidPriceInput(value), false, value);
+        }
+    });
+
+    it('accepts valid non-negative prices on submission', () => {
+        for (const value of ['0', '0.00', '10', '10.5', '10.50', '.5']) {
+            assert.equal(isValidPrice(value), true, value);
+        }
+    });
+
+    it('rejects missing, invalid and negative prices on submission', () => {
+        for (const value of ['', '.', ' ', '-1', '10.123', 'abc', 'Infinity', '1e3']) {
+            assert.equal(isValidPrice(value), false, value);
+        }
+    });
+
+    it('rejects prices outside the finite numeric range', () => {
+        assert.equal(isValidPrice('9'.repeat(400)), false);
+    });
+
+    it('calculates a seven-day offer end date', () => {
+        const end = getOfferEndDate('2026-12-20', 'durationDays', '7', '');
+        assert.equal(end.toISOString(), '2026-12-27T00:00:00.000Z');
+    });
+
+    it('calculates offer dates across month and year boundaries', () => {
+        const end = getOfferEndDate('2026-12-28', 'durationDays', '7', '');
+        assert.equal(end.toISOString(), '2027-01-04T00:00:00.000Z');
+    });
+
+    it('handles leap-year offer dates', () => {
+        const end = getOfferEndDate('2028-02-28', 'durationDays', '1', '');
+        assert.equal(end.toISOString(), '2028-02-29T00:00:00.000Z');
+    });
+
+    it('rejects missing and invalid offer durations', () => {
+        for (const days of ['', '0', '-1', '1.5', 'abc']) {
+            assert.equal(
+                getOfferEndDate('2026-12-20', 'durationDays', days, ''),
+                null
+            );
+        }
+    });
+
+    it('accepts an explicit offer end date', () => {
+        const end = getOfferEndDate('2026-12-20', 'endDate', '', '2026-12-27');
+        assert.equal(end.toISOString(), '2026-12-27T00:00:00.000Z');
+    });
+
+    it('rejects an offer end date before its start date', () => {
+        assert.equal(
+            getOfferEndDate('2026-12-20', 'endDate', '', '2026-12-19'),
+            null
+        );
+    });
+
+    it('rejects missing or invalid offer dates', () => {
+        assert.equal(getOfferEndDate('', 'durationDays', '7', ''), null);
+        assert.equal(getOfferEndDate('invalid', 'durationDays', '7', ''), null);
+        assert.equal(getOfferEndDate('2026-12-20', 'endDate', '', ''), null);
+        assert.equal(getOfferEndDate('2026-12-20', 'endDate', '', 'invalid'), null);
+    });
+
+    it('orders billing frequencies from shortest to longest', () => {
+        assert.deepEqual(
+            SUBSCRIPTION_FREQUENCIES.map((item) => item.value),
+            ['daily', 'weekly', 'monthly', 'yearly', 'biennial']
+        );
+    });
+});
+
+
+describe('Installment date sorting (Issue 5.4)', () => {
+    const items = [
+        {
+            name: 'Installments',
+            status: 'Active',
+            nextBillingDate: '2027-12-20',
+            nextInstallmentDate: '2027-01-20'
+        },
+        {
+            name: 'Regular',
+            status: 'Active',
+            nextBillingDate: '2027-02-15'
+        },
+        {
+            name: 'Invalid installment',
+            status: 'Active',
+            nextBillingDate: '2027-03-15',
+            nextInstallmentDate: 'invalid-date'
+        },
+        {
+            name: 'Canceled',
+            status: 'Canceled',
+            nextBillingDate: '2027-01-01'
+        }
+    ];
+
+    const sortedNames = (subscriptions, sortOrder) =>
+        filterAndSortSubscriptions(subscriptions, {
+            sortBy: 'nextBillingDate',
+            sortOrder
+        }).map((sub) => sub.name);
+
+    it('sorts by the next installment instead of annual renewal', () => {
+        assert.deepEqual(sortedNames(items, 'asc'), [
+            'Installments',
+            'Regular',
+            'Invalid installment',
+            'Canceled'
+        ]);
+    });
+
+    it('supports descending installment date sorting', () => {
+        assert.deepEqual(sortedNames(items, 'desc'), [
+            'Invalid installment',
+            'Regular',
+            'Installments',
+            'Canceled'
+        ]);
+    });
+
+    it('falls back to billing date for missing or invalid installment dates', () => {
+        for (const value of [null, undefined, '', 'invalid-date']) {
+            const subscriptions = [
+                {
+                    name: 'First',
+                    status: 'Active',
+                    nextBillingDate: '2027-01-01',
+                    nextInstallmentDate: value
+                },
+                {
+                    name: 'Second',
+                    status: 'Active',
+                    nextBillingDate: '2027-02-01'
+                }
+            ];
+
+            assert.deepEqual(sortedNames(subscriptions, 'asc'), [
+                'First',
+                'Second'
+            ]);
+        }
+    });
+
+    it('keeps canceled subscriptions last even with an earlier installment', () => {
+        const subscriptions = [
+            ...items.slice(0, 3),
+            {
+                name: 'Canceled',
+                status: 'Canceled',
+                nextInstallmentDate: '2026-01-01',
+                nextBillingDate: '2026-12-01'
+            }
+        ];
+
+        for (const order of ['asc', 'desc']) {
+            assert.equal(
+                sortedNames(subscriptions, order).at(-1),
+                'Canceled'
+            );
+        }
     });
 });
