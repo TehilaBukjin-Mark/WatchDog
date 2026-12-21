@@ -473,7 +473,7 @@ const removeParticipant = async (
         );
       }
     }
-  
+
     const removed = await subscriptionRepository.removeParticipant(
       subscriptionId,
       repoIdentifier,
@@ -751,7 +751,7 @@ const updatePaymentStatus = async (
         'לא ניתן לעדכן סטטוס תשלום לאחר תום תקופת החיוב האחרונה של מנוי שבוטל'
       );
     }
-    
+
     const currentParticipant = current?.participants?.find(
       (p) => extractIdString(p.userId) === userIdStr
     );

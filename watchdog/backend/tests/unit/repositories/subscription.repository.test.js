@@ -1040,7 +1040,56 @@ for (const { method, args, filter } of schedulerQueryCases) {
     });
 }
 
+test('findPendingInvitationsByUserId filters pending invitations for the requested user', async (t) => {
+    const subscriptions = [
+        { _id: 'subscription-1', name: 'Netflix', participants: [] },
+    ];
 
+    const lean = t.mock.fn(async () => subscriptions);
+    const select = t.mock.fn(() => ({ lean }));
+
+    mockSubscription.find = t.mock.fn(() => ({ select }));
+
+    const result = await repository.findPendingInvitationsByUserId('user-1');
+
+    assert.equal(mockSubscription.find.mock.callCount(), 1);
+
+    assert.deepEqual(mockSubscription.find.mock.calls[0].arguments, [
+        {
+            status: { $ne: 'Canceled' },
+            participants: {
+                $elemMatch: {
+                    userId: 'user-1',
+                    invitationStatus: 'Pending',
+                },
+            },
+        },
+    ]);
+
+    assert.deepEqual(select.mock.calls[0].arguments, [
+        '_id name participants',
+    ]);
+
+    assert.equal(lean.mock.callCount(), 1);
+    assert.deepEqual(result, subscriptions);
+});
+
+test('findPendingInvitationsByUserId propagates database errors', async (t) => {
+    const error = new Error('Database unavailable');
+
+    mockSubscription.find = t.mock.fn(() => ({
+        select: () => ({
+            lean: async () => {
+                throw error;
+            },
+        }),
+    }));
+
+    await assert.rejects(
+        () => repository.findPendingInvitationsByUserId('user-1'),
+        (receivedError) => receivedError === error
+    );
+});
 
 test('updateParticipant atomically matches the expected invitation status when supplied', async (t) => {
     mockSubscription.findOneAndUpdate = t.mock.fn(async () => null);

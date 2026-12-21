@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDownUp } from 'lucide-react';
+import { ArrowDownUp, Search, X } from 'lucide-react';
 
 const statusOptions = [
     { value: 'ALL', label: 'All' },
@@ -11,6 +11,8 @@ const statusOptions = [
 
 export default function SubscriptionFilters({
     subscriptions = [],
+    searchQuery = '',
+    onSearchChange,
     status,
     onStatusChange,
     sortBy,
@@ -18,7 +20,32 @@ export default function SubscriptionFilters({
     onSortChange
 }) {
     return (
-        <div className="dashboard-filters">
+        <>
+            <div style={{ marginBottom: 16 }}>
+                <div className="dashboard-global-search">
+                    <Search size={19} />
+
+                    <input
+                        type="search"
+                        placeholder="Sniff out a subscription or date..."
+                        aria-label="Search subscriptions"
+                        value={searchQuery}
+                        onChange={e => onSearchChange(e.target.value)}
+                    />
+
+                    {searchQuery && (
+                        <button
+                            type="button"
+                            aria-label="Clear search"
+                            onClick={() => onSearchChange('')}
+                        >
+                            <X size={15} />
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            <div className="dashboard-filters">
             <div className="dashboard-filter-tabs">
                 {statusOptions.map(({ value, label }) => {
                     const count = value === 'ALL'
@@ -70,13 +97,14 @@ export default function SubscriptionFilters({
                         Cost: Low to high
                     </option>
                     <option value="name:asc">
-                        Name: A–Z
+                        Name: AΓאףZ
                     </option>
                     <option value="name:desc">
-                        Name: Z–A
+                        Name: ZΓאףA
                     </option>
                 </select>
             </div>
-        </div>
+            </div>
+        </>
     );
 }

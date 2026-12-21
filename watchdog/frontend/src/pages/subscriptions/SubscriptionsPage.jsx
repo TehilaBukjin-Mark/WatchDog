@@ -327,6 +327,8 @@ export default function SubscriptionsPage() {
                         />
 
                         <SubscriptionTable
+                            searchQuery={searchQuery}
+                            onSearchChange={setSearchQuery}
                             subscriptions={filteredSubscriptions}
                             allSubscriptions={subscriptions}
                             summary={summary}

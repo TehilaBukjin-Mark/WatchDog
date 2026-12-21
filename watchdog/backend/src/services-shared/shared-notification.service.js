@@ -1,5 +1,6 @@
-﻿const notificationService = require('../modules/notifications/notification.service');
+const notificationService = require('../modules/notifications/notification.service');
 const emailService = require('./email.service');
+const env = require('../config/env');
 
 const extractIdString = (value) => {
   if (!value) return null;
@@ -8,10 +9,12 @@ const extractIdString = (value) => {
 
 const sendRegistrationInviteSafely = async (email) => {
   try {
+    const registrationUrl = `${env.clientUrl.replace(/\/+$/, '')}/register`;
+
     await emailService.sendEmail({
       to: email,
       subject: 'WatchDog - Shared subscription invitation',
-      text: 'You have been invited to join a shared subscription. Register with WatchDog using this email address to access your invitation.',
+      text: `You have been invited to join a shared subscription. Register with WatchDog using this email address to access your invitation: ${registrationUrl}`,
     });
   } catch (error) {
     console.error('Failed to send registration invitation', error);

@@ -1,39 +1,13 @@
 import React from 'react';
-import {
-    Link,
-    useLocation,
-    useSearchParams
-} from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
-import {
-    Search,
-    LogOut,
-    UserRound,
-    X
-} from 'lucide-react';
+import { LogOut, UserRound } from 'lucide-react';
 
 export default function DashboardHeader({ user, onLogout }) {
-    const location = useLocation();
-    const [searchParams, setSearchParams] = useSearchParams();
+
 
     const initial =
         user?.name?.trim()?.charAt(0)?.toUpperCase() || 'U';
-
-    const searchQuery = searchParams.get('q') || '';
-
-    const updateSearch = (value) => {
-        setSearchParams(previous => {
-            const next = new URLSearchParams(previous);
-
-            if (value) {
-                next.set('q', value);
-            } else {
-                next.delete('q');
-            }
-
-            return next;
-        }, { replace: true });
-    };
 
     return (
         <header className="dashboard-header">
@@ -59,30 +33,6 @@ export default function DashboardHeader({ user, onLogout }) {
             </Link>
 
             <div className="dashboard-header-actions">
-
-                {location.pathname === '/subscriptions' && (
-                    <div className="dashboard-global-search">
-                        <Search size={19} />
-
-                        <input
-                            type="search"
-                            placeholder="Sniff out a subscription or date..."
-                            aria-label="Search subscriptions"
-                            value={searchQuery}
-                            onChange={e => updateSearch(e.target.value)}
-                        />
-
-                        {searchQuery && (
-                            <button
-                                type="button"
-                                aria-label="Clear search"
-                                onClick={() => updateSearch('')}
-                            >
-                                <X size={15} />
-                            </button>
-                        )}
-                    </div>
-                )}
 
                 <details className="dashboard-account">
                     <summary

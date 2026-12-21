@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
     Play,
     Music2,
@@ -33,6 +33,8 @@ const categoryIcons = {
 export default function SubscriptionTable({
     subscriptions,
     allSubscriptions,
+    searchQuery,
+    onSearchChange,
     summary,
     statusFilter,
     onStatusChange,
@@ -47,8 +49,46 @@ export default function SubscriptionTable({
     onRequestDelete,
     isMutating
 }) {
+    const tableRef = useRef(null);
+
+    useEffect(() => {
+        const getOpenMenus = () =>
+            tableRef.current?.querySelectorAll(
+                '.dashboard-row-actions[open]'
+            ) ?? [];
+
+        const handleOutsideClick = (event) => {
+            for (const menu of getOpenMenus()) {
+                if (!menu.contains(event.target)) {
+                    menu.open = false;
+                }
+            }
+        };
+
+        const handleEscape = (event) => {
+            if (event.key !== 'Escape') return;
+
+            for (const menu of getOpenMenus()) {
+                const containsFocus = menu.contains(document.activeElement);
+                menu.open = false;
+
+                if (containsFocus) {
+                    menu.querySelector('summary')?.focus();
+                }
+            }
+        };
+
+        document.addEventListener('click', handleOutsideClick, true);
+        document.addEventListener('keydown', handleEscape);
+
+        return () => {
+            document.removeEventListener('click', handleOutsideClick, true);
+            document.removeEventListener('keydown', handleEscape);
+        };
+    }, []);
+
     return (
-        <section className="dashboard-table-card">
+        <section ref={tableRef} className="dashboard-table-card">
             <div className="dashboard-table-heading">
                 <h2>All subscriptions</h2>
 
@@ -62,6 +102,8 @@ export default function SubscriptionTable({
             </div>
 
             <SubscriptionFilters
+                searchQuery={searchQuery}
+                onSearchChange={onSearchChange}
                 subscriptions={allSubscriptions}
                 status={statusFilter}
                 onStatusChange={onStatusChange}

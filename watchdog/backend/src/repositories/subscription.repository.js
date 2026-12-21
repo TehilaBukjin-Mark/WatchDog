@@ -226,6 +226,20 @@ const linkPendingInvitationsByEmail = async (email, newUserId) => {
     return result.modifiedCount;
 };
 
+const findPendingInvitationsByUserId = async (userId) => {
+    return Subscription.find({
+        status: { $ne: 'Canceled' },
+        participants: {
+            $elemMatch: {
+                userId,
+                invitationStatus: 'Pending',
+            },
+        },
+    })
+        .select('_id name participants')
+        .lean();
+};
+
 const resetAllParticipantsPayments = async (subscriptionId) => {
     return Subscription.findByIdAndUpdate(
         subscriptionId,
@@ -402,6 +416,7 @@ module.exports = {
     updateParticipant,
     removeParticipant,
     linkPendingInvitationsByEmail,
+    findPendingInvitationsByUserId,
     resetAllParticipantsPayments,
     transitionExpiredOfferAtomically,
     rolloverSubscriptionCycle,
