@@ -185,3 +185,18 @@ describe('API error message utility', () => {
         );
     });
 });
+
+describe('Invitation error messages', () => {
+    it('provides a specific message for self-invitation', () => {
+        const error = createError(
+            'SELF_INVITATION_NOT_ALLOWED',
+            undefined,
+            400
+        );
+
+        assert.equal(
+            getApiErrorMessage(error),
+            'You cannot invite yourself.'
+        );
+    });
+});

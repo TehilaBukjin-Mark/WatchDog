@@ -4,6 +4,7 @@ import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/ap
 
 const SHARED_ACTION_ERROR_MESSAGES = {
     VALIDATION_ERROR: 'Please check your input.',
+    SELF_INVITATION_NOT_ALLOWED: 'You cannot invite yourself.',
     PARTICIPANT_ALREADY_EXISTS: 'This participant has already been added.',
     NOT_SUBSCRIPTION_OWNER: 'Only the owner can perform this action.',
     FORBIDDEN: 'You do not have permission to perform this action.',

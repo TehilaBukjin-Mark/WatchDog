@@ -389,7 +389,7 @@ describe('Shared Subscription Notification Integration', () => {
     assert.equal(notification.type, 'SharedUpdate');
   });
 
-  it('does not send a removal notification when a member leaves', async (t) => {
+  it('notifies the owner instead of the member who leaves', async (t) => {
     const subscription = createSubscription();
     const dispatch = mockDispatch(t);
 
@@ -413,7 +413,13 @@ describe('Shared Subscription Notification Integration', () => {
 
     await removeParticipant(subscriptionId, memberId, memberId);
 
-    assert.equal(dispatch.mock.callCount(), 0);
+    assert.equal(dispatch.mock.callCount(), 1);
+
+    const notification = dispatch.mock.calls[0].arguments[0];
+
+    assert.equal(notification.userId, ownerId);
+    assert.equal(notification.type, 'SharedUpdate');
+    assert.equal(notification.title, 'Participant left subscription');
   });
 
   it('notifies accepted participants after a payment change', async (t) => {
@@ -489,4 +495,111 @@ describe('Shared Subscription Notification Integration', () => {
 
     assert.equal(dispatch.mock.callCount(), 0);
   });
+});
+
+describe('Invitation validation', () => {
+  const repository = require(
+    '../../../src/repositories/subscription.repository'
+  );
+  const userRepository = require(
+    '../../../src/repositories/user.repository'
+  );
+  const notificationService = require(
+    '../../../src/modules/notifications/notification.service'
+  );
+  const { addParticipants } = require(
+    '../../../src/modules/shared-subscriptions/shared-subscription.service'
+  );
+
+  const subscriptionId = '507f1f77bcf86cd799439011';
+  const ownerId = '507f1f77bcf86cd799439012';
+  const memberId = '507f1f77bcf86cd799439013';
+
+  const cases = [
+    {
+      name: 'rejects self-invitation',
+      emails: ['owner@test.com'],
+      code: 'SELF_INVITATION_NOT_ALLOWED',
+      status: 400,
+    },
+    {
+      name: 'rejects normalized self-invitation',
+      emails: ['  OWNER@TEST.COM  '],
+      code: 'SELF_INVITATION_NOT_ALLOWED',
+      status: 400,
+    },
+    {
+      name: 'rejects duplicate participants',
+      emails: ['member@test.com'],
+      code: 'PARTICIPANT_ALREADY_EXISTS',
+      status: 409,
+    },
+    {
+      name: 'rejects an entire batch containing self-invitation',
+      emails: ['new@test.com', 'owner@test.com'],
+      code: 'SELF_INVITATION_NOT_ALLOWED',
+      status: 400,
+    },
+  ];
+
+  for (const testCase of cases) {
+    it(testCase.name, async (t) => {
+      t.mock.method(repository, 'findSubscriptionById',
+        async () => ({
+          _id: subscriptionId,
+          ownerUserId: ownerId,
+          name: 'Netflix',
+          status: 'Active',
+          participants: [
+            {
+              userId: ownerId,
+              email: 'owner@test.com',
+              invitationStatus: 'Accepted',
+            },
+            {
+              userId: memberId,
+              email: 'member@test.com',
+              invitationStatus: 'Accepted',
+            },
+          ],
+        }));
+
+      t.mock.method(userRepository, 'findUserById',
+        async () => ({
+          _id: ownerId,
+          email: 'owner@test.com',
+        }));
+
+      const lookup = t.mock.method(
+        userRepository, 'findUserByEmail', async () => null
+      );
+
+      const write = t.mock.method(
+        repository, 'addParticipants', async () => null
+      );
+
+      const dispatch = t.mock.method(
+        notificationService, 'dispatchNotification',
+        async () => ({})
+      );
+
+      await assert.rejects(
+        () => addParticipants(
+          subscriptionId, ownerId, testCase.emails
+        ),
+        (error) => {
+          assert.equal(error.code, testCase.code);
+          assert.equal(
+            error.statusCode ?? error.status,
+            testCase.status
+          );
+          return true;
+        }
+      );
+
+      assert.equal(lookup.mock.callCount(), 0);
+      assert.equal(write.mock.callCount(), 0);
+      assert.equal(dispatch.mock.callCount(), 0);
+    });
+  }
 });
