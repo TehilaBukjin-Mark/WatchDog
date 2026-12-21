@@ -14,40 +14,40 @@ const handleValidationErrors = (req, res, next) => {
       message: err.msg,
     }));
     return next(
-      new AppError(400, 'VALIDATION_ERROR', 'נתוני הבקשה אינם תקינים', details)
+      new AppError(400, 'VALIDATION_ERROR', 'Invalid input data', details)
     );
   }
   return next();
 };
 
 const subscriptionIdValidation = [
-  param('id').isMongoId().withMessage('מזהה מנוי אינו תקין'),
+  param('id').isMongoId().withMessage('Invalid subscription ID'),
 ];
 
 const addParticipantsValidation = [
   ...subscriptionIdValidation,
   body('emails')
     .isArray({ min: 1 })
-    .withMessage('יש לספק רשימה של כתובת דוא"ל אחת לפחות'),
+    .withMessage('Provide a list with at least one email address'),
   body('emails.*')
     .isString()
     .trim()
     .isEmail()
-    .withMessage('כתובת דוא"ל של משתתף אינה תקינה'),
+    .withMessage('Invalid participant email address'),
 ];
 
 const respondToInvitationValidation = [
   ...subscriptionIdValidation,
   body('action')
     .isIn(['accept', 'decline'])
-    .withMessage('הפעולה חייבת להיות accept או decline'),
+    .withMessage('Action must be accept or decline'),
 ];
 
 const updatePaymentStatusValidation = [
   ...subscriptionIdValidation,
   body('paymentStatus')
     .isIn(['Paid', 'Unpaid'])
-    .withMessage('סטטוס התשלום חייב להיות Paid או Unpaid'),
+    .withMessage('Payment status must be Paid or Unpaid'),
 ];
 
 const removeParticipantValidation = [
@@ -56,7 +56,7 @@ const removeParticipantValidation = [
     .isString()
     .trim()
     .notEmpty()
-    .withMessage('מזהה משתתף (userId או email) נדרש'),
+    .withMessage('Participant identifier (userId or email) is required'),
 ];
 
 

@@ -197,7 +197,7 @@ const authService = {
 
     // Return the same response to prevent email enumeration.
     return {
-      message: 'If the email address is registered, a password reset link will be sent to it',
+      message: 'If the email exists, a password reset link has been sent',
     };
   },
 

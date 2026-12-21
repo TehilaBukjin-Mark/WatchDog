@@ -29,70 +29,70 @@ const handleValidationErrors = (req, res, next) => {
       message: err.msg,
     }));
     return next(
-      new AppError(400, 'VALIDATION_ERROR', 'נתוני הבקשה אינם תקינים', details)
+      new AppError(400, 'VALIDATION_ERROR', 'Invalid input data', details)
     );
   }
   return next();
 };
 
 const subscriptionIdValidation = [
-  param('id').isMongoId().withMessage('מזהה מנוי אינו תקין'),
+  param('id').isMongoId().withMessage('Invalid subscription ID'),
 ];
 
 const listQueryValidation = [
   query('status')
     .optional()
     .isIn(STATUSES)
-    .withMessage('סטטוס סינון לא תקין'),
+    .withMessage('Invalid status filter'),
   query('category')
     .optional()
     .isIn(CATEGORIES)
-    .withMessage('קטגוריית סינון לא תקינה'),
+    .withMessage('Invalid category filter'),
   query('search')
     .optional()
     .isString()
-    .withMessage('מחרוזת חיפוש לא תקינה'),
+    .withMessage('Search must be a string'),
 ];
 
 const offerValidation = [
   body('offer')
     .optional({ nullable: true })
     .custom((value) => value === null || (typeof value === 'object' && !Array.isArray(value)))
-    .withMessage('שדה offer חייב להיות אובייקט או null'),
+    .withMessage('offer must be an object or null'),
   body('offer.type')
     .if(body('offer').isObject())
     .isIn(['freeTrial', 'introductoryPrice'])
-    .withMessage('סוג ההטבה חייב להיות freeTrial או introductoryPrice'),
+    .withMessage('Offer type must be freeTrial or introductoryPrice'),
   body('offer.startDate')
     .if(body('offer').isObject())
     .optional()
     .isISO8601()
-    .withMessage('offer.startDate חייב להיות תאריך תקין'),
+    .withMessage('offer.startDate must be a valid ISO 8601 date'),
   body('offer.endDate')
     .if(body('offer').isObject())
     .optional({ nullable: true })
     .isISO8601()
-    .withMessage('offer.endDate חייב להיות תאריך תקין'),
+    .withMessage('offer.endDate must be a valid ISO 8601 date'),
   body('offer.durationDays')
     .if(body('offer').isObject())
     .optional()
     .isInt({ min: 1 })
-    .withMessage('offer.durationDays חייב להיות מספר שלם חיובי'),
+    .withMessage('offer.durationDays must be a positive integer'),
   body('offer.price')
     .if(body('offer').isObject())
     .optional()
     .isFloat({ min: 0 })
-    .withMessage('offer.price חייב להיות מספר אי-שלילי'),
+    .withMessage('offer.price must be greater than or equal to 0'),
   body('offer.currency')
     .if(body('offer').isObject())
     .optional()
     .isIn(CURRENCIES)
-    .withMessage('offer.currency חייב להיות ILS או USD'),
+    .withMessage('offer.currency must be ILS or USD'),
   body('offer.frequency')
     .if(body('offer').isObject())
     .optional()
     .isIn(FREQUENCIES)
-    .withMessage('offer.frequency אינו תקין'),
+    .withMessage('Invalid offer.frequency'),
 ];
 
 const createSubscriptionValidation = [
@@ -100,40 +100,40 @@ const createSubscriptionValidation = [
     .isString()
     .trim()
     .notEmpty()
-    .withMessage('שם המנוי נדרש'),
+    .withMessage('Subscription name is required'),
   body('category')
     .optional()
     .isIn(CATEGORIES)
-    .withMessage('קטגוריה לא תקינה'),
+    .withMessage('Invalid subscription category'),
   body('icon')
     .optional({ nullable: true })
     .isString()
-    .withMessage('אייקון חייב להיות מחרוזת'),
+    .withMessage('Icon must be a string'),
   body('price')
     .isFloat({ min: 0 })
-    .withMessage('מחיר המנוי חייב להיות מספר אי-שלילי'),
+    .withMessage('Price must be greater than or equal to 0'),
   body('currency')
     .isIn(CURRENCIES)
-    .withMessage('המטבע חייב להיות ILS או USD'),
+    .withMessage('Currency must be ILS or USD'),
   body('frequency')
     .optional()
     .isIn(FREQUENCIES)
-    .withMessage('תדירות חיוב לא תקינה'),
+    .withMessage('Invalid billing frequency'),
   body('installmentsCount')
     .optional()
     .isInt({ min: 1, max: 12 })
-    .withMessage('installmentsCount חייב להיות מספר שלם בין 1 ל-12'),
+    .withMessage('installmentsCount must be an integer between 1 and 12'),
   body('originalBillingDate')
     .isISO8601()
-    .withMessage('תאריך חיוב מקורי חייב להיות בפורמט ISO 8601'),
+    .withMessage('originalBillingDate must be a valid ISO 8601 date'),
   body('participantEmails')
     .optional()
     .isArray()
-    .withMessage('participantEmails חייב להיות מערך'),
+    .withMessage('participantEmails must be an array'),
   body('participantEmails.*')
     .optional()
     .isEmail()
-    .withMessage('כתובת דוא"ל של משתתף אינה תקינה'),
+    .withMessage('Invalid participant email address'),
   ...offerValidation,
 ];
 
@@ -144,35 +144,35 @@ const updateSubscriptionValidation = [
     .isString()
     .trim()
     .notEmpty()
-    .withMessage('שם המנוי אינו יכול להיות ריק'),
+    .withMessage('Subscription name cannot be empty'),
   body('category')
     .optional()
     .isIn(CATEGORIES)
-    .withMessage('קטגוריה לא תקינה'),
+    .withMessage('Invalid subscription category'),
   body('icon')
     .optional({ nullable: true })
     .isString()
-    .withMessage('אייקון חייב להיות מחרוזת'),
+    .withMessage('Icon must be a string'),
   body('price')
     .optional()
     .isFloat({ min: 0 })
-    .withMessage('מחיר המנוי חייב להיות מספר אי-שלילי'),
+    .withMessage('Price must be greater than or equal to 0'),
   body('currency')
     .optional()
     .isIn(CURRENCIES)
-    .withMessage('המטבע חייב להיות ILS או USD'),
+    .withMessage('Currency must be ILS or USD'),
   body('frequency')
     .optional()
     .isIn(FREQUENCIES)
-    .withMessage('תדירות חיוב לא תקינה'),
+    .withMessage('Invalid billing frequency'),
   body('installmentsCount')
     .optional()
     .isInt({ min: 1, max: 12 })
-    .withMessage('installmentsCount חייב להיות מספר שלם בין 1 ל-12'),
+    .withMessage('installmentsCount must be an integer between 1 and 12'),
   body('originalBillingDate')
     .optional()
     .isISO8601()
-    .withMessage('תאריך חיוב מקורי חייב להיות בפורמט ISO 8601'),
+    .withMessage('originalBillingDate must be a valid ISO 8601 date'),
   ...offerValidation,
 ];
 

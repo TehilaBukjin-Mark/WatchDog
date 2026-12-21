@@ -12,7 +12,7 @@ const addParticipants = asyncHandler(async (req, res) => {
 
   return res.status(201).json({
     success: true,
-    message: 'ההזמנות נשלחו בהצלחה',
+    message: 'Invitations sent successfully',
     data,
   });
 });
@@ -31,7 +31,7 @@ const respondToInvitation = asyncHandler(async (req, res) => {
   };
 
   if (action === 'decline') {
-    responsePayload.message = 'ההזמנה נדחתה והוסרת מהמנוי';
+    responsePayload.message = 'Invitation declined. You have been removed from the subscription.';
   }
 
   return res.status(200).json(responsePayload);
