@@ -23,6 +23,7 @@ export default function SubscriptionCard({
         frequency,
         installmentsCount = 1,
         nextBillingDate,
+        nextInstallmentDate,
         status,
         offer,
         isShared,
@@ -62,38 +63,28 @@ export default function SubscriptionCard({
                 </div>
 
                 <div className="sub-card-pricing">
-                    {isShared ? (
-                        <>
-                            <div className="sub-price-primary">
-                                <span className="sub-price-label">Your Share</span>
-                                <strong>{formatCurrency(personalShare, activeCurrency)}</strong>
-                                {activeCurrency === 'USD' && (
-                                    <span className="sub-price-sub">
-                                        ({formatCurrency(personalShareILS, 'ILS')})
-                                    </span>
-                                )}
-                            </div>
-                            <div className="sub-price-secondary">
+                    <div className="sub-price-primary">
+                        <span className="sub-price-label">Expected this month</span>
+                        <strong>{formatCurrency(currentMonthExpectedILS, 'ILS')}</strong>
+                    </div>
+
+                    <div className="sub-price-secondary">
+                        {formatCurrency(price, currency)} / {getFrequencyLabel(frequency)}
+                        {isYearlyInstallments && ` | ${installmentsCount} monthly installments`}
+                    </div>
+
+                    {isShared && (
+                        <div className="sub-price-secondary">
+                            Your Share: {formatCurrency(personalShare, activeCurrency)}
+                            {activeCurrency === 'USD' && (
+                                <span> ({formatCurrency(personalShareILS, 'ILS')})</span>
+                            )}
+                            <div>
                                 Total Plan: {formatCurrency(totalActivePrice, activeCurrency)}
                                 {acceptedParticipantsCount > 0 &&
-                                    ` · ${acceptedParticipantsCount} active member${acceptedParticipantsCount > 1 ? 's' : ''}`}
+                                    ` | ${acceptedParticipantsCount} active member${acceptedParticipantsCount > 1 ? 's' : ''}`}
                             </div>
-                        </>
-                    ) : (
-                        <>
-                            <div className="sub-price-primary">
-                                <strong>{formatCurrency(totalActivePrice, activeCurrency)}</strong>
-                                {activeCurrency === 'USD' && totalActivePrice > 0 && (
-                                    <span className="sub-price-sub">
-                                        ({formatCurrency(personalShareILS, 'ILS')})
-                                    </span>
-                                )}
-                            </div>
-                            <div className="sub-price-secondary">
-                                {getFrequencyLabel(frequency)}
-                                {isYearlyInstallments && ` · ${installmentsCount} monthly installments`}
-                            </div>
-                        </>
+                        </div>
                     )}
                 </div>
             </div>
@@ -116,17 +107,22 @@ export default function SubscriptionCard({
                         <span>Canceled on {formatDate(canceledAt)} (retained 30 days)</span>
                     ) : (
                         <span>
-                            Next billing: <strong>{formatDate(nextBillingDate)}</strong>
+                            {nextInstallmentDate ? 'Next installment' : 'Next billing'}:
+                            {' '}
+                            <strong>
+                                {formatDate(nextInstallmentDate || nextBillingDate)}
+                            </strong>
                         </span>
                     )}
                 </div>
-
-                <div className="sub-meta-item">
-                    <span>
-                        Expected this month:{' '}
-                        <strong>{formatCurrency(currentMonthExpectedILS, 'ILS')}</strong>
-                    </span>
-                </div>
+                {!isCanceled && nextInstallmentDate && (
+                    <div className="sub-meta-item">
+                        <Calendar size={14} />
+                        <span>
+                            Annual renewal: <strong>{formatDate(nextBillingDate)}</strong>
+                        </span>
+                    </div>
+                )}
             </div>
 
             <div className="sub-card-actions">

@@ -4,6 +4,7 @@ const productRepository = require('../repositories/product.repository');
 const {
     calculateNextBillingDate,
     computeInitialNextBillingDate,
+    getRegularBillingAnchor,
     getActiveBillingTerms,
 } = require('../modules/subscriptions/subscription.service');
 const notificationService = require('../modules/notifications/notification.service');
@@ -90,8 +91,15 @@ const computeRolledOverBillingDate = (
             nextDate
         );
 
+        const regularAnchor = getRegularBillingAnchor(subscription);
+
+        const billingAnchor =
+            nextDate >= new Date(regularAnchor)
+                ? regularAnchor
+                : subscription.originalBillingDate;
+
         nextDate = calculateNextBillingDate(
-            subscription.originalBillingDate,
+            billingAnchor,
             activeTerms.frequency,
             nextDate
         );
@@ -135,7 +143,7 @@ async function processExpiredOffers(now = new Date()) {
                 subscription.originalBillingDate
             ) {
                 updateFields.nextBillingDate = computeInitialNextBillingDate(
-                    subscription.originalBillingDate,
+                    getRegularBillingAnchor(subscription),
                     regularFrequency,
                     now
                 );

@@ -368,19 +368,21 @@ export default function NotificationsPage() {
                                     </div>
 
                                     <div className="wd-notification-actions">
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            size="sm"
-                                            onClick={() => handleNavigateToEntity(notification)}
-                                        >
-                                            <span>
-                                                {meta.category === 'Product'
-                                                    ? 'View Product'
-                                                    : notification.relatedEntityId ? 'View Subscription' : 'View Subscriptions'}
-                                            </span>
-                                            <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
-                                        </Button>
+                                        {notification.canNavigate === true && (
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                size="sm"
+                                                onClick={() => handleNavigateToEntity(notification)}
+                                            >
+                                                <span>
+                                                    {meta.category === 'Product'
+                                                        ? 'View Product'
+                                                        : notification.relatedEntityId ? 'View Subscription' : 'View Subscriptions'}
+                                                </span>
+                                                <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
+                                            </Button>
+                                        )}
 
                                         <button
                                             type="button"

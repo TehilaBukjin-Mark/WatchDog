@@ -136,6 +136,11 @@ const updateParticipant = async (
         },
     };
 
+    // Payment updates require an active shared subscription.
+    if (updateFields.paymentStatus !== undefined) {
+        filter['participants.1'] = { $exists: true };
+    }
+
     if (Object.keys(fieldsToSet).length === 0) {
         return Subscription.findOne(filter);
     }
@@ -147,8 +152,16 @@ const updateParticipant = async (
     );
 };
 
-const removeParticipant = async (subscriptionId, identifier) => {
+const removeParticipant = async (
+    subscriptionId,
+    identifier,
+    expectedFields = {}
+) => {
     const matchCondition = getParticipantMatch(identifier);
+
+    if (expectedFields.invitationStatus !== undefined) {
+        matchCondition.invitationStatus = expectedFields.invitationStatus;
+    }
 
     return Subscription.findOneAndUpdate(
         {
@@ -252,6 +265,7 @@ const transitionExpiredOfferAtomically = async (
             $set: {
                 ...updateFields,
                 status: 'Active',
+                lastCompletedOffer: expectedSubscription.offer,
                 offer: null,
             },
         },
@@ -351,7 +365,18 @@ const findExpiredOffersToTransition = async (now) => {
     });
 };
 
+const findAccessibleSubscriptionIds = async (userId, subscriptionIds) => {
+    return Subscription.find({
+        _id: { $in: subscriptionIds },
+        $or: [
+            { ownerUserId: userId },
+            { 'participants.userId': userId },
+        ],
+    }).distinct('_id');
+};
+
 module.exports = {
+    findAccessibleSubscriptionIds,
     createSubscription,
     findSubscriptionById,
     findUserSubscriptions,

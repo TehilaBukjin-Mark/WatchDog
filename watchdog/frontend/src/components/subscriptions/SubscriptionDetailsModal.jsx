@@ -84,6 +84,7 @@ export default function SubscriptionDetailsModal({
         status,
         currency,
         nextBillingDate,
+        nextInstallmentDate,
         isShared,
         isOwner,
         totalActivePrice,
@@ -112,6 +113,10 @@ export default function SubscriptionDetailsModal({
         currentParticipant?.invitationStatus === 'Accepted';
 
     const handlePaymentToggle = () => {
+        if (isOwner || !isShared || !isAcceptedParticipant) {
+            return;
+        }
+
         const nextStatus =
             currentParticipant.paymentStatus === 'Paid'
                 ? 'Unpaid'
@@ -248,9 +253,20 @@ export default function SubscriptionDetailsModal({
                 </div>
 
                 <div className="sub-details-meta">
-                    <span>Next billing date</span>
-                    <strong>{formatDate(nextBillingDate)}</strong>
+                    <span>
+                        {nextInstallmentDate ? 'Next installment' : 'Next billing date'}
+                    </span>
+                    <strong>
+                        {formatDate(nextInstallmentDate || nextBillingDate)}
+                    </strong>
                 </div>
+
+                {status !== 'Canceled' && nextInstallmentDate && (
+                    <div className="sub-details-meta">
+                        <span>Annual renewal</span>
+                        <strong>{formatDate(nextBillingDate)}</strong>
+                    </div>
+                )}
 
                 <section className="sub-details-participants">
                     <div className="sub-details-section-header">
@@ -284,7 +300,7 @@ export default function SubscriptionDetailsModal({
                     )}
                 </section>
 
-                {isAcceptedParticipant && (
+                {!isOwner && isShared && isAcceptedParticipant && (
                     <section className="sub-details-participants">
                         <h3>Your payment</h3>
                         <p>

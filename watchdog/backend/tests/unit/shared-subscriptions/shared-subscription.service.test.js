@@ -140,6 +140,72 @@ describe('Shared subscription null handling', () => {
     );
   });
 
+  it('rejects payment updates for owner-only subscriptions', async (t) => {
+    const subscription = createSubscription();
+    subscription.participants = [subscription.participants[0]];
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => subscription);
+
+    const update = t.mock.method(repository, 'updateParticipant',
+      async () => null);
+
+    await assert.rejects(
+      () => updatePaymentStatus(subscriptionId, ownerId, 'Paid'),
+      (error) => {
+        assert.equal(error.code, 'BUSINESS_RULE_VIOLATION');
+        return true;
+      }
+    );
+
+    assert.equal(update.mock.callCount(), 0);
+  });
+
+  it('rejects owner payment updates in shared subscriptions', async (t) => {
+    const subscription = createSubscription();
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => subscription);
+
+    const update = t.mock.method(repository, 'updateParticipant',
+      async () => null);
+
+    for (const status of ['Paid', 'Unpaid']) {
+      await assert.rejects(
+        () => updatePaymentStatus(subscriptionId, ownerId, status),
+        (error) => {
+          assert.equal(error.code, 'BUSINESS_RULE_VIOLATION');
+          return true;
+        }
+      );
+    }
+
+    assert.equal(update.mock.callCount(), 0);
+  });
+
+  it('rejects payment updates when the member is removed concurrently', async (t) => {
+    const subscription = createSubscription();
+    const ownerOnly = {
+      ...subscription,
+      participants: [subscription.participants[0]],
+    };
+
+    let reads = 0;
+
+    t.mock.method(repository, 'findSubscriptionById',
+      async () => reads++ === 0 ? subscription : ownerOnly);
+
+    const update = t.mock.method(repository, 'updateParticipant',
+      async () => null);
+
+    await expectNotFound(() =>
+      updatePaymentStatus(subscriptionId, memberId, 'Paid')
+    );
+
+    assert.equal(update.mock.callCount(), 1);
+    assert.equal(reads, 2);
+  });
+
   it('handles null when updating payment status', async (t) => {
     t.mock.method(repository, 'findSubscriptionById',
       async () => createSubscription());

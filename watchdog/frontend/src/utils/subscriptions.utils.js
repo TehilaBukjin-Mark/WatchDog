@@ -15,10 +15,10 @@ export const SUBSCRIPTION_CURRENCIES = [
 ];
 
 export const SUBSCRIPTION_FREQUENCIES = [
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
     { value: 'monthly', label: 'Monthly' },
     { value: 'yearly', label: 'Yearly' },
-    { value: 'weekly', label: 'Weekly' },
-    { value: 'daily', label: 'Daily' },
     { value: 'biennial', label: 'Every 2 Years' }
 ];
 
@@ -164,9 +164,12 @@ export const filterAndSortSubscriptions = (
             );
         }
 
-        // Default: nextBillingDate — missing/invalid billing dates always appear last
-        const dateA = getValidTimestamp(a.nextBillingDate);
-        const dateB = getValidTimestamp(b.nextBillingDate);
+        // Sort by the next installment when available, otherwise by the billing date.
+        // Missing or invalid dates always appear last.
+        const dateA = getValidTimestamp(a.nextInstallmentDate) ??
+            getValidTimestamp(a.nextBillingDate);
+        const dateB = getValidTimestamp(b.nextInstallmentDate) ??
+            getValidTimestamp(b.nextBillingDate);
 
         if (dateA === null && dateB === null) {
             return 0;
@@ -226,4 +229,32 @@ export const buildStatusChartData = (subscriptions) => {
             color: STATUS_COLORS[status]
         };
     });
+};
+
+export const isValidPriceInput = (value) =>
+    /^\d*(?:\.\d{0,2})?$/.test(value);
+
+export const isValidPrice = (value) =>
+    /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value) &&
+    Number.isFinite(Number(value));
+
+export const getOfferEndDate = (start, mode, days, end) => {
+    if (!start) return null;
+
+    const startTime = new Date(`${start}T00:00:00.000Z`).getTime();
+    if (!Number.isFinite(startTime)) return null;
+
+    if (mode === 'endDate') {
+        if (!end) return null;
+        const endTime = new Date(`${end}T00:00:00.000Z`).getTime();
+        return Number.isFinite(endTime) && endTime >= startTime
+            ? new Date(endTime)
+            : null;
+    }
+
+    const duration = Number(days);
+    if (!Number.isInteger(duration) || duration < 1) return null;
+
+    const result = new Date(startTime + duration * 86400000);
+    return Number.isFinite(result.getTime()) ? result : null;
 };

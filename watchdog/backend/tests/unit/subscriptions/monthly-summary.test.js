@@ -276,3 +276,193 @@ describe('Full billing-month regression (Issue 5.1)', () => {
     assert.equal(result.summary.totalExpectedILS, 600);
   });
 });
+
+describe('Free trial monthly expenses (Issue 5.4)', () => {
+    const { formatSubscriptionResponse } =
+        require('../../../src/modules/subscriptions/subscription.service');
+
+    const owner = '674f1a2b3c4d5e6f7a8b9c01';
+    const member = '674f1a2b3c4d5e6f7a8b9c02';
+    const now = new Date('2026-12-20T12:00:00Z');
+
+    const makeTrial = (overrides = {}) => ({
+        ownerUserId: owner,
+        name: 'Trial subscription',
+        status: 'Trial',
+        price: 60,
+        currency: 'ILS',
+        frequency: 'monthly',
+        installmentsCount: 1,
+        originalBillingDate: new Date('2026-12-20T00:00:00Z'),
+        nextBillingDate: new Date('2026-12-27T00:00:00Z'),
+        participants: [],
+        offer: {
+            type: 'freeTrial',
+            startDate: new Date('2026-12-20T00:00:00Z'),
+            endDate: new Date('2026-12-27T00:00:00Z'),
+            price: 0,
+            currency: 'ILS',
+            frequency: 'monthly',
+        },
+        ...overrides,
+    });
+
+    it('includes the first paid charge when the trial ends this month', () => {
+        const result = formatSubscriptionResponse(makeTrial(), owner, now);
+
+        assert.equal(result.personalShareILS, 0);
+        assert.equal(result.currentMonthExpectedILS, 60);
+    });
+
+    it('excludes paid charges when the trial ends next month', () => {
+        const sub = makeTrial();
+        sub.offer.endDate = new Date('2027-01-03T00:00:00Z');
+        sub.nextBillingDate = sub.offer.endDate;
+
+        const result = formatSubscriptionResponse(sub, owner, now);
+
+        assert.equal(result.currentMonthExpectedILS, 0);
+    });
+
+    it('counts daily charges only from the trial end date', () => {
+        const sub = makeTrial({ frequency: 'daily', price: 10 });
+
+        const result = formatSubscriptionResponse(sub, owner, now);
+
+        assert.equal(result.currentMonthExpectedILS, 50);
+    });
+
+    it('calculates the regular personal share for accepted participants', () => {
+        const sub = makeTrial({
+            participants: [
+                {
+                    userId: owner,
+                    email: 'owner@example.com',
+                    invitationStatus: 'Accepted',
+                    paymentStatus: 'Unpaid',
+                },
+                {
+                    userId: member,
+                    email: 'member@example.com',
+                    invitationStatus: 'Accepted',
+                    paymentStatus: 'Unpaid',
+                },
+            ],
+        });
+
+        for (const userId of [owner, member]) {
+            const result = formatSubscriptionResponse(sub, userId, now);
+
+            assert.equal(result.personalShareILS, 0);
+            assert.equal(result.currentMonthExpectedILS, 30);
+        }
+    });
+
+    it('does not count free trial days after the offer is completed', () => {
+        const sub = makeTrial({ frequency: 'daily', price: 10 });
+
+        sub.lastCompletedOffer = sub.offer;
+        sub.offer = null;
+        sub.status = 'Active';
+        sub.nextBillingDate = new Date('2026-12-29T00:00:00Z');
+
+        const result = formatSubscriptionResponse(
+            sub,
+            owner,
+            new Date('2026-12-28T12:00:00Z')
+        );
+
+        assert.equal(result.currentMonthExpectedILS, 50);
+    });
+
+    it('counts weekly charges from the trial end date', () => {
+        const sub = makeTrial({ frequency: 'weekly', price: 20 });
+        sub.offer.endDate = new Date('2026-12-24T00:00:00Z');
+        sub.nextBillingDate = sub.offer.endDate;
+
+        assert.equal(
+            formatSubscriptionResponse(sub, owner, now).currentMonthExpectedILS,
+            40
+        );
+    });
+
+    it('includes the annual charge after a free trial', () => {
+        const sub = makeTrial({ frequency: 'yearly', price: 120 });
+
+        assert.equal(
+            formatSubscriptionResponse(sub, owner, now).currentMonthExpectedILS,
+            120
+        );
+    });
+
+    it('includes the biennial charge after a free trial', () => {
+        const sub = makeTrial({ frequency: 'biennial', price: 240 });
+
+        assert.equal(
+            formatSubscriptionResponse(sub, owner, now).currentMonthExpectedILS,
+            240
+        );
+    });
+
+    it('includes only the first annual installment after a free trial', () => {
+        const sub = makeTrial({
+            frequency: 'yearly',
+            price: 120,
+            installmentsCount: 12,
+        });
+
+        assert.equal(
+            formatSubscriptionResponse(sub, owner, now).currentMonthExpectedILS,
+            10
+        );
+    });
+
+    it('converts the future regular USD charge to ILS', () => {
+        const sub = makeTrial({ currency: 'USD', price: 20 });
+        const regular = makeTrial({
+            currency: 'USD',
+            price: 20,
+            status: 'Active',
+            offer: null,
+        });
+
+        const expected = formatSubscriptionResponse(
+            regular, owner, now
+        ).personalShareILS;
+
+        assert.ok(expected > 0);
+        assert.equal(
+            formatSubscriptionResponse(sub, owner, now).currentMonthExpectedILS,
+            expected
+        );
+    });
+
+    it('excludes pending participants from future trial charges', () => {
+        const sub = makeTrial({
+            participants: [
+                {
+                    userId: owner,
+                    email: 'owner@example.com',
+                    invitationStatus: 'Accepted',
+                    paymentStatus: 'Unpaid',
+                },
+                {
+                    userId: member,
+                    email: 'member@example.com',
+                    invitationStatus: 'Pending',
+                    paymentStatus: 'Unpaid',
+                },
+            ],
+        });
+
+        assert.equal(
+            formatSubscriptionResponse(sub, owner, now).currentMonthExpectedILS,
+            60
+        );
+
+        assert.equal(
+            formatSubscriptionResponse(sub, member, now).currentMonthExpectedILS,
+            0
+        );
+    });
+});

@@ -302,3 +302,202 @@ describe('Annual installments (Issue 5.1)', () => {
     assert.equal(pending.currentMonthExpectedILS, 0);
   });
 });
+
+describe('Installments after free trial (Issue 5.4)', () => {
+    const { calculateNextInstallmentDate } =
+        require('../../../src/modules/subscriptions/subscription.service');
+
+    const sub = makeSubscription({
+        price: 120,
+        installmentsCount: 12,
+        nextBillingDate: new Date('2027-11-15T00:00:00Z'),
+        lastCompletedOffer: makeOffer('freeTrial'),
+    });
+
+    it('anchors monthly installments to the completed trial end date', () => {
+        const result = calculateNextInstallmentDate(
+            sub,
+            new Date('2026-11-16T12:00:00Z')
+        );
+
+        assert.equal(
+            result.toISOString(),
+            '2026-12-15T00:00:00.000Z'
+        );
+    });
+
+    it('preserves the trial billing anchor across annual renewals', () => {
+        const result = calculateNextInstallmentDate(
+            sub,
+            new Date('2027-10-16T12:00:00Z')
+        );
+
+        assert.equal(
+            result.toISOString(),
+            '2027-11-15T00:00:00.000Z'
+        );
+    });
+});
+
+describe('Free trial billing lifecycle (Issue 5.4)', () => {
+    const now = new Date('2026-11-16T12:00:00Z');
+
+    const completedTrial = () => makeSubscription({
+        frequency: 'monthly',
+        installmentsCount: 1,
+        price: 60,
+        nextBillingDate: new Date('2026-12-15T00:00:00Z'),
+        lastCompletedOffer: makeOffer('freeTrial'),
+    });
+
+    it('anchors a newly created expired trial to its end date', async (t) => {
+        let stored;
+
+        t.mock.method(subscriptionRepository, 'createSubscription', async (data) => {
+            stored = { ...data, _id: makeSubscription()._id };
+            return stored;
+        });
+
+        t.mock.method(subscriptionRepository, 'findSubscriptionById', async () => stored);
+
+        await subscriptionService.createSubscription(ownerId, {
+            name: 'Completed trial',
+            price: 60,
+            currency: 'ILS',
+            frequency: 'monthly',
+            originalBillingDate: start.toISOString(),
+            offer: {
+                type: 'freeTrial',
+                startDate: start.toISOString(),
+                endDate: end.toISOString(),
+            },
+        }, now);
+
+        assert.equal(
+            stored.nextBillingDate.toISOString(),
+            '2026-12-15T00:00:00.000Z'
+        );
+    });
+
+    const updateTrial = async (t, payload) => {
+        let stored = completedTrial();
+
+        t.mock.method(subscriptionRepository, 'findSubscriptionById', async () => stored);
+
+        t.mock.method(subscriptionRepository, 'updateSubscriptionById', async (id, data) => {
+            stored = { ...stored, ...data };
+            return stored;
+        });
+
+        await subscriptionService.updateSubscription(
+            stored._id, ownerId, payload, now
+        );
+
+        return stored;
+    };
+
+    it('preserves the billing anchor when the original date is resubmitted', async (t) => {
+        const stored = await updateTrial(t, {
+            price: 80,
+            originalBillingDate: start.toISOString(),
+            offer: null,
+        });
+
+        assert.equal(
+            stored.nextBillingDate.toISOString(),
+            '2026-12-15T00:00:00.000Z'
+        );
+
+        assert.ok(stored.lastCompletedOffer);
+    });
+
+    it('preserves the billing anchor when the frequency changes', async (t) => {
+        const stored = await updateTrial(t, {
+            frequency: 'yearly',
+        });
+
+        assert.equal(
+            stored.nextBillingDate.toISOString(),
+            '2027-11-15T00:00:00.000Z'
+        );
+    });
+
+    it('clears the previous billing anchor when adding a new trial', async (t) => {
+        const stored = await updateTrial(t, {
+            offer: {
+                type: 'freeTrial',
+                startDate: '2026-11-16T00:00:00Z',
+                endDate: '2026-11-23T00:00:00Z',
+            },
+        });
+
+        assert.equal(stored.lastCompletedOffer, null);
+        assert.equal(stored.status, 'Trial');
+        assert.equal(
+            stored.nextBillingDate.toISOString(),
+            '2026-11-23T00:00:00.000Z'
+        );
+    });
+
+    it('clears the previous billing anchor when adding an introductory offer', async (t) => {
+        const stored = await updateTrial(t, {
+            offer: {
+                type: 'introductoryPrice',
+                startDate: '2026-11-16T00:00:00Z',
+                endDate: '2026-12-16T00:00:00Z',
+                price: 20,
+                currency: 'ILS',
+                frequency: 'monthly',
+            },
+        });
+
+        assert.equal(stored.lastCompletedOffer, null);
+        assert.equal(stored.status, 'Introductory');
+        assert.equal(stored.offer.price, 20);
+    });
+
+    it('restores the original billing schedule when removing an active trial', async (t) => {
+        let stored = makeSubscription({
+            frequency: 'monthly',
+            installmentsCount: 1,
+            price: 60,
+            status: 'Trial',
+            offer: makeOffer('freeTrial', {
+                endDate: new Date('2026-11-23T00:00:00Z'),
+            }),
+            nextBillingDate: new Date('2026-11-23T00:00:00Z'),
+        });
+
+        t.mock.method(subscriptionRepository, 'findSubscriptionById', async () => stored);
+
+        t.mock.method(subscriptionRepository, 'updateSubscriptionById', async (id, data) => {
+            stored = { ...stored, ...data };
+            return stored;
+        });
+
+        await subscriptionService.updateSubscription(
+            stored._id, ownerId, { offer: null }, now
+        );
+
+        assert.equal(stored.status, 'Active');
+        assert.equal(stored.offer, null);
+        assert.equal(stored.lastCompletedOffer, null);
+        assert.equal(
+            stored.nextBillingDate.toISOString(),
+            '2026-12-01T00:00:00.000Z'
+        );
+    });
+
+    it('resets the billing anchor when the original date is explicitly changed', async (t) => {
+        const stored = await updateTrial(t, {
+            originalBillingDate: '2026-11-20T00:00:00Z',
+        });
+
+        assert.equal(
+            stored.nextBillingDate.toISOString(),
+            '2026-11-20T00:00:00.000Z'
+        );
+
+        assert.equal(stored.lastCompletedOffer, null);
+    });
+});

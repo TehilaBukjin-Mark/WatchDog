@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {
   calculateNextBillingDate,
   computeInitialNextBillingDate,
+  calculateNextInstallmentDate,
 } = require('../../../src/modules/subscriptions/subscription.service');
 
 const date = (value) => new Date(value);
@@ -200,5 +201,139 @@ describe('Billing date edge cases (Issue 5.1)', () => {
         { statusCode: 400, code: 'VALIDATION_ERROR' }
       );
     });
+  });
+});
+
+
+describe('Next installment date (Issue 5.4)', () => {
+  const subscription = (overrides = {}) => ({
+    status: 'Active',
+    frequency: 'yearly',
+    installmentsCount: 12,
+    originalBillingDate: date('2026-12-20'),
+    offer: null,
+    ...overrides,
+  });
+
+  it('returns the next monthly installment after the first payment', () => {
+    assertDate(
+      calculateNextInstallmentDate(subscription(), date('2026-12-20')),
+      '2027-01-20T00:00:00.000Z'
+    );
+  });
+
+  it('returns the upcoming installment within the current month', () => {
+    assertDate(
+      calculateNextInstallmentDate(subscription(), date('2027-01-10')),
+      '2027-01-20T00:00:00.000Z'
+    );
+  });
+
+  it('returns the next installment within a three-payment cycle', () => {
+    assertDate(
+      calculateNextInstallmentDate(
+        subscription({ installmentsCount: 3 }),
+        date('2027-01-20')
+      ),
+      '2027-02-20T00:00:00.000Z'
+    );
+  });
+
+  it('returns the annual renewal after all installments are completed', () => {
+    assertDate(
+      calculateNextInstallmentDate(
+        subscription({ installmentsCount: 3 }),
+        date('2027-02-20')
+      ),
+      '2027-12-20T00:00:00.000Z'
+    );
+  });
+
+  it('returns the first payment for a future subscription', () => {
+    assertDate(
+      calculateNextInstallmentDate(subscription(), date('2026-12-01')),
+      '2026-12-20T00:00:00.000Z'
+    );
+  });
+
+  it('clamps January 31 to February 28', () => {
+    assertDate(
+      calculateNextInstallmentDate(
+        subscription({ originalBillingDate: date('2026-01-31') }),
+        date('2026-01-31')
+      ),
+      '2026-02-28T00:00:00.000Z'
+    );
+  });
+
+  it('clamps January 31 to February 29 in a leap year', () => {
+    assertDate(
+      calculateNextInstallmentDate(
+        subscription({ originalBillingDate: date('2028-01-31') }),
+        date('2028-01-31')
+      ),
+      '2028-02-29T00:00:00.000Z'
+    );
+  });
+
+  it('restores the original billing day after February', () => {
+    assertDate(
+      calculateNextInstallmentDate(
+        subscription({ originalBillingDate: date('2026-01-31') }),
+        date('2026-02-28')
+      ),
+      '2026-03-31T00:00:00.000Z'
+    );
+  });
+
+  it('calculates installments after multiple annual renewals', () => {
+    assertDate(
+      calculateNextInstallmentDate(subscription(), date('2029-01-20')),
+      '2029-02-20T00:00:00.000Z'
+    );
+  });
+
+  it('returns null for canceled subscriptions', () => {
+    assert.equal(
+      calculateNextInstallmentDate(subscription({ status: 'Canceled' })),
+      null
+    );
+  });
+
+  it('returns null for subscriptions without installments', () => {
+    assert.equal(
+      calculateNextInstallmentDate(subscription({ installmentsCount: 1 })),
+      null
+    );
+  });
+
+  it('returns null for non-yearly subscriptions', () => {
+    assert.equal(
+      calculateNextInstallmentDate(subscription({ frequency: 'monthly' })),
+      null
+    );
+  });
+
+  it('returns null for unsupported installment counts', () => {
+    for (const count of [-1, 1.5, 13]) {
+      assert.equal(
+        calculateNextInstallmentDate(
+          subscription({ installmentsCount: count })
+        ),
+        null
+      );
+    }
+  });
+
+  it('returns null for subscriptions with an offer', () => {
+    assert.equal(
+      calculateNextInstallmentDate(
+        subscription({
+          status: 'Trial',
+          offer: { type: 'freeTrial' }
+        })
+      ),
+      null
+    );
   });
 });

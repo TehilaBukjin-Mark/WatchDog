@@ -8,18 +8,24 @@ import {
     SUBSCRIPTION_CATEGORIES,
     SUBSCRIPTION_CURRENCIES,
     SUBSCRIPTION_FREQUENCIES,
+    formatCurrency,
+    formatDate,
+    getFrequencyLabel,
+    isValidPriceInput,
+    isValidPrice,
+    getOfferEndDate,
     toDateInputValue
 } from '../../utils/subscriptions.utils.js';
 
 const OFFER_TYPE_OPTIONS = [
-    { value: 'none', label: 'No Special Offer (Regular)' },
+    { value: 'none', label: 'No Offer' },
     { value: 'freeTrial', label: 'Free Trial' },
     { value: 'introductoryPrice', label: 'Introductory Price' }
 ];
 
 const OFFER_DURATION_MODE_OPTIONS = [
-    { value: 'durationDays', label: 'Duration in Days' },
-    { value: 'endDate', label: 'Specific End Date' }
+    { value: 'durationDays', label: 'Number of Days' },
+    { value: 'endDate', label: 'End Date' }
 ];
 
 const CATEGORY_OPTIONS = SUBSCRIPTION_CATEGORIES.map((category) => ({
@@ -49,7 +55,7 @@ export default function SubscriptionFormModal({
     const [offerType, setOfferType] = useState('none');
     const [offerStartDate, setOfferStartDate] = useState('');
     const [offerDurationMode, setOfferDurationMode] = useState('durationDays');
-    const [offerDurationDays, setOfferDurationDays] = useState('14');
+    const [offerDurationDays, setOfferDurationDays] = useState('');
     const [offerEndDate, setOfferEndDate] = useState('');
     const [offerPrice, setOfferPrice] = useState('');
 
@@ -81,7 +87,7 @@ export default function SubscriptionFormModal({
                 setOfferStartDate(toDateInputValue(subscriptionToEdit.offer.startDate));
                 setOfferDurationMode('endDate');
                 setOfferEndDate(toDateInputValue(subscriptionToEdit.offer.endDate));
-                setOfferDurationDays('14');
+                setOfferDurationDays('');
                 setOfferPrice(
                     subscriptionToEdit.offer.price !== undefined
                         ? String(subscriptionToEdit.offer.price)
@@ -91,7 +97,7 @@ export default function SubscriptionFormModal({
                 setOfferType('none');
                 setOfferStartDate('');
                 setOfferDurationMode('durationDays');
-                setOfferDurationDays('14');
+                setOfferDurationDays('');
                 setOfferEndDate('');
                 setOfferPrice('');
             }
@@ -107,7 +113,7 @@ export default function SubscriptionFormModal({
             setOfferType('none');
             setOfferStartDate(todayIso);
             setOfferDurationMode('durationDays');
-            setOfferDurationDays('14');
+            setOfferDurationDays('');
             setOfferEndDate('');
             setOfferPrice('');
             setParticipantEmailsInput('');
@@ -131,8 +137,8 @@ export default function SubscriptionFormModal({
         }
 
         const numericPrice = Number(price);
-        if (price === '' || !Number.isFinite(numericPrice) || numericPrice < 0) {
-            setValidationError('Price must be a valid non-negative number.');
+        if (!isValidPrice(price)) {
+            setValidationError('Price must be non-negative with up to two decimal places.');
             return;
         }
 
@@ -185,11 +191,9 @@ export default function SubscriptionFormModal({
             } else {
                 const introNumericPrice = Number(offerPrice);
                 if (
-                    offerPrice === '' ||
-                    !Number.isFinite(introNumericPrice) ||
-                    introNumericPrice < 0
+                    !isValidPrice(offerPrice)
                 ) {
-                    setValidationError('Introductory price must be a non-negative number.');
+                    setValidationError('Introductory price must be non-negative with up to two decimal places.');
                     return;
                 }
                 offerPayload.price = introNumericPrice;
@@ -262,12 +266,10 @@ export default function SubscriptionFormModal({
                     <Input
                         id="sub-price"
                         label="Regular Price"
-                        type="number"
-                        step="0.01"
-                        min="0"
+                        type="text" inputMode="decimal"
                         placeholder="0.00"
                         value={price}
-                        onChange={(e) => setPrice(e.target.value)}
+                        onChange={(e) => isValidPriceInput(e.target.value) && setPrice(e.target.value)}
                         disabled={isSubmitting}
                         required
                     />
@@ -305,7 +307,7 @@ export default function SubscriptionFormModal({
                     <div className="sub-form-callout">
                         <Input
                             id="sub-installments"
-                            label="Monthly Installments Count (1 = Single Annual Charge, 12 = Monthly Split)"
+                            label="Number of Installments"
                             type="number"
                             min="1"
                             max="12"
@@ -314,43 +316,74 @@ export default function SubscriptionFormModal({
                             onChange={(e) => setInstallmentsCount(e.target.value)}
                             disabled={isSubmitting}
                         />
+                        <small>
+                            Choose one annual payment or up to 12 monthly installments.
+                        </small>
+                        {isValidPrice(price) &&
+                            Number.isInteger(Number(installmentsCount)) &&
+                            Number(installmentsCount) >= 1 &&
+                            Number(installmentsCount) <= 12 && (
+                                <p>
+                                    <strong>
+                                        {Number(installmentsCount) === 1
+                                            ? `${formatCurrency(Number(price), currency)} in one annual payment`
+                                            : `${installmentsCount} monthly installments of approximately ${formatCurrency(Number(price) / Number(installmentsCount), currency)}`}
+                                    </strong>
+                                </p>
+                            )}
                     </div>
                 )}
 
                 <div className="sub-form-section">
-                    <Select
-                        id="sub-offer-type"
-                        label="Promotional Offer (Trial / Introductory)"
-                        value={offerType}
-                        onChange={(e) => setOfferType(e.target.value)}
-                        options={OFFER_TYPE_OPTIONS}
-                        disabled={isSubmitting}
-                    />
+                    <fieldset className="form-control">
+                        <legend>Special Offer</legend>
+                        {OFFER_TYPE_OPTIONS.map((option) => (
+                            <label key={option.value} className="sub-radio-option">
+                                <input
+                                    type="radio"
+                                    name="sub-offer-type"
+                                    value={option.value}
+                                    checked={offerType === option.value}
+                                    onChange={(e) => setOfferType(e.target.value)}
+                                    disabled={isSubmitting}
+                                />
+                                {option.label}
+                            </label>
+                        ))}
+                    </fieldset>
 
                     {offerType !== 'none' && (
                         <div className="sub-form-grid">
                             <Input
                                 id="sub-offer-start"
-                                label="Offer Start Date"
+                                label="Start Date"
                                 type="date"
                                 value={offerStartDate}
                                 onChange={(e) => setOfferStartDate(e.target.value)}
                                 disabled={isSubmitting}
                             />
 
-                            <Select
-                                id="sub-offer-duration-mode"
-                                label="Offer End Calculation"
-                                value={offerDurationMode}
-                                onChange={(e) => setOfferDurationMode(e.target.value)}
-                                options={OFFER_DURATION_MODE_OPTIONS}
-                                disabled={isSubmitting}
-                            />
+                            <fieldset className="form-control">
+                                <legend>Offer Duration</legend>
+                                {OFFER_DURATION_MODE_OPTIONS.map((option) => (
+                                    <label key={option.value} className="sub-radio-option">
+                                        <input
+                                            type="radio"
+                                            name="sub-offer-duration-mode"
+                                            value={option.value}
+                                            checked={offerDurationMode === option.value}
+                                            onChange={(e) => setOfferDurationMode(e.target.value)}
+                                            disabled={isSubmitting}
+                                        />
+                                        {option.label}
+                                    </label>
+                                ))}
+                            </fieldset>
 
                             {offerDurationMode === 'durationDays' ? (
                                 <Input
                                     id="sub-offer-days"
-                                    label="Duration (Days)"
+                                    label="Number of Days"
                                     type="number"
                                     min="1"
                                     step="1"
@@ -373,12 +406,10 @@ export default function SubscriptionFormModal({
                                 <Input
                                     id="sub-offer-price"
                                     label={`Introductory Price (${currency})`}
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
+                                    type="text" inputMode="decimal"
                                     placeholder="0.00"
                                     value={offerPrice}
-                                    onChange={(e) => setOfferPrice(e.target.value)}
+                                    onChange={(e) => isValidPriceInput(e.target.value) && setOfferPrice(e.target.value)}
                                     disabled={isSubmitting}
                                 />
                             )}
@@ -386,13 +417,66 @@ export default function SubscriptionFormModal({
                     )}
                 </div>
 
+                {offerType !== 'none' && (
+                    <div className="sub-form-callout">
+                        <strong>Offer Summary</strong>
+                        <p>
+                            Offer price: {offerType === 'freeTrial'
+                                ? formatCurrency(0, currency)
+                                : isValidPrice(offerPrice)
+                                    ? formatCurrency(Number(offerPrice), currency)
+                                    : 'Not entered'}
+                        </p>
+                        <p>
+                            Offer ends: {formatDate(getOfferEndDate(
+                                offerStartDate || originalBillingDate,
+                                offerDurationMode,
+                                offerDurationDays,
+                                offerEndDate
+                            ))}
+                        </p>
+                        {offerType === 'freeTrial' && (
+                            <p>
+                                First paid charge: {isValidPrice(price) &&
+                                    getOfferEndDate(
+                                        offerStartDate || originalBillingDate,
+                                        offerDurationMode,
+                                        offerDurationDays,
+                                        offerEndDate
+                                    ) &&
+                                    (frequency !== 'yearly' ||
+                                        (Number.isInteger(Number(installmentsCount)) &&
+                                            Number(installmentsCount) >= 1 &&
+                                            Number(installmentsCount) <= 12))
+                                    ? `${formatCurrency(
+                                        Number(price) / (frequency === 'yearly'
+                                            ? Number(installmentsCount)
+                                            : 1),
+                                        currency
+                                    )} on ${formatDate(getOfferEndDate(
+                                        offerStartDate || originalBillingDate,
+                                        offerDurationMode,
+                                        offerDurationDays,
+                                        offerEndDate
+                                    ))}`
+                                    : 'Not available yet'}
+                            </p>
+                        )}
+                        <p>
+                            Regular price after offer: {isValidPrice(price)
+                                ? `${formatCurrency(Number(price), currency)} / ${getFrequencyLabel(frequency)}`
+                                : 'Not entered'}
+                        </p>
+                    </div>
+                )}
+
                 {!isEditMode && (
                     <div className="sub-form-section">
                         <Input
                             id="sub-participants"
-                            label="Share Subscription With (Optional Emails, comma-separated)"
+                            label="Invite People (Optional)"
                             type="text"
-                            placeholder="friend1@example.com, friend2@example.com"
+                            placeholder="friend@example.com, another@example.com"
                             value={participantEmailsInput}
                             onChange={(e) => setParticipantEmailsInput(e.target.value)}
                             disabled={isSubmitting}
