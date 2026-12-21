@@ -1,4 +1,4 @@
-﻿const { test, beforeEach, after } = require('node:test');
+const { test, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 
 const modelPath = require.resolve(
@@ -414,6 +414,7 @@ test('addParticipants appends participants atomically and populates users', asyn
         [
             {
                 _id: subscriptionId,
+                status: { $ne: 'Canceled' },
                 'participants.email': {
                     $nin: ['user@example.com', 'registered@example.com'],
                 },
@@ -503,6 +504,7 @@ test('updateParticipant updates a participant by userId', async (t) => {
         [
             {
                 _id: 'subscription-1',
+                'participants.1': { $exists: true },
                 participants: {
                     $elemMatch: { userId: 'user-1' },
                 },
@@ -666,6 +668,7 @@ test('updateParticipant prioritizes userId when both identifiers exist', async (
         mockSubscription.findOneAndUpdate.mock.calls[0].arguments[0],
         {
             _id: 'subscription-1',
+            'participants.1': { $exists: true },
             participants: {
                 $elemMatch: { userId: 'user-1' },
             },
@@ -1037,3 +1040,45 @@ for (const { method, args, filter } of schedulerQueryCases) {
     });
 }
 
+
+
+test('updateParticipant atomically matches the expected invitation status when supplied', async (t) => {
+    mockSubscription.findOneAndUpdate = t.mock.fn(async () => null);
+    const result = await repository.updateParticipant(
+        'subscription-1',
+        { userId: 'user-1', expectedInvitationStatus: 'Pending' },
+        { invitationStatus: 'Accepted' }
+    );
+    assert.equal(result, null);
+    assert.deepEqual(
+        mockSubscription.findOneAndUpdate.mock.calls[0].arguments,
+        [
+            {
+                _id: 'subscription-1',
+                participants: {
+                    $elemMatch: { userId: 'user-1', invitationStatus: 'Pending' },
+                },
+            },
+            { $set: { 'participants.$.invitationStatus': 'Accepted' } },
+            { new: true, runValidators: true },
+        ]
+    );
+});
+
+test('removeParticipant atomically matches and pulls only the expected Pending entry', async (t) => {
+    mockSubscription.findOneAndUpdate = t.mock.fn(async () => null);
+    const result = await repository.removeParticipant(
+        'subscription-1',
+        { userId: 'user-1', expectedInvitationStatus: 'Pending' }
+    );
+    assert.equal(result, null);
+    const expectedMatch = { userId: 'user-1', invitationStatus: 'Pending' };
+    assert.deepEqual(
+        mockSubscription.findOneAndUpdate.mock.calls[0].arguments,
+        [
+            { _id: 'subscription-1', participants: { $elemMatch: expectedMatch } },
+            { $pull: { participants: expectedMatch } },
+            { new: true, runValidators: true },
+        ]
+    );
+});

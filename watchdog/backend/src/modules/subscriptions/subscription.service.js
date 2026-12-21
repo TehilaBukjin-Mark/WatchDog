@@ -135,6 +135,71 @@ const computeInitialNextBillingDate = (
   return candidate;
 };
 
+const getRegularBillingAnchor = (subscription) => {
+  const offer = subscription.offer || subscription.lastCompletedOffer;
+
+  return offer?.type === 'freeTrial' && offer.endDate
+    ? offer.endDate
+    : subscription.originalBillingDate;
+};
+
+/**
+ * Returns the next installment date for a regular yearly subscription.
+ * Preserves the original billing day and annual installment cycle.
+ */
+const calculateNextInstallmentDate = (subscription, now = new Date()) => {
+  const count = subscription.installmentsCount || 1;
+
+  if (
+    subscription.status === 'Canceled' ||
+    subscription.frequency !== 'yearly' ||
+    subscription.offer ||
+    !Number.isInteger(count) ||
+    count < 2 ||
+    count > MAX_YEARLY_INSTALLMENTS
+  ) {
+    return null;
+  }
+
+  const anchor = getUtcDayStart(
+    toValidDate(getRegularBillingAnchor(subscription), 'billingAnchor')
+  );
+  const today = getUtcDayStart(toValidDate(now, 'now'));
+
+  if (anchor > today) {
+    return anchor;
+  }
+
+  const monthsDiff =
+    (today.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
+    (today.getUTCMonth() - anchor.getUTCMonth());
+
+  const cycleYear = anchor.getUTCFullYear() + Math.floor(monthsDiff / 12);
+  const cycleMonth = anchor.getUTCMonth();
+  const lastDay = new Date(Date.UTC(cycleYear, cycleMonth + 1, 0)).getUTCDate();
+
+  let candidate = new Date(Date.UTC(
+    cycleYear,
+    cycleMonth,
+    Math.min(anchor.getUTCDate(), lastDay)
+  ));
+
+  for (let index = 0; index < count; index += 1) {
+    if (candidate > today) {
+      return candidate;
+    }
+
+    candidate = calculateNextBillingDate(anchor, 'monthly', candidate);
+  }
+
+  return calculateNextBillingDate(
+    anchor,
+    'yearly',
+    new Date(Date.UTC(cycleYear, cycleMonth, 1))
+  );
+};
+
+
 /**
  * Returns active { price, currency, frequency } for a subscription at targetDate,
  * accounting for offer start/end boundaries, Trial (price 0), Introductory terms, or regular terms.
@@ -439,7 +504,9 @@ const formatSubscriptionResponse = (
   const isOwner = ownerIdStr === currentUserIdStr;
 
   const rawParticipants = Array.isArray(sub.participants) ? sub.participants : [];
-  const isShared = rawParticipants.length > 0;
+  const isShared = rawParticipants.some(
+    (participant) => extractIdString(participant.userId) !== ownerIdStr
+  );
 
   const activeTerms = getActiveBillingTerms(sub, now);
   const totalActivePrice = roundAmount(activeTerms.price);
@@ -481,10 +548,50 @@ const formatSubscriptionResponse = (
   }
 
   const personalShareILS = convertToILS(personalShare, activeTerms.currency);
+  const trial = sub.offer?.type === 'freeTrial'
+    ? sub.offer
+    : !sub.offer && sub.lastCompletedOffer?.type === 'freeTrial'
+      ? sub.lastCompletedOffer
+      : null;
+
+  let expenseSubscription = sub;
+  let expenseTerms = activeTerms;
+  let expenseShareILS = personalShareILS;
+
+  if (trial?.endDate) {
+    const billingAnchor = getUtcDayStart(
+      toValidDate(trial.endDate, 'offer.endDate')
+    );
+
+    const regularPrice = roundAmount(sub.price);
+    const regularShare = isShared
+      ? calculateCostSplit(regularPrice, normalizedParticipants)
+          .find((p) => p.userId === currentUserIdStr)?.shareAmount ?? 0
+      : regularPrice;
+
+    expenseTerms = {
+      price: regularPrice,
+      currency: sub.currency,
+      frequency: sub.frequency,
+    };
+
+    expenseShareILS = convertToILS(regularShare, sub.currency);
+
+    expenseSubscription = {
+      ...sub,
+      originalBillingDate: billingAnchor,
+      nextBillingDate: computeInitialNextBillingDate(
+        billingAnchor,
+        sub.frequency,
+        now
+      ),
+    };
+  }
+
   const currentMonthExpectedILS = calculateCurrentMonthExpectedILS(
-    sub,
-    activeTerms,
-    personalShareILS,
+    expenseSubscription,
+    expenseTerms,
+    expenseShareILS,
     now
   );
 
@@ -500,6 +607,7 @@ const formatSubscriptionResponse = (
     installmentsCount: sub.installmentsCount ?? 1,
     originalBillingDate: sub.originalBillingDate,
     nextBillingDate: sub.nextBillingDate,
+    nextInstallmentDate: calculateNextInstallmentDate(sub, now),
     status: sub.status,
     offer: sub.offer || null,
     participants: splitParticipants,
@@ -613,7 +721,14 @@ const createSubscription = async (ownerUserId, payload, now = new Date()) => {
     nextBillingDate =
       trialEndDay.getTime() > todayDay.getTime()
         ? trialEndDay
-        : computeInitialNextBillingDate(parsedOriginalDate, frequency, now);
+        : computeInitialNextBillingDate(
+            getRegularBillingAnchor({
+              originalBillingDate: parsedOriginalDate,
+              offer: normalizedOffer,
+            }),
+            frequency,
+            now
+          );
   } else if (status === 'Introductory' && normalizedOffer) {
     nextBillingDate = computeInitialNextBillingDate(
       parsedOriginalDate,
@@ -875,6 +990,28 @@ const updateSubscription = async (
     originalBillingDate: effectiveOriginalDate,
   };
 
+  const originalDateChanged =
+    getUtcDayStart(effectiveOriginalDate).getTime() !==
+    getUtcDayStart(new Date(existing.originalBillingDate)).getTime();
+
+  const offerProvided =
+    Object.prototype.hasOwnProperty.call(sanitizedInput, 'offer');
+
+  const resetCompletedOffer =
+    originalDateChanged ||
+    (offerProvided && (
+      sanitizedInput.offer != null ||
+      existing.offer != null
+    ));
+
+  const effectiveCompletedOffer = resetCompletedOffer
+    ? null
+    : existing.lastCompletedOffer || null;
+
+  if (resetCompletedOffer) {
+    updateData.lastCompletedOffer = null;
+  }
+
   let effectiveStatus = existing.status;
   let effectiveOffer = existing.offer || null;
 
@@ -896,13 +1033,15 @@ const updateSubscription = async (
     Object.prototype.hasOwnProperty.call(sanitizedInput, 'offer')
   ) {
     if (effectiveStatus === 'Trial' && effectiveOffer?.endDate) {
-      const trialEndDay = getUtcDayStart(new Date(effectiveOffer.endDate));
-      const todayDay = getUtcDayStart(now);
+      const trialEndDay = getUtcDayStart(
+        new Date(effectiveOffer.endDate)
+      );
+
       updateData.nextBillingDate =
-        trialEndDay.getTime() > todayDay.getTime()
+        trialEndDay >= getUtcDayStart(now)
           ? trialEndDay
           : computeInitialNextBillingDate(
-              effectiveOriginalDate,
+              trialEndDay,
               effectiveFrequency,
               now
             );
@@ -914,7 +1053,11 @@ const updateSubscription = async (
       );
     } else {
       updateData.nextBillingDate = computeInitialNextBillingDate(
-        effectiveOriginalDate,
+        getRegularBillingAnchor({
+          originalBillingDate: effectiveOriginalDate,
+          offer: effectiveOffer,
+          lastCompletedOffer: effectiveCompletedOffer,
+        }),
         effectiveFrequency,
         now
       );
@@ -930,6 +1073,7 @@ const updateSubscription = async (
     updateData,
     {
         status: { $ne: 'Canceled' },
+        updatedAt: existing.updatedAt,
     }
 );
 
@@ -995,15 +1139,16 @@ const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
   const canceled = await subscriptionRepository.updateSubscriptionById(
     subscriptionId,
     {
-        status: 'Canceled',
-        canceledAt: now,
+      status: 'Canceled',
+      canceledAt: now,
     },
-    { status: { $ne: 'Canceled' } }
-);
+    { status: { $ne: 'Canceled' } },
+    { $pull: { participants: { invitationStatus: 'Pending' } } }
+  );
 
-if (!canceled) {
+  if (!canceled) {
     await handleSubscriptionUpdateConflict(subscriptionId);
-}
+  }
 
   const canceledPopulated = await subscriptionRepository.findSubscriptionById(
     subscriptionId
@@ -1011,22 +1156,34 @@ if (!canceled) {
 
   if (!canceledPopulated) {
     throw new AppError(
-        404,
-        'RESOURCE_NOT_FOUND',
-        'המנוי המבוקש לא נמצא'
+      404,
+      'RESOURCE_NOT_FOUND',
+      'המנוי המבוקש לא נמצא'
     );
-}
+  }
 
-  if (
-    Array.isArray(canceledPopulated.participants) &&
-    canceledPopulated.participants.length > 0
-  ) {
-    await notifySubscriptionParticipantsSafely(canceledPopulated, {
-      type: 'SharedUpdate',
-      title: 'Shared subscription canceled',
-      message: `The shared subscription ${canceledPopulated.name} has been canceled by its owner.`,
-      invitationStatuses: ['Accepted', 'Pending'],
-    });
+  // include pre-cancel participants so removed pending invitees are still notified
+  const participantsToNotify = [
+    ...(Array.isArray(existing.participants) ? existing.participants : []),
+    ...(Array.isArray(canceledPopulated.participants)
+      ? canceledPopulated.participants
+      : []),
+  ];
+
+  if (participantsToNotify.length > 0) {
+    await notifySubscriptionParticipantsSafely(
+      {
+        _id: canceledPopulated._id,
+        ownerUserId: canceledPopulated.ownerUserId,
+        participants: participantsToNotify,
+      },
+      {
+        type: 'SharedUpdate',
+        title: 'Shared subscription canceled',
+        message: `The shared subscription ${canceledPopulated.name} has been canceled by its owner.`,
+        invitationStatuses: ['Accepted', 'Pending'],
+      }
+    );
   }
 
   return formatSubscriptionResponse(canceledPopulated, userId, now);
@@ -1064,12 +1221,14 @@ const subscriptionService = {
 };
 
 module.exports = {
+  getRegularBillingAnchor,
   formatSubscriptionResponse,
   subscriptionService,
   calculateNextBillingDate,
   computeInitialNextBillingDate,
   getActiveBillingTerms,
   calculateCurrentMonthExpectedILS,
+  calculateNextInstallmentDate,
   validateInstallmentsRule,
 };
 

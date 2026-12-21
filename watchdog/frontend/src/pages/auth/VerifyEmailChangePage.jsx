@@ -8,7 +8,7 @@ import { getApiErrorMessage } from '../../utils/auth.utils.js';
 
 export default function VerifyEmailChangePage() {
     const [searchParams] = useSearchParams();
-    const { isAuthenticated, updateUserState } = useAuth();
+    const { isAuthenticated, refreshUser } = useAuth();
 
     // read verification token from url query only; never display or persist it
     const token = (searchParams.get('token') || '').trim();
@@ -34,12 +34,14 @@ export default function VerifyEmailChangePage() {
                 const updatedEmail = response?.data?.email || '';
 
                 setVerifiedEmail(updatedEmail);
-                setMessage(response?.message || 'Email verified and updated successfully.');
+                setMessage('Email verified and updated successfully.');
                 setStatus('success');
 
-                // keep auth context in sync when user is already logged in
-                if (isAuthenticated && updatedEmail) {
-                    updateUserState({ email: updatedEmail, pendingEmail: null });
+                // Refresh the current account instead of assuming the token belongs to it.
+                try {
+                    await refreshUser();
+                } catch {
+                    // A profile refresh failure does not invalidate successful verification.
                 }
             } catch (err) {
                 setMessage(
@@ -50,7 +52,7 @@ export default function VerifyEmailChangePage() {
         };
 
         verify();
-    }, [token, isAuthenticated, updateUserState]);
+    }, [token, refreshUser]);
 
     return (
         <main className="auth-page">

@@ -19,6 +19,7 @@ export default function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/verify-email" element={<VerifyEmailChangePage />} />
+            <Route path="/verify-email-change" element={<VerifyEmailChangePage />} />
 
             <Route
                 element={

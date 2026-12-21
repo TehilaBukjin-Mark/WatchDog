@@ -14,12 +14,17 @@ const PARTICIPANT_FIELDS = [
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
 const getParticipantMatch = (identifier) => {
+    const expectedStatus = identifier?.expectedInvitationStatus;
+    const statusMatch = expectedStatus === undefined
+        ? {}
+        : { invitationStatus: expectedStatus };
+
     if (identifier?.userId) {
-        return { userId: identifier.userId };
+        return { userId: identifier.userId, ...statusMatch };
     }
 
     if (identifier?.email?.trim()) {
-        return { email: normalizeEmail(identifier.email) };
+        return { email: normalizeEmail(identifier.email), ...statusMatch };
     }
 
     throw new TypeError('Participant userId or email is required');
@@ -55,22 +60,28 @@ const findUserSubscriptions = async (userId) => {
 const updateSubscriptionById = async (
     subscriptionId,
     updateData,
-    expectedFields = {}
+    expectedFields = {},
+    extraUpdate = {}
 ) => {
+    const updateOperation = {
+        ...extraUpdate,
+        $set: updateData,
+    };
+
     if (Object.keys(expectedFields).length > 0) {
         return Subscription.findOneAndUpdate(
             {
                 ...expectedFields,
                 _id: subscriptionId,
             },
-            { $set: updateData },
+            updateOperation,
             UPDATE_OPTIONS
         );
     }
 
     return Subscription.findByIdAndUpdate(
         subscriptionId,
-        { $set: updateData },
+        updateOperation,
         UPDATE_OPTIONS
     );
 };
@@ -93,6 +104,7 @@ const addParticipants = async (subscriptionId, newParticipants) => {
     return Subscription.findOneAndUpdate(
         {
             _id: subscriptionId,
+            status: { $ne: 'Canceled' },
             'participants.email': { $nin: emails },
             'participants.userId': { $nin: userIds },
         },
@@ -111,7 +123,8 @@ const updateParticipant = async (
     subscriptionId,
     identifier,
     updateFields,
-    expectedFields = {}
+    expectedFields = {},
+    subscriptionFilter = {}
 ) => {
     const matchCondition = getParticipantMatch(identifier);
 
@@ -130,11 +143,17 @@ const updateParticipant = async (
     }
 
     const filter = {
+        ...subscriptionFilter,
         _id: subscriptionId,
         participants: {
             $elemMatch: matchCondition,
         },
     };
+
+    // Payment updates require an active shared subscription.
+    if (updateFields.paymentStatus !== undefined) {
+        filter['participants.1'] = { $exists: true };
+    }
 
     if (Object.keys(fieldsToSet).length === 0) {
         return Subscription.findOne(filter);
@@ -147,11 +166,21 @@ const updateParticipant = async (
     );
 };
 
-const removeParticipant = async (subscriptionId, identifier) => {
+const removeParticipant = async (
+    subscriptionId,
+    identifier,
+    expectedFields = {},
+    subscriptionFilter = {}
+) => {
     const matchCondition = getParticipantMatch(identifier);
+
+    if (expectedFields.invitationStatus !== undefined) {
+        matchCondition.invitationStatus = expectedFields.invitationStatus;
+    }
 
     return Subscription.findOneAndUpdate(
         {
+            ...subscriptionFilter,
             _id: subscriptionId,
             participants: {
                 $elemMatch: matchCondition,
@@ -252,6 +281,7 @@ const transitionExpiredOfferAtomically = async (
             $set: {
                 ...updateFields,
                 status: 'Active',
+                lastCompletedOffer: expectedSubscription.offer,
                 offer: null,
             },
         },
@@ -351,7 +381,18 @@ const findExpiredOffersToTransition = async (now) => {
     });
 };
 
+const findAccessibleSubscriptionIds = async (userId, subscriptionIds) => {
+    return Subscription.find({
+        _id: { $in: subscriptionIds },
+        $or: [
+            { ownerUserId: userId },
+            { 'participants.userId': userId },
+        ],
+    }).distinct('_id');
+};
+
 module.exports = {
+    findAccessibleSubscriptionIds,
     createSubscription,
     findSubscriptionById,
     findUserSubscriptions,

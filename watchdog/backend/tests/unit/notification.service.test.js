@@ -141,7 +141,10 @@ test('listNotifications returns user notifications', async (t) => {
         [USER_ID]
     );
 
-    assert.deepEqual(result, notifications);
+    assert.deepEqual(result, notifications.map((notification) => ({
+        ...notification,
+        canNavigate: false
+    })));
 });
 
 test('deleteNotification deletes a notification owned by the user', async (t) => {
@@ -536,4 +539,100 @@ test('dispatchNotification skips email when recipient user is not found', async 
     assert.equal(mockNotificationRepository.markNotificationEmailSent.mock.callCount(), 0);
     assert.deepEqual(result, notification);
     assert.equal(result.emailSent, false);
+});
+
+
+test('listNotifications resolves entity access in batches without duplicate IDs', async (t) => {
+    const subscriptionRepository = require('../../src/repositories/subscription.repository');
+    const productRepository = require('../../src/repositories/product.repository');
+
+    const accessibleSub = '507f1f77bcf86cd799439021';
+    const inaccessibleSub = '507f1f77bcf86cd799439022';
+    const accessibleProduct = '507f1f77bcf86cd799439023';
+    const inaccessibleProduct = '507f1f77bcf86cd799439024';
+
+    const notifications = [
+        { relatedEntityType: 'Subscription', relatedEntityId: accessibleSub },
+        { relatedEntityType: 'Subscription', relatedEntityId: accessibleSub },
+        { relatedEntityType: 'Subscription', relatedEntityId: inaccessibleSub },
+        { relatedEntityType: 'Product', relatedEntityId: accessibleProduct },
+        { relatedEntityType: 'Product', relatedEntityId: inaccessibleProduct },
+        { relatedEntityType: null, relatedEntityId: null }
+    ];
+
+    mockNotificationRepository.findUserNotifications =
+        t.mock.fn(async () => notifications);
+
+    const subscriptionLookup = t.mock.method(
+        subscriptionRepository,
+        'findAccessibleSubscriptionIds',
+        async () => [accessibleSub]
+    );
+
+    const productLookup = t.mock.method(
+        productRepository,
+        'findAccessibleProductIds',
+        async () => [accessibleProduct]
+    );
+
+    const result = await notificationService.listNotifications(USER_ID);
+
+    assert.deepEqual(
+        result.map((notification) => notification.canNavigate),
+        [true, true, false, true, false, false]
+    );
+
+    assert.equal(subscriptionLookup.mock.callCount(), 1);
+    assert.equal(productLookup.mock.callCount(), 1);
+
+    assert.deepEqual(
+        subscriptionLookup.mock.calls[0].arguments,
+        [USER_ID, [accessibleSub, inaccessibleSub]]
+    );
+
+    assert.deepEqual(
+        productLookup.mock.calls[0].arguments,
+        [USER_ID, [accessibleProduct, inaccessibleProduct]]
+    );
+
+    assert.equal(notifications[0].canNavigate, undefined);
+});
+
+test('listNotifications skips entity lookups when no related entities exist', async (t) => {
+    const subscriptionRepository = require('../../src/repositories/subscription.repository');
+    const productRepository = require('../../src/repositories/product.repository');
+
+    const subscriptionLookup = t.mock.method(
+        subscriptionRepository,
+        'findAccessibleSubscriptionIds',
+        async () => []
+    );
+
+    const productLookup = t.mock.method(
+        productRepository,
+        'findAccessibleProductIds',
+        async () => []
+    );
+
+    mockNotificationRepository.findUserNotifications =
+        t.mock.fn(async () => [
+            { relatedEntityType: null, relatedEntityId: null }
+        ]);
+
+    const result = await notificationService.listNotifications(USER_ID);
+
+    assert.equal(result[0].canNavigate, false);
+    assert.equal(subscriptionLookup.mock.callCount(), 0);
+    assert.equal(productLookup.mock.callCount(), 0);
+
+    mockNotificationRepository.findUserNotifications =
+        t.mock.fn(async () => []);
+
+    assert.deepEqual(
+        await notificationService.listNotifications(USER_ID),
+        []
+    );
+
+    assert.equal(subscriptionLookup.mock.callCount(), 0);
+    assert.equal(productLookup.mock.callCount(), 0);
 });

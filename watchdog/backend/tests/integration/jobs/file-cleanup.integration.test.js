@@ -473,4 +473,133 @@ assert.equal(result, true);
         await assertFileDeleted(document.storageId);
     });
 
+    it('preserves all documents when a concurrent addition prevents product deletion', async t => {
+        const product = await createProductWithFiles();
+        const originalDocument = product.documents[0];
+
+        const originalDelete =
+            productRepository.deleteProductIfDocumentsUnchanged;
+
+        const file = {
+            originalname: 'additional-receipt.pdf',
+            mimetype: 'application/pdf',
+            buffer: content,
+            size: content.length,
+        };
+
+        const deletion = t.mock.method(
+            productRepository,
+            'deleteProductIfDocumentsUnchanged',
+            async (...args) => {
+                await productService.addDocuments(
+                    userId,
+                    product._id,
+                    [file],
+                    ['Receipt']
+                );
+
+                return originalDelete(...args);
+            }
+        );
+
+        try {
+            await assert.rejects(
+                productService.deleteProduct(userId, product._id),
+                { message: 'Product documents changed during deletion' }
+            );
+        } finally {
+            deletion.mock.restore();
+        }
+
+        const saved = await Product.findById(product._id);
+
+        assert.ok(saved);
+        assert.equal(saved.documents.length, 2);
+        assert.equal(await FileCleanupTask.countDocuments(), 1);
+
+        await makeTasksDue();
+        await runFileCleanupJob();
+
+        for (const document of saved.documents) {
+            await assertFileExists(document.storageId);
+        }
+
+        assert.equal((await fs.readdir(storagePath)).length, 2);
+
+        const task = await FileCleanupTask.findOne({
+            storageId: originalDocument.storageId,
+        });
+
+        assert.ok(task);
+        assert.equal(task.attempts, 0);
+
+        await productService.deleteProduct(userId, product._id);
+
+        assert.equal(await Product.findById(product._id), null);
+        assert.equal(await FileCleanupTask.countDocuments(), 0);
+        assert.deepEqual(await fs.readdir(storagePath), []);
+    });
+
+    it('cleans uploaded files when a concurrent product deletion prevents document addition', async t => {
+        const product = await createProductWithFiles();
+
+        const file = {
+            originalname: 'concurrent-receipt.pdf',
+            mimetype: 'application/pdf',
+            buffer: content,
+            size: content.length,
+        };
+
+        const originalAdd = productRepository.addProductDocuments;
+
+        let uploadedStorageId;
+
+        const addition = t.mock.method(
+            productRepository,
+            'addProductDocuments',
+            async (productId, documents) => {
+                uploadedStorageId = documents[0].storageId;
+
+                await assertFileExists(uploadedStorageId);
+
+                await productService.deleteProduct(
+                    userId,
+                    productId
+                );
+
+                return originalAdd(productId, documents);
+            }
+        );
+
+        try {
+            await assert.rejects(
+                productService.addDocuments(
+                    userId,
+                    product._id,
+                    [file],
+                    ['Receipt']
+                ),
+                error => {
+                    assert.equal(error.code, 'RESOURCE_NOT_FOUND');
+                    return true;
+                }
+            );
+        } finally {
+            addition.mock.restore();
+        }
+
+        assert.ok(uploadedStorageId);
+        assert.equal(await Product.findById(product._id), null);
+
+        await assertFileDeleted(uploadedStorageId);
+
+        for (const document of product.documents) {
+            await assertFileDeleted(document.storageId);
+        }
+
+        assert.equal(await FileCleanupTask.countDocuments(), 0);
+        assert.deepEqual(await fs.readdir(storagePath), []);
+    });
+
+
 });

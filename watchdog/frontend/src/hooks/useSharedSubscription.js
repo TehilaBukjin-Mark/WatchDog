@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as subscriptionsApi from '../api/subscriptions.api.js';
+import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/api-error.utils.js';
 
 const SHARED_ACTION_ERROR_MESSAGES = {
     VALIDATION_ERROR: 'Please check your input.',
+    SELF_INVITATION_NOT_ALLOWED: 'You cannot invite yourself.',
     PARTICIPANT_ALREADY_EXISTS: 'This participant has already been added.',
     NOT_SUBSCRIPTION_OWNER: 'Only the owner can perform this action.',
     FORBIDDEN: 'You do not have permission to perform this action.',
@@ -53,9 +55,12 @@ export default function useSharedSubscription({
                 if (!ignore) {
                     setDetailsSubscription(response.data);
                 }
-            } catch {
+            } catch (err) {
                 if (!ignore) {
-                    setDetailsError('Unable to load subscription details. Please try again.');
+                    setDetailsError(getApiErrorMessage(
+                        err,
+                        'Unable to load subscription details. Please try again.'
+                    ));
                 }
             }
         };
@@ -92,9 +97,11 @@ export default function useSharedSubscription({
                 await operation();
             } catch (err) {
                 const code = err?.error?.code ?? err?.code;
-                const message =
-                    SHARED_ACTION_ERROR_MESSAGES[code] ||
-                    'Unable to complete the action. Please try again.';
+                const message = getApiErrorMessage(
+                    err,
+                    'Unable to complete the action. Please try again.',
+                    SHARED_ACTION_ERROR_MESSAGES
+                );
 
                 if (isCurrentSession()) {
                     if (onError) {
@@ -102,6 +109,28 @@ export default function useSharedSubscription({
                     } else {
                         setSharedActionError(message);
                     }
+                }
+
+                if (shouldRefreshAfterMutationError(err)) {
+                    if (isCurrentSession()) {
+                        try {
+                            const response = await subscriptionsApi.getSubscriptionById(detailsId);
+
+                            if (isCurrentSession()) {
+                                setDetailsSubscription(response.data);
+                            }
+                        } catch (refreshError) {
+                            if (isCurrentSession()) {
+                                setDetailsSubscription(null);
+                                setDetailsError(getApiErrorMessage(
+                                    refreshError,
+                                    'Unable to refresh subscription details. Please try again.'
+                                ));
+                            }
+                        }
+                    }
+
+                    await fetchSubscriptions({ silent: true });
                 }
 
                 return false;

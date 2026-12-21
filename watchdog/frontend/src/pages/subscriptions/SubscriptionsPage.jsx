@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
 import Button from '../../components/common/Button.jsx';
@@ -6,11 +6,15 @@ import Loading from '../../components/common/Loading.jsx';
 import Error from '../../components/common/Error.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import SubscriptionTable from '../../components/subscriptions/SubscriptionTable.jsx';
+import ConfirmationModal from '../../components/common/ConfirmationModal.jsx';
+import SubscriptionCard from '../../components/subscriptions/SubscriptionCard.jsx';
 import SubscriptionDetailsModal from '../../components/subscriptions/SubscriptionDetailsModal.jsx';
 import useAuth from '../../hooks/useAuth.js';
 import useSharedSubscription from '../../hooks/useSharedSubscription.js';
 import SubscriptionFormModal from '../../components/subscriptions/SubscriptionFormModal.jsx';
-import { getApiErrorMessage } from '../../utils/auth.utils.js';
+import SubscriptionChartsCard from '../../components/subscriptions/SubscriptionChartsCard.jsx';
+import StickySummaryBar from '../../components/subscriptions/StickySummaryBar.jsx';
+import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../../utils/api-error.utils.js';
 import {
     SUBSCRIPTION_CATEGORIES,
     SUBSCRIPTION_STATUSES,
@@ -80,7 +84,14 @@ export default function SubscriptionsPage() {
     const [subscriptionToDelete, setSubscriptionToDelete] = useState(null);
     const [isMutating, setIsMutating] = useState(false);
 
+    const mutationLockRef = useRef(false);
+    const subscriptionsRequestRef = useRef(0);
+
     const fetchSubscriptions = useCallback(async ({ silent = false } = {}) => {
+        const requestId = ++subscriptionsRequestRef.current;
+        const isLatestRequest = () =>
+            subscriptionsRequestRef.current === requestId;
+
         if (!silent) {
             setIsLoading(true);
         }
@@ -88,14 +99,19 @@ export default function SubscriptionsPage() {
 
         try {
             const response = await subscriptionsApi.getSubscriptions();
-            setSubscriptions(response?.data?.subscriptions || []);
-            setSummary(response?.meta?.summary || null);
+
+            if (isLatestRequest()) {
+                setSubscriptions(response?.data?.subscriptions || []);
+                setSummary(response?.meta?.summary || null);
+            }
         } catch (err) {
-            setLoadError(
-                getApiErrorMessage(err, 'Failed to load subscriptions. Please try again.')
-            );
+            if (isLatestRequest()) {
+                setLoadError(
+                    getApiErrorMessage(err, 'Failed to load subscriptions. Please try again.')
+                );
+            }
         } finally {
-            if (!silent) {
+            if (isLatestRequest()) {
                 setIsLoading(false);
             }
         }
@@ -103,6 +119,10 @@ export default function SubscriptionsPage() {
 
     useEffect(() => {
         fetchSubscriptions();
+
+        return () => {
+            subscriptionsRequestRef.current += 1;
+        };
     }, [fetchSubscriptions]);
 
     // Support opening Add modal via query param (?add=1) from global StickyAdd
@@ -177,7 +197,13 @@ export default function SubscriptionsPage() {
     };
 
     const handleFormSubmit = async (payload) => {
+        if (mutationLockRef.current) {
+            return;
+        }
+
+        mutationLockRef.current = true;
         setIsSubmittingForm(true);
+        setActionError('');
         setFormError('');
         setActionBanner('');
 
@@ -196,15 +222,22 @@ export default function SubscriptionsPage() {
             setFormError(
                 getApiErrorMessage(err, 'Could not save subscription. Please check your input.')
             );
+
+            if (shouldRefreshAfterMutationError(err)) {
+                await fetchSubscriptions({ silent: true });
+            }
         } finally {
+            mutationLockRef.current = false;
             setIsSubmittingForm(false);
         }
     };
 
     const handleConfirmCancel = async () => {
-        if (!subscriptionToCancel) {
+        if (!subscriptionToCancel || mutationLockRef.current) {
             return;
         }
+
+        mutationLockRef.current = true;
         setIsMutating(true);
         setActionError('');
         setActionBanner('');
@@ -220,16 +253,22 @@ export default function SubscriptionsPage() {
             setActionError(
                 getApiErrorMessage(err, 'Failed to cancel subscription.')
             );
-            setSubscriptionToCancel(null);
+
+            if (shouldRefreshAfterMutationError(err)) {
+                await fetchSubscriptions({ silent: true });
+            }
         } finally {
+            mutationLockRef.current = false;
             setIsMutating(false);
         }
     };
 
     const handleConfirmDelete = async () => {
-        if (!subscriptionToDelete) {
+        if (!subscriptionToDelete || mutationLockRef.current) {
             return;
         }
+
+        mutationLockRef.current = true;
         setIsMutating(true);
         setActionError('');
         setActionBanner('');
@@ -243,8 +282,12 @@ export default function SubscriptionsPage() {
             setActionError(
                 getApiErrorMessage(err, 'Failed to delete subscription.')
             );
-            setSubscriptionToDelete(null);
+
+            if (shouldRefreshAfterMutationError(err)) {
+                await fetchSubscriptions({ silent: true });
+            }
         } finally {
+            mutationLockRef.current = false;
             setIsMutating(false);
         }
     };
@@ -260,7 +303,7 @@ export default function SubscriptionsPage() {
                     </div>
                 )}
 
-                {actionError && <Error message={actionError} />}
+                {actionError && !subscriptionToCancel && !subscriptionToDelete && <Error message={actionError} />}
 
                 {isLoading ? (
                     <Loading message="Loading your subscriptions..." />
@@ -387,8 +430,10 @@ export default function SubscriptionsPage() {
             <SubscriptionFormModal
                 isOpen={isFormOpen}
                 onClose={() => {
-                    setIsFormOpen(false);
-                    setEditingSubscription(null);
+                    if (!mutationLockRef.current) {
+                        setIsFormOpen(false);
+                        setEditingSubscription(null);
+                    }
                 }}
                 onSubmit={handleFormSubmit}
                 subscriptionToEdit={editingSubscription}
@@ -397,61 +442,51 @@ export default function SubscriptionsPage() {
             />
 
             {/* Cancel Confirmation Modal */}
-            <Modal
+            <ConfirmationModal
                 isOpen={subscriptionToCancel !== null}
-                onClose={() => setSubscriptionToCancel(null)}
+                onClose={() => {
+                    if (!mutationLockRef.current) {
+                        setSubscriptionToCancel(null);
+                        setActionError('');
+                    }
+                }}
+                onConfirm={handleConfirmCancel}
                 title="Cancel Subscription"
+                cancelLabel="Keep Active"
+                confirmLabel="Confirm Cancellation"
+                pendingLabel="Canceling..."
+                isPending={isMutating}
             >
+                {actionError && <Error message={actionError} />}
                 <p>
                     Are you sure you want to mark{' '}
                     <strong>{subscriptionToCancel?.name}</strong> as <strong>Canceled</strong>?
                     Remember to also cancel directly with the service provider. The record will be kept for 30 days.
                 </p>
-                <div className="sub-form-actions">
-                    <Button
-                        variant="secondary"
-                        onClick={() => setSubscriptionToCancel(null)}
-                        disabled={isMutating}
-                    >
-                        Keep Active
-                    </Button>
-                    <Button
-                        variant="danger"
-                        onClick={handleConfirmCancel}
-                        disabled={isMutating}
-                    >
-                        {isMutating ? 'Canceling...' : 'Confirm Cancellation'}
-                    </Button>
-                </div>
-            </Modal>
+            </ConfirmationModal>
 
-            {/* Extra Confirmation Modal for Manual Permanent Deletion */}
-            <Modal
+            {/* Permanent Deletion Confirmation Modal */}
+            <ConfirmationModal
                 isOpen={subscriptionToDelete !== null}
-                onClose={() => setSubscriptionToDelete(null)}
+                onClose={() => {
+                    if (!mutationLockRef.current) {
+                        setSubscriptionToDelete(null);
+                        setActionError('');
+                    }
+                }}
+                onConfirm={handleConfirmDelete}
                 title="Permanently Delete Subscription"
+                cancelLabel="Keep Subscription"
+                confirmLabel="Yes, Delete Permanently"
+                pendingLabel="Deleting..."
+                isPending={isMutating}
             >
+                {actionError && <Error message={actionError} />}
                 <p>
                     This action cannot be undone. Are you sure you want to permanently delete{' '}
                     <strong>{subscriptionToDelete?.name}</strong> from WatchDog?
                 </p>
-                <div className="sub-form-actions">
-                    <Button
-                        variant="secondary"
-                        onClick={() => setSubscriptionToDelete(null)}
-                        disabled={isMutating}
-                    >
-                        Keep Subscription
-                    </Button>
-                    <Button
-                        variant="danger"
-                        onClick={handleConfirmDelete}
-                        disabled={isMutating}
-                    >
-                        {isMutating ? 'Deleting...' : 'Yes, Delete Permanently'}
-                    </Button>
-                </div>
-            </Modal>
+            </ConfirmationModal>
         </div>
     );
 }

@@ -13,6 +13,7 @@ const listNotifications = asyncHandler(async (req, res) => {
         message: notification.message,
         relatedEntityId: notification.relatedEntityId,
         relatedEntityType: notification.relatedEntityType,
+        canNavigate: notification.canNavigate,
         emailSent: notification.emailSent,
         createdAt: notification.createdAt
     }));

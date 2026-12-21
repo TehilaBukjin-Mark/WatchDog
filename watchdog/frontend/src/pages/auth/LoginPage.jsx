@@ -5,7 +5,7 @@ import { Input } from '../../components/common/FormControls.jsx';
 import Error from '../../components/common/Error.jsx';
 import Loading from '../../components/common/Loading.jsx';
 import useAuth from '../../hooks/useAuth.js';
-import { getApiErrorMessage, isValidEmail } from '../../utils/auth.utils.js';
+import { getApiErrorMessage, isValidEmail, getSafeRedirectPath } from '../../utils/auth.utils.js';
 
 export default function LoginPage() {
     const { login } = useAuth();
@@ -17,7 +17,7 @@ export default function LoginPage() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
-    const redirectTo = '/subscriptions';
+    const redirectTo = getSafeRedirectPath(location.state?.from);
 
     const handleSubmit = async (event) => {
         event.preventDefault();

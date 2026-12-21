@@ -150,7 +150,15 @@ const deleteProductIfDocumentsUnchanged = async (
     return Product.findOneAndDelete(filter);
 };
 
+const findAccessibleProductIds = async (userId, productIds) => {
+    return Product.find({
+        _id: { $in: productIds },
+        userId,
+    }).distinct('_id');
+};
+
 module.exports = {
+    findAccessibleProductIds,
     deleteProductIfDocumentsUnchanged,
     isStorageFileReferenced,
     createProduct,

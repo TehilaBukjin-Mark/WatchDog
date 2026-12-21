@@ -15,12 +15,15 @@ export default function AppLayout({ children }) {
 
     useEffect(() => {
         let active = true;
+        let latestRequestId = 0;
 
         async function fetchNotificationsCount() {
+            const requestId = ++latestRequestId;
+
             try {
                 const res = await listNotifications();
 
-                if (active) {
+                if (active && requestId === latestRequestId) {
                     setNotificationsCount(
                         res?.meta?.totalCount ??
                         res?.data?.notifications?.length ??
@@ -34,7 +37,10 @@ export default function AppLayout({ children }) {
 
         function handleCountUpdate(event) {
             if (typeof event?.detail?.count === 'number') {
+                latestRequestId += 1;
                 setNotificationsCount(event.detail.count);
+            } else {
+                fetchNotificationsCount();
             }
         }
 

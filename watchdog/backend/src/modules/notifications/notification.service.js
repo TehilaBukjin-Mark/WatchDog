@@ -1,3 +1,5 @@
+const subscriptionRepository = require('../../repositories/subscription.repository');
+const productRepository = require('../../repositories/product.repository');
 
 const notificationRepository = require('../../repositories/notification.repository');
 const userRepository = require('../../repositories/user.repository');
@@ -5,7 +7,52 @@ const { AppError } = require('../../utils/AppError');
 const emailService = require('../../services-shared/email.service');
 
 async function listNotifications(userId) {
-    return await notificationRepository.findUserNotifications(userId);
+    const notifications =
+        await notificationRepository.findUserNotifications(userId);
+
+    const getRelatedIds = (entityType) => [
+        ...new Set(
+            notifications
+                .filter((notification) =>
+                    notification.relatedEntityType === entityType &&
+                    notification.relatedEntityId
+                )
+                .map((notification) => String(notification.relatedEntityId))
+        )
+    ];
+
+    const subscriptionIds = getRelatedIds('Subscription');
+    const productIds = getRelatedIds('Product');
+
+    const [accessibleSubscriptions, accessibleProducts] = await Promise.all([
+        subscriptionIds.length
+            ? subscriptionRepository.findAccessibleSubscriptionIds(
+                userId, subscriptionIds
+            )
+            : [],
+        productIds.length
+            ? productRepository.findAccessibleProductIds(
+                userId, productIds
+            )
+            : [],
+    ]);
+
+    const accessibleIds = {
+        Subscription: new Set(accessibleSubscriptions.map(String)),
+        Product: new Set(accessibleProducts.map(String)),
+    };
+
+    return notifications.map((notification) => ({
+        ...(typeof notification.toObject === 'function'
+            ? notification.toObject()
+            : notification),
+        canNavigate: Boolean(
+            notification.relatedEntityId &&
+            accessibleIds[notification.relatedEntityType]?.has(
+                String(notification.relatedEntityId)
+            )
+        ),
+    }));
 }
 
 async function deleteNotification(notificationId, userId) {
