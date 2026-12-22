@@ -903,3 +903,23 @@
 }
 
 /* End Compact Subscription Notes */
+/* Personal Subscription Details */
+
+.sub-details-summary--personal {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.sub-details-price-value {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sub-details-invite-note {
+    color: var(--ui-muted);
+    font-size: 12px;
+    margin: 4px 0 10px;
+}
+
+/* End Personal Subscription Details */

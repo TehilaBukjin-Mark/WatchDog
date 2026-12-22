@@ -152,6 +152,20 @@ export default function SubscriptionDetailsModal({
         );
     }
 
+    const activeFrequency =
+        status === 'Introductory' || status === 'Trial'
+            ? subscription.offer?.frequency || subscription.frequency
+            : subscription.frequency;
+
+    const frequencyUnits = {
+        daily: 'day',
+        weekly: 'week',
+        monthly: 'month',
+        yearly: 'year'
+    };
+
+    const frequencyUnit = frequencyUnits[activeFrequency];
+
     const activeCurrency =
         status === 'Introductory' || status === 'Trial'
             ? subscription.offer?.currency || currency
@@ -205,20 +219,36 @@ export default function SubscriptionDetailsModal({
                     </section>
                 )}
 
-                <div className="sub-details-summary">
-                    <div className="sub-details-price">
-                        <span>Total plan</span>
-                        <strong>
-                            {formatCurrency(totalActivePrice, activeCurrency)}
-                        </strong>
-                    </div>
+                <div className={`sub-details-summary${isShared ? '' : ' sub-details-summary--personal'}`}>
+                    {isShared ? (
+                        <>
+                            <div className="sub-details-price">
+                                <span>Total plan</span>
+                                <strong>
+                                    {formatCurrency(totalActivePrice, activeCurrency)}
+                                </strong>
+                            </div>
 
-                    <div className="sub-details-price">
-                        <span>Your share</span>
-                        <strong>
-                            {formatCurrency(personalShare, activeCurrency)}
-                        </strong>
-                    </div>
+                            <div className="sub-details-price">
+                                <span>Your share</span>
+                                <strong>
+                                    {formatCurrency(personalShare, activeCurrency)}
+                                </strong>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="sub-details-price">
+                            <span>Subscription price</span>
+                            <div className="sub-details-price-value">
+                                <strong>
+                                    {formatCurrency(totalActivePrice, activeCurrency)}
+                                </strong>
+                                {frequencyUnit && !nextInstallmentDate && (
+                                    <span>/ {frequencyUnit}</span>
+                                )}
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="sub-details-meta">
@@ -237,7 +267,7 @@ export default function SubscriptionDetailsModal({
                     </div>
                 )}
 
-                <section className="sub-details-participants">
+                {(isShared || participants.length > 0) && (<section className="sub-details-participants">
                     <div className="sub-details-section-header">
                         <h3>Participants ({participants.length})</h3>
 
@@ -267,7 +297,7 @@ export default function SubscriptionDetailsModal({
                             ))}
                         </ul>
                     )}
-                </section>
+                </section>)}
 
                 {!isOwner && isShared && isAcceptedParticipant && (
                     <section className="sub-details-participants">
@@ -291,6 +321,11 @@ export default function SubscriptionDetailsModal({
                 {isOwner && status !== 'Canceled' && (
                     <section className="sub-details-participants">
                         <h3>Invite participants</h3>
+                        {!isShared && (
+                            <p className="sub-details-invite-note">
+                                Share this subscription with others.
+                            </p>
+                        )}
 
                         <form onSubmit={handleInvite} noValidate>
                             <Input

@@ -102,7 +102,10 @@ export default function SubscriptionFormModal({
                 setOfferPrice('');
             }
         } else {
-            const todayIso = new Date().toISOString().slice(0, 10);
+            const today = new Date();
+            const todayIso = new Date(
+                today.getTime() - today.getTimezoneOffset() * 60000
+            ).toISOString().slice(0, 10);
             setName('');
             setCategory('Other');
             setPrice('');
@@ -344,7 +347,19 @@ export default function SubscriptionFormModal({
                                     name="sub-offer-type"
                                     value={option.value}
                                     checked={offerType === option.value}
-                                    onChange={(e) => setOfferType(e.target.value)}
+                                    onChange={(e) => {
+                                        const nextType = e.target.value;
+                                        setOfferType(nextType);
+
+                                        if (nextType !== 'none' && !offerStartDate) {
+                                            const today = new Date();
+                                            const localToday = new Date(
+                                                today.getTime() - today.getTimezoneOffset() * 60000
+                                            ).toISOString().slice(0, 10);
+
+                                            setOfferStartDate(localToday);
+                                        }
+                                    }}
                                     disabled={isSubmitting}
                                 />
                                 {option.label}
@@ -417,7 +432,19 @@ export default function SubscriptionFormModal({
                     )}
                 </div>
 
-                {offerType !== 'none' && (
+                {offerType !== 'none' &&
+                    isValidPrice(price) &&
+                    (offerStartDate || originalBillingDate) &&
+                    (offerDurationMode === 'durationDays'
+                        ? Number.isInteger(Number(offerDurationDays)) &&
+                          Number(offerDurationDays) >= 1
+                        : Boolean(offerEndDate) &&
+                          offerEndDate >= (offerStartDate || originalBillingDate)) &&
+                    (offerType === 'freeTrial' || isValidPrice(offerPrice)) &&
+                    (frequency !== 'yearly' ||
+                        (Number.isInteger(Number(installmentsCount)) &&
+                         Number(installmentsCount) >= 1 &&
+                         Number(installmentsCount) <= 12)) && (
                     <div className="sub-form-callout">
                         <strong>Offer Summary</strong>
                         <p>
