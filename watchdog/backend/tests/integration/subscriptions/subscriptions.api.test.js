@@ -370,12 +370,43 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
     assert.equal(deleteRes.status, 200);
     assert.deepEqual(deleteBody, {
       success: true,
-      message: 'המנוי נמחק בהצלחה',
+      message: 'Subscription deleted successfully',
     });
     assert.equal('data' in deleteBody, false);
 
-    const deletedInDb = await Subscription.findById(created._id);
-    assert.equal(deletedInDb, null);
+    const hiddenInDb = await Subscription.findById(created._id);
+    assert.ok(hiddenInDb);
+    assert.equal(hiddenInDb.status, 'Canceled');
+    assert.equal(
+      hiddenInDb.canceledAt.toISOString(),
+      stillInDb.canceledAt.toISOString()
+    );
+    assert.deepEqual(
+      hiddenInDb.hiddenForUserIds.map(String),
+      [String(stillInDb.ownerUserId)]
+    );
+
+    const detailsRes = await fetch(
+      `${baseUrl}/api/v1/subscriptions/${created._id}`,
+      {
+        headers: { Authorization: `Bearer ${ownerToken}` },
+      }
+    );
+    assert.equal(detailsRes.status, 404);
+
+    const listRes = await fetch(
+      `${baseUrl}/api/v1/subscriptions`,
+      {
+        headers: { Authorization: `Bearer ${ownerToken}` },
+      }
+    );
+    assert.equal(listRes.status, 200);
+    const listBody = await listRes.json();
+    assert.ok(
+      !listBody.data.subscriptions.some(
+        (subscription) => subscription._id === created._id
+      )
+    );
   });
 
   // Billing date regressions (Issue 5.1).

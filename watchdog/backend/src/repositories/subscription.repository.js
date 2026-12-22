@@ -41,6 +41,7 @@ const findSubscriptionById = async (subscriptionId) => {
 
 const findUserSubscriptions = async (userId) => {
     return Subscription.find({
+        hiddenForUserIds: { $ne: userId },
         $or: [
             { ownerUserId: userId },
             {
@@ -90,6 +91,35 @@ const deleteSubscriptionById = async (subscriptionId) => {
     const deleted = await Subscription.findByIdAndDelete(subscriptionId);
 
     return deleted !== null;
+};
+
+const hideCanceledSubscriptionForUser = async (
+    subscriptionId,
+    userId
+) => {
+    return Subscription.findOneAndUpdate(
+        {
+            _id: subscriptionId,
+            status: 'Canceled',
+            $or: [
+                { ownerUserId: userId },
+                {
+                    participants: {
+                        $elemMatch: {
+                            userId,
+                            invitationStatus: 'Accepted',
+                        },
+                    },
+                },
+            ],
+        },
+        {
+            $addToSet: {
+                hiddenForUserIds: userId,
+            },
+        },
+        UPDATE_OPTIONS
+    );
 };
 
 const addParticipants = async (subscriptionId, newParticipants) => {
@@ -224,6 +254,20 @@ const linkPendingInvitationsByEmail = async (email, newUserId) => {
     );
 
     return result.modifiedCount;
+};
+
+const findPendingInvitationsByUserId = async (userId) => {
+    return Subscription.find({
+        status: { $ne: 'Canceled' },
+        participants: {
+            $elemMatch: {
+                userId,
+                invitationStatus: 'Pending',
+            },
+        },
+    })
+        .select('_id name participants')
+        .lean();
 };
 
 const resetAllParticipantsPayments = async (subscriptionId) => {
@@ -383,6 +427,7 @@ const findExpiredOffersToTransition = async (now) => {
 
 const findAccessibleSubscriptionIds = async (userId, subscriptionIds) => {
     return Subscription.find({
+        hiddenForUserIds: { $ne: userId },
         _id: { $in: subscriptionIds },
         $or: [
             { ownerUserId: userId },
@@ -398,10 +443,12 @@ module.exports = {
     findUserSubscriptions,
     updateSubscriptionById,
     deleteSubscriptionById,
+    hideCanceledSubscriptionForUser,
     addParticipants,
     updateParticipant,
     removeParticipant,
     linkPendingInvitationsByEmail,
+    findPendingInvitationsByUserId,
     resetAllParticipantsPayments,
     transitionExpiredOfferAtomically,
     rolloverSubscriptionCycle,

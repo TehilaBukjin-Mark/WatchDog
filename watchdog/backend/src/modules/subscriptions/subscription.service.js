@@ -42,7 +42,7 @@ const ALLOWED_UPDATE_FIELDS = [
 const toValidDate = (value, fieldName = 'date') => {
   const parsed = value instanceof Date ? new Date(value.getTime()) : new Date(value);
   if (Number.isNaN(parsed.getTime())) {
-    throw new AppError(400, 'VALIDATION_ERROR', `תאריך לא תקין בשדה ${fieldName}`);
+    throw new AppError(400, 'VALIDATION_ERROR', `Invalid date for ${fieldName}`);
   }
   return parsed;
 };
@@ -60,7 +60,7 @@ const calculateNextBillingDate = (
   referenceDate = new Date()
 ) => {
   if (!VALID_FREQUENCIES.includes(frequency)) {
-    throw new AppError(400, 'VALIDATION_ERROR', `תדירות חיוב לא תקינה: ${frequency}`);
+    throw new AppError(400, 'VALIDATION_ERROR', `Invalid billing frequency: ${frequency}`);
   }
 
   const anchor = toValidDate(originalBillingDate, 'originalBillingDate');
@@ -260,12 +260,12 @@ const normalizeAndValidateOffer = (
   }
 
   if (typeof rawOffer !== 'object' || Array.isArray(rawOffer)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'מבנה אובייקט ההטבה אינו תקין');
+    throw new AppError(400, 'VALIDATION_ERROR', 'offer must be an object or null');
   }
 
   const { type } = rawOffer;
   if (!['freeTrial', 'introductoryPrice'].includes(type)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'סוג הטבה לא תקין');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Offer type must be freeTrial or introductoryPrice');
   }
 
   const startDate = rawOffer.startDate
@@ -281,7 +281,7 @@ const normalizeAndValidateOffer = (
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        'durationDays חייב להיות מספר שלם חיובי'
+        'offer.durationDays must be a positive integer'
       );
     }
     endDate = new Date(startDate.getTime() + durationDays * MS_PER_DAY);
@@ -289,7 +289,7 @@ const normalizeAndValidateOffer = (
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'יש לציין endDate או durationDays עבור תקופת ההטבה'
+      'Provide either offer.endDate or offer.durationDays'
     );
   }
 
@@ -297,18 +297,18 @@ const normalizeAndValidateOffer = (
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'תאריך סיום ההטבה חייב להיות שווה או מאוחר מתאריך ההתחלה'
+      'offer.endDate must be on or after offer.startDate'
     );
   }
 
   const offerCurrency = rawOffer.currency || currency;
   if (!VALID_CURRENCIES.includes(offerCurrency)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'מטבע הטבה לא תקין');
+    throw new AppError(400, 'VALIDATION_ERROR', 'offer.currency must be ILS or USD');
   }
 
   const offerFrequency = rawOffer.frequency || frequency;
   if (!VALID_FREQUENCIES.includes(offerFrequency)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'תדירות הטבה לא תקינה');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid offer.frequency');
   }
 
   if (type === 'freeTrial') {
@@ -330,7 +330,7 @@ const normalizeAndValidateOffer = (
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'מחיר היכרות (offer.price) חייב להיות מספר אי-שלילי'
+      'offer.price must be greater than or equal to 0'
     );
   }
 
@@ -352,7 +352,7 @@ const validateInstallmentsRule = (frequency, installmentsCount) => {
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'installmentsCount חייב להיות מספר שלם גדול או שווה ל-1'
+      'installmentsCount must be an integer greater than or equal to 1'
     );
   }
 
@@ -360,7 +360,7 @@ const validateInstallmentsRule = (frequency, installmentsCount) => {
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'פריסת תשלומים חודשיים (installmentsCount > 1) נתמכת רק במנוי שנתי (yearly)'
+      'Monthly installments are only supported for yearly subscriptions'
     );
   }
 
@@ -368,7 +368,7 @@ const validateInstallmentsRule = (frequency, installmentsCount) => {
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      `פריסת תשלומים במנוי שנתי מוגבלת לעד ${MAX_YEARLY_INSTALLMENTS} תשלומים חודשיים`
+      `Yearly subscriptions can have up to ${MAX_YEARLY_INSTALLMENTS} monthly installments`
     );
   }
 };
@@ -656,7 +656,7 @@ const buildMonthlySummary = (formattedSubscriptions, now = new Date()) => {
 
 const ensureValidObjectId = (id) => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'מזהה מנוי אינו תקין');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid subscription ID');
   }
 };
 
@@ -690,18 +690,18 @@ const createSubscription = async (ownerUserId, payload, now = new Date()) => {
   } = payload;
 
   if (!VALID_CATEGORIES.includes(category)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'קטגוריה לא תקינה');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid subscription category');
   }
   if (!VALID_CURRENCIES.includes(currency)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'מטבע לא תקין');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Currency must be ILS or USD');
   }
   if (!VALID_FREQUENCIES.includes(frequency)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'תדירות חיוב לא תקינה');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid billing frequency');
   }
 
   const numericPrice = Number(price);
   if (!Number.isFinite(numericPrice) || numericPrice < 0) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'מחיר חייב להיות מספר אי-שלילי');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Price must be greater than or equal to 0');
   }
 
   const parsedInstallments = Number(installmentsCount);
@@ -747,7 +747,7 @@ const createSubscription = async (ownerUserId, payload, now = new Date()) => {
   if (Array.isArray(participantEmails) && participantEmails.length > 0) {
     const ownerUser = await userRepository.findUserById(ownerUserId);
     if (!ownerUser) {
-      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'משתמש אחראי לא נמצא');
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription owner not found');
     }
 
     const ownerEmailNormalized = ownerUser.email.trim().toLowerCase();
@@ -850,10 +850,22 @@ const getSubscriptionById = async (subscriptionId, userId, now = new Date()) => 
     subscriptionId
   );
   if (!subscription) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
   }
 
   const userIdStr = String(userId);
+
+  const isHidden = (subscription.hiddenForUserIds || []).some(
+    (id) => extractIdString(id) === userIdStr
+  );
+
+  if (isHidden) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'Subscription not found'
+    );
+  }
   const isOwner = extractIdString(subscription.ownerUserId) === userIdStr;
   const isParticipant =
     Array.isArray(subscription.participants) &&
@@ -862,7 +874,7 @@ const getSubscriptionById = async (subscriptionId, userId, now = new Date()) => 
     );
 
   if (!isOwner && !isParticipant) {
-    throw new AppError(403, 'FORBIDDEN', 'אין לך הרשאה לצפות במנוי זה');
+    throw new AppError(403, 'FORBIDDEN', 'You do not have permission to view this subscription');
   }
 
   return formatSubscriptionResponse(subscription, userId, now);
@@ -876,7 +888,7 @@ const handleSubscriptionUpdateConflict = async (subscriptionId) => {
         throw new AppError(
             404,
             'RESOURCE_NOT_FOUND',
-            'המנוי המבוקש לא נמצא'
+            'Subscription not found'
         );
     }
 
@@ -884,14 +896,14 @@ const handleSubscriptionUpdateConflict = async (subscriptionId) => {
         throw new AppError(
             400,
             'BUSINESS_RULE_VIOLATION',
-            'המנוי כבר נמצא בסטטוס מבוטל'
+            'Subscription is already canceled'
         );
     }
 
     throw new AppError(
         409,
         'CONFLICT',
-        'המנוי השתנה במהלך הפעולה'
+        'Subscription changed during the operation'
     );
 };
 
@@ -905,14 +917,14 @@ const updateSubscription = async (
 
   const existing = await subscriptionRepository.findSubscriptionById(subscriptionId);
   if (!existing) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
   }
 
   if (extractIdString(existing.ownerUserId) !== String(userId)) {
     throw new AppError(
       403,
       'NOT_SUBSCRIPTION_OWNER',
-      'רק בעל המנוי רשאי לעדכן מנוי זה'
+      'Only the subscription owner can update this subscription'
     );
   }
 
@@ -920,7 +932,7 @@ const updateSubscription = async (
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
-      'לא ניתן לערוך מנוי שבוטל'
+      'Cannot update a canceled subscription'
     );
   }
 
@@ -943,7 +955,7 @@ const updateSubscription = async (
       : existing.installmentsCount || 1;
 
   if (!VALID_FREQUENCIES.includes(effectiveFrequency)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'תדירות חיוב לא תקינה');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid billing frequency');
   }
   validateInstallmentsRule(effectiveFrequency, effectiveInstallments);
 
@@ -952,19 +964,19 @@ const updateSubscription = async (
       ? sanitizedInput.currency
       : existing.currency;
   if (!VALID_CURRENCIES.includes(effectiveCurrency)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'מטבע לא תקין');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Currency must be ILS or USD');
   }
 
   if (sanitizedInput.category !== undefined) {
     if (!VALID_CATEGORIES.includes(sanitizedInput.category)) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'קטגוריה לא תקינה');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Invalid subscription category');
     }
   }
 
   if (sanitizedInput.price !== undefined) {
     const numericPrice = Number(sanitizedInput.price);
     if (!Number.isFinite(numericPrice) || numericPrice < 0) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'מחיר חייב להיות מספר אי-שלילי');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Price must be greater than or equal to 0');
     }
     sanitizedInput.price = numericPrice;
   }
@@ -972,7 +984,7 @@ const updateSubscription = async (
   if (sanitizedInput.name !== undefined) {
     const trimmedName = String(sanitizedInput.name).trim();
     if (!trimmedName) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'שם המנוי נדרש');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Subscription name is required');
     }
     sanitizedInput.name = trimmedName;
   }
@@ -1088,7 +1100,7 @@ if (!updatedPopulated) {
     throw new AppError(
         404,
         'RESOURCE_NOT_FOUND',
-        'המנוי המבוקש לא נמצא'
+        'Subscription not found'
     );
 }
 
@@ -1107,34 +1119,48 @@ if (!updatedPopulated) {
   return formatSubscriptionResponse(updatedPopulated, userId, now);
 };
 
-const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
+const cancelSubscription = async (
+  subscriptionId,
+  userId,
+  now = new Date(),
+  { hideForOwner = false } = {}
+) => {
   ensureValidObjectId(subscriptionId);
 
   const existing = await subscriptionRepository.findSubscriptionById(subscriptionId);
   if (!existing) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
   }
 
   if (extractIdString(existing.ownerUserId) !== String(userId)) {
     throw new AppError(
       403,
       'NOT_SUBSCRIPTION_OWNER',
-      'רק בעל המנוי רשאי לבטל מנוי זה'
+      'Only the subscription owner can cancel this subscription'
     );
   }
 
   if (existing.status === 'Canceled') {
+    if (hideForOwner) {
+      const hidden =
+        await subscriptionRepository.hideCanceledSubscriptionForUser(
+          subscriptionId,
+          userId
+        );
+
+      if (!hidden) {
+        throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+      }
+
+      return { deleted: true };
+    }
+
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
-      'המנוי כבר נמצא בסטטוס מבוטל'
+      'Subscription is already canceled'
     );
   }
-
-  // await subscriptionRepository.updateSubscriptionById(subscriptionId, {
-  //   status: 'Canceled',
-  //   canceledAt: now,
-  // });
 
   const canceled = await subscriptionRepository.updateSubscriptionById(
     subscriptionId,
@@ -1143,10 +1169,27 @@ const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
       canceledAt: now,
     },
     { status: { $ne: 'Canceled' } },
-    { $pull: { participants: { invitationStatus: 'Pending' } } }
+    {
+      $pull: { participants: { invitationStatus: 'Pending' } },
+      ...(hideForOwner
+        ? { $addToSet: { hiddenForUserIds: userId } }
+        : {}),
+    }
   );
 
   if (!canceled) {
+    if (hideForOwner) {
+      const hidden =
+        await subscriptionRepository.hideCanceledSubscriptionForUser(
+          subscriptionId,
+          userId
+        );
+
+      if (hidden) {
+        return { deleted: true };
+      }
+    }
+
     await handleSubscriptionUpdateConflict(subscriptionId);
   }
 
@@ -1158,7 +1201,7 @@ const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
     throw new AppError(
       404,
       'RESOURCE_NOT_FOUND',
-      'המנוי המבוקש לא נמצא'
+      'Subscription not found'
     );
   }
 
@@ -1194,18 +1237,41 @@ const deleteSubscription = async (subscriptionId, userId) => {
 
   const existing = await subscriptionRepository.findSubscriptionById(subscriptionId);
   if (!existing) {
-    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'המנוי המבוקש לא נמצא');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+  }
+
+  if (existing.status === 'Canceled') {
+    const hidden =
+      await subscriptionRepository.hideCanceledSubscriptionForUser(
+        subscriptionId,
+        userId
+      );
+
+    if (!hidden) {
+      throw new AppError(
+        403,
+        'FORBIDDEN',
+        'You do not have permission to delete this subscription'
+      );
+    }
+
+    return { deleted: true };
   }
 
   if (extractIdString(existing.ownerUserId) !== String(userId)) {
     throw new AppError(
       403,
       'NOT_SUBSCRIPTION_OWNER',
-      'רק בעל המנוי רשאי למחוק מנוי זה'
+      'Only the subscription owner can delete this subscription'
     );
   }
 
-  await subscriptionRepository.deleteSubscriptionById(subscriptionId);
+  await cancelSubscription(
+    subscriptionId,
+    userId,
+    new Date(),
+    { hideForOwner: true }
+  );
   return { deleted: true };
 };
 

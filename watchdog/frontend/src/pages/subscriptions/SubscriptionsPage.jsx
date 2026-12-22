@@ -82,6 +82,7 @@ export default function SubscriptionsPage() {
     // Cancel & Delete confirmation dialogs
     const [subscriptionToCancel, setSubscriptionToCancel] = useState(null);
     const [subscriptionToDelete, setSubscriptionToDelete] = useState(null);
+    const [isLeaveAction, setIsLeaveAction] = useState(false);
     const [isMutating, setIsMutating] = useState(false);
 
     const mutationLockRef = useRef(false);
@@ -274,8 +275,23 @@ export default function SubscriptionsPage() {
         setActionBanner('');
 
         try {
-            await subscriptionsApi.deleteSubscription(subscriptionToDelete._id);
-            setActionBanner(`Permanently deleted "${subscriptionToDelete.name}".`);
+            if (!isLeaveAction) {
+                await subscriptionsApi.deleteSubscription(subscriptionToDelete._id);
+            } else {
+                const userId = user?._id ?? user?.id;
+
+                if (!userId) {
+                    throw new Error('Current user is unavailable.');
+                }
+
+                await subscriptionsApi.removeParticipant(
+                    subscriptionToDelete._id,
+                    userId
+                );
+            }
+            setActionBanner(
+                `Removed "${subscriptionToDelete.name}" from your subscriptions.`
+            );
             setSubscriptionToDelete(null);
             await fetchSubscriptions({ silent: true });
         } catch (err) {
@@ -327,6 +343,8 @@ export default function SubscriptionsPage() {
                         />
 
                         <SubscriptionTable
+                            searchQuery={searchQuery}
+                            onSearchChange={setSearchQuery}
                             subscriptions={filteredSubscriptions}
                             allSubscriptions={subscriptions}
                             summary={summary}
@@ -342,7 +360,16 @@ export default function SubscriptionsPage() {
                             onViewDetails={openDetailsModal}
                             onEdit={openEditModal}
                             onRequestCancel={setSubscriptionToCancel}
-                            onRequestDelete={setSubscriptionToDelete}
+                            onRequestLeave={(sub) => {
+                                setActionError('');
+                                setIsLeaveAction(true);
+                                setSubscriptionToDelete(sub);
+                            }}
+                            onRequestDelete={(sub) => {
+                                setActionError('');
+                                setIsLeaveAction(false);
+                                setSubscriptionToDelete(sub);
+                            }}
                             isMutating={isMutating}
                         >
                             <details className="dashboard-advanced-filters">
@@ -465,7 +492,7 @@ export default function SubscriptionsPage() {
                 </p>
             </ConfirmationModal>
 
-            {/* Permanent Deletion Confirmation Modal */}
+            {/* Deletion Confirmation Modal */}
             <ConfirmationModal
                 isOpen={subscriptionToDelete !== null}
                 onClose={() => {
@@ -475,16 +502,28 @@ export default function SubscriptionsPage() {
                     }
                 }}
                 onConfirm={handleConfirmDelete}
-                title="Permanently Delete Subscription"
+                title={isLeaveAction ? "Leave & Delete Subscription" : "Delete Subscription"}
                 cancelLabel="Keep Subscription"
-                confirmLabel="Yes, Delete Permanently"
-                pendingLabel="Deleting..."
+                confirmLabel={isLeaveAction ? "Leave & Delete" : "Delete"}
+                pendingLabel={isLeaveAction ? "Leaving..." : "Deleting..."}
                 isPending={isMutating}
             >
                 {actionError && <Error message={actionError} />}
                 <p>
-                    This action cannot be undone. Are you sure you want to permanently delete{' '}
-                    <strong>{subscriptionToDelete?.name}</strong> from WatchDog?
+                    {isLeaveAction ? "Leave and remove" : "Remove"}{' '}
+                    <strong>{subscriptionToDelete?.name}</strong>{' '}
+                    from your subscriptions?
+                    {isLeaveAction && (
+                        <> Your membership will end and the remaining participants' shares will be recalculated.</>
+                    )}
+                    {subscriptionToDelete?.status === 'Canceled' && (
+                        <> This will only remove the subscription from your list.</>
+                    )}
+                    {subscriptionToDelete?.isOwner &&
+                        subscriptionToDelete?.isShared &&
+                        subscriptionToDelete?.status !== 'Canceled' && (
+                            <> The subscription will be canceled for all participants and removed from your list. Other participants will be notified.</>
+                        )}
                 </p>
             </ConfirmationModal>
         </div>

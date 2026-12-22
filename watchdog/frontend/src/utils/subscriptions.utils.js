@@ -101,6 +101,48 @@ const getValidTimestamp = (value) => {
     return Number.isFinite(timestamp) ? timestamp : null;
 };
 
+export const getNextChargeDate = (sub) => {
+    if (sub.status === 'Canceled') {
+        return null;
+    }
+
+    if (getValidTimestamp(sub.nextInstallmentDate) !== null) {
+        return sub.nextInstallmentDate;
+    }
+
+    return getValidTimestamp(sub.nextBillingDate) !== null
+        ? sub.nextBillingDate
+        : null;
+};
+
+export const getNextChargeAmount = (sub) => {
+    if (sub.status === 'Canceled' || sub.status === 'Trial') {
+        return 0;
+    }
+
+    const amount = Number(
+        sub.isShared ? sub.personalShare : sub.totalActivePrice
+    );
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+        return 0;
+    }
+
+    const count = Number(sub.installmentsCount);
+
+    if (
+        sub.frequency === 'yearly' &&
+        !sub.offer &&
+        Number.isInteger(count) &&
+        count >= 2 &&
+        count <= 12
+    ) {
+        return amount / count;
+    }
+
+    return amount;
+};
+
 export const filterAndSortSubscriptions = (
     subscriptions,
     {
@@ -133,6 +175,8 @@ export const filterAndSortSubscriptions = (
                 sub.category,
                 sub.nextBillingDate,
                 sub.offer?.endDate,
+                getNextChargeDate(sub),
+                formatDate(getNextChargeDate(sub)),
                 formatDate(sub.nextBillingDate),
                 formatDate(sub.offer?.endDate)
             ];
@@ -179,10 +223,8 @@ export const filterAndSortSubscriptions = (
 
         // Sort by the next installment when available, otherwise by the billing date.
         // Missing or invalid dates always appear last.
-        const dateA = getValidTimestamp(a.nextInstallmentDate) ??
-            getValidTimestamp(a.nextBillingDate);
-        const dateB = getValidTimestamp(b.nextInstallmentDate) ??
-            getValidTimestamp(b.nextBillingDate);
+        const dateA = getValidTimestamp(getNextChargeDate(a));
+        const dateB = getValidTimestamp(getNextChargeDate(b));
 
         if (dateA === null && dateB === null) {
             return 0;

@@ -422,11 +422,11 @@ const createMockError = (status, code, message) => ({
 
 const toValidDate = (value, fieldName = 'date') => {
     if (value === null || value === undefined || value === '') {
-        throw createMockError(400, 'VALIDATION_ERROR', `Invalid date in field ${fieldName}`);
+        throw createMockError(400, 'VALIDATION_ERROR', `Invalid date for ${fieldName}`);
     }
     const parsed = value instanceof Date ? new Date(value.getTime()) : new Date(value);
     if (Number.isNaN(parsed.getTime())) {
-        throw createMockError(400, 'VALIDATION_ERROR', `Invalid date in field ${fieldName}`);
+        throw createMockError(400, 'VALIDATION_ERROR', `Invalid date for ${fieldName}`);
     }
     return parsed;
 };
@@ -727,12 +727,12 @@ const normalizeMockOffer = (offer, { originalBillingDate, currency, frequency })
     }
 
     if (typeof offer !== 'object' || Array.isArray(offer)) {
-        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer object structure');
+        throw createMockError(400, 'VALIDATION_ERROR', 'offer must be an object or null');
     }
 
     const { type } = offer;
     if (!['freeTrial', 'introductoryPrice'].includes(type)) {
-        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer type');
+        throw createMockError(400, 'VALIDATION_ERROR', 'Offer type must be freeTrial or introductoryPrice');
     }
 
     const startDateObj =
@@ -749,7 +749,7 @@ const normalizeMockOffer = (offer, { originalBillingDate, currency, frequency })
             throw createMockError(
                 400,
                 'VALIDATION_ERROR',
-                'durationDays must be a positive integer'
+                'offer.durationDays must be a positive integer'
             );
         }
         endDateObj = new Date(startDateObj.getTime() + durationDays * MS_PER_DAY);
@@ -757,7 +757,7 @@ const normalizeMockOffer = (offer, { originalBillingDate, currency, frequency })
         throw createMockError(
             400,
             'VALIDATION_ERROR',
-            'Offer must include either endDate or durationDays'
+            'Provide either offer.endDate or offer.durationDays'
         );
     }
 
@@ -765,18 +765,18 @@ const normalizeMockOffer = (offer, { originalBillingDate, currency, frequency })
         throw createMockError(
             400,
             'VALIDATION_ERROR',
-            'Offer end date must be on or after start date'
+            'offer.endDate must be on or after offer.startDate'
         );
     }
 
     const offerCurrency = offer.currency || currency;
     if (!VALID_CURRENCIES.includes(offerCurrency)) {
-        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer currency');
+        throw createMockError(400, 'VALIDATION_ERROR', 'offer.currency must be ILS or USD');
     }
 
     const offerFrequency = offer.frequency || frequency;
     if (!VALID_FREQUENCIES.includes(offerFrequency)) {
-        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer frequency');
+        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid offer.frequency');
     }
 
     const startDate = startDateObj.toISOString();
@@ -801,7 +801,7 @@ const normalizeMockOffer = (offer, { originalBillingDate, currency, frequency })
         throw createMockError(
             400,
             'VALIDATION_ERROR',
-            'Introductory offer price must be a non-negative number'
+            'offer.price must be greater than or equal to 0'
         );
     }
 
@@ -905,12 +905,12 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
     const rawPrice = payload.price ?? existing?.price;
     const price = Number(rawPrice);
     if (rawPrice === null || rawPrice === undefined || !Number.isFinite(price) || price < 0) {
-        throw createMockError(400, 'VALIDATION_ERROR', 'Price must be non-negative');
+        throw createMockError(400, 'VALIDATION_ERROR', 'Price must be greater than or equal to 0');
     }
 
     const currency = payload.currency ?? existing?.currency ?? 'ILS';
     if (!VALID_CURRENCIES.includes(currency)) {
-        throw createMockError(400, 'VALIDATION_ERROR', 'Invalid currency');
+        throw createMockError(400, 'VALIDATION_ERROR', 'Currency must be ILS or USD');
     }
 
     const frequency = payload.frequency ?? existing?.frequency ?? 'monthly';
@@ -922,20 +922,20 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
         payload.installmentsCount ?? existing?.installmentsCount ?? 1
     );
     if (!Number.isInteger(installmentsCount) || installmentsCount < 1) {
-        throw createMockError(400, 'VALIDATION_ERROR', 'installmentsCount must be >= 1');
+        throw createMockError(400, 'VALIDATION_ERROR', 'installmentsCount must be an integer greater than or equal to 1');
     }
     if (installmentsCount > 1 && frequency !== 'yearly') {
         throw createMockError(
             400,
             'VALIDATION_ERROR',
-            'Installments are supported only for yearly subscriptions'
+            'Monthly installments are only supported for yearly subscriptions'
         );
     }
     if (frequency === 'yearly' && installmentsCount > MAX_YEARLY_INSTALLMENTS) {
         throw createMockError(
             400,
             'VALIDATION_ERROR',
-            'Yearly installments cannot exceed 12'
+            `Yearly subscriptions can have up to ${MAX_YEARLY_INSTALLMENTS} monthly installments`
         );
     }
 
@@ -1080,7 +1080,7 @@ const addMockParticipants = (id, emails) => {
         throw createMockError(
             400,
             'VALIDATION_ERROR',
-            'Valid participant emails are required'
+            'Provide at least one valid email address'
         );
     }
 
@@ -1102,7 +1102,7 @@ const addMockParticipants = (id, emails) => {
         throw createMockError(
             403,
             'NOT_SUBSCRIPTION_OWNER',
-            'Only the owner can invite participants'
+            'Only the subscription owner can invite participants'
         );
     }
 
@@ -1110,7 +1110,7 @@ const addMockParticipants = (id, emails) => {
         throw createMockError(
             400,
             'BUSINESS_RULE_VIOLATION',
-            'Cannot invite participants to a canceled subscription'
+            'Cannot add participants to a canceled subscription'
         );
     }
 
@@ -1130,7 +1130,7 @@ const addMockParticipants = (id, emails) => {
         throw createMockError(
             409,
             'PARTICIPANT_ALREADY_EXISTS',
-            'Participant already exists'
+            'One of the participants is already in the subscription'
         );
     }
 
@@ -1169,7 +1169,7 @@ const addMockParticipants = (id, emails) => {
 
     return {
         success: true,
-        message: 'Participants invited successfully',
+        message: 'Invitations sent successfully',
         data: {
             subscriptionId: updated._id,
             totalActivePrice: updated.totalActivePrice,
@@ -1205,7 +1205,7 @@ const removeMockParticipant = (id, identifier) => {
         throw createMockError(
             404,
             'RESOURCE_NOT_FOUND',
-            'Participant not found'
+            'Participant not found in this subscription'
         );
     }
 
@@ -1213,7 +1213,7 @@ const removeMockParticipant = (id, identifier) => {
         throw createMockError(
             403,
             'FORBIDDEN',
-            'Participants can only remove themselves'
+            'You do not have permission to remove this participant'
         );
     }
 
@@ -1221,7 +1221,7 @@ const removeMockParticipant = (id, identifier) => {
         throw createMockError(
             422,
             'OWNER_CANNOT_LEAVE',
-            'The subscription owner cannot leave'
+            'The subscription owner cannot leave; cancel or delete the subscription instead'
         );
     }
 
@@ -1258,7 +1258,7 @@ const respondToMockInvitation = (id, action) => {
         throw createMockError(
             400,
             'VALIDATION_ERROR',
-            'Invitation action must be accept or decline'
+            'Action must be accept or decline'
         );
     }
 
@@ -1284,7 +1284,7 @@ const respondToMockInvitation = (id, action) => {
         throw createMockError(
             403,
             'FORBIDDEN',
-            'You are not invited to this subscription'
+            'You are not an invited participant in this subscription'
         );
     }
 
@@ -1292,7 +1292,7 @@ const respondToMockInvitation = (id, action) => {
         throw createMockError(
             422,
             'OWNER_CANNOT_LEAVE',
-            'The subscription owner cannot leave'
+            'The subscription owner cannot decline or leave their own subscription'
         );
     }
 
@@ -1300,7 +1300,7 @@ const respondToMockInvitation = (id, action) => {
         throw createMockError(
             400,
             'BUSINESS_RULE_VIOLATION',
-            'Invitation is not pending'
+            'This invitation has already been accepted'
         );
     }
 
@@ -1312,7 +1312,7 @@ const respondToMockInvitation = (id, action) => {
 
         return {
             ...response,
-            message: 'Invitation declined successfully'
+            message: 'Invitation declined. You have been removed from the subscription.'
         };
     }
 
@@ -1380,7 +1380,7 @@ const updateMockPaymentStatus = (id, paymentStatus) => {
         throw createMockError(
             403,
             'FORBIDDEN',
-            'Only accepted participants can update payment status'
+            'Only participants who have accepted the invitation can update their payment status'
         );
     }
 
@@ -1428,7 +1428,7 @@ const subscriptionHandlers = {
                 throw createMockError(
                     500,
                     'INTERNAL_SERVER_ERROR',
-                    'Simulated server error loading subscriptions'
+                    'An unexpected server error occurred'
                 );
             }
             if (state === 'empty') {
@@ -1492,7 +1492,7 @@ const subscriptionHandlers = {
                 throw createMockError(
                     403,
                     'FORBIDDEN',
-                    'You do not have access to this subscription'
+                    'You do not have permission to view this subscription'
                 );
             }
 
@@ -1502,7 +1502,7 @@ const subscriptionHandlers = {
             };
         }
 
-        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock endpoint not found');
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Route not found');
     },
 
     async post(url, payload) {
@@ -1528,7 +1528,7 @@ const subscriptionHandlers = {
             };
         }
 
-        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock POST endpoint not found');
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Route not found');
     },
 
     async put(url, payload) {
@@ -1544,14 +1544,14 @@ const subscriptionHandlers = {
                 throw createMockError(
                     403,
                     'NOT_SUBSCRIPTION_OWNER',
-                    'Only the subscription owner can edit this subscription'
+                    'Only the subscription owner can update this subscription'
                 );
             }
             if (subscriptionsStore[idx].status === 'Canceled') {
                 throw createMockError(
                     400,
                     'BUSINESS_RULE_VIOLATION',
-                    'Cannot edit a canceled subscription'
+                    'Cannot update a canceled subscription'
                 );
             }
             const updated = buildMockSubscriptionRecord(payload || {}, subscriptionsStore[idx]);
@@ -1562,7 +1562,7 @@ const subscriptionHandlers = {
             };
         }
 
-        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock PUT endpoint not found');
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Route not found');
     },
 
     async patch(url, payload) {
@@ -1623,7 +1623,7 @@ const subscriptionHandlers = {
             };
         }
 
-        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock PATCH endpoint not found');
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Route not found');
     },
 
     async delete(url) {
@@ -1656,11 +1656,11 @@ const subscriptionHandlers = {
             subscriptionsStore.splice(idx, 1);
             return {
                 success: true,
-                message: 'המנוי נמחק בהצלחה'
+                message: 'Subscription deleted successfully'
             };
         }
 
-        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Mock DELETE endpoint not found');
+        throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Route not found');
     }
 };
 
@@ -1676,19 +1676,19 @@ const mockClient = {
         const requireAuth = () => {
             const token = localStorage.getItem(TOKEN_STORAGE_KEY);
             if (!token) {
-                throw createApiError(401, 'UNAUTHORIZED', 'נדרש טוקן אימות');
+                throw createApiError(401, 'UNAUTHORIZED', 'Authentication token is required');
             }
         };
 
         // --- Auth routes ---
         if (method === 'POST' && url === '/auth/login') {
             if (!body.email || !body.password) {
-                throw createApiError(400, 'VALIDATION_ERROR', 'נא להזין אימייל וסיסמה', [
+                throw createApiError(400, 'VALIDATION_ERROR', 'Invalid input data', [
                     { field: 'email', message: 'Email and password are required' },
                 ]);
             }
             if (body.password === 'wrongpassword') {
-                throw createApiError(401, 'INVALID_CREDENTIALS', 'אימייל או סיסמה שגויים');
+                throw createApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
             }
             const user = { ...getEffectiveMockUser(), email: body.email };
             saveMockUser(user);
@@ -1701,13 +1701,13 @@ const mockClient = {
 
         if (method === 'POST' && url === '/auth/register') {
             if (body.email === 'taken@example.com') {
-                throw createApiError(409, 'EMAIL_ALREADY_EXISTS', 'כתובת האימייל כבר קיימת במערכת', [
-                    { field: 'email', message: 'Email already exists' },
+                throw createApiError(409, 'EMAIL_ALREADY_EXISTS', 'This email address is already registered', [
+                    { field: 'email', message: 'This email address is already registered' },
                 ]);
             }
             const user = {
                 ...clone(mockUserResponse.data.user),
-                name: body.name || 'משתמש חדש',
+                name: body.name || 'New user',
                 email: body.email || 'user@example.com',
                 pendingEmail: null,
             };
@@ -1723,7 +1723,7 @@ const mockClient = {
             return {
                 success: true,
                 data: {
-                    message: 'אם קיים חשבון המשויך לכתובת שהוזנה, נשלח אליו קישור לאיפוס סיסמה.',
+                    message: 'If the email exists, a password reset link has been sent',
                 },
                 meta: {},
             };
@@ -1731,11 +1731,11 @@ const mockClient = {
 
         if (method === 'POST' && url === '/auth/reset-password') {
             if (!body.token || body.token === 'invalid-token') {
-                throw createApiError(400, 'INVALID_OR_EXPIRED_TOKEN', 'הקישור לאיפוס הסיסמה אינו תקין או שפג תוקפו');
+                throw createApiError(400, 'INVALID_OR_EXPIRED_TOKEN', 'The password reset link is invalid or has expired');
             }
             return {
                 success: true,
-                data: { message: 'הסיסמה אופסה בהצלחה' },
+                data: { message: 'Password reset successfully' },
                 meta: {},
             };
         }
@@ -1772,11 +1772,11 @@ const mockClient = {
         if (method === 'PATCH' && url === '/users/me/password') {
             requireAuth();
             if (body.currentPassword === 'wrongpassword') {
-                throw createApiError(401, 'INVALID_CREDENTIALS', 'הסיסמה הנוכחית שגויה');
+                throw createApiError(401, 'INVALID_CREDENTIALS', 'The current password is incorrect');
             }
             return {
                 success: true,
-                data: { message: 'הסיסמה עודכנה בהצלחה' },
+                data: { message: 'Password updated successfully' },
                 meta: {},
             };
         }
@@ -1784,10 +1784,10 @@ const mockClient = {
         if (method === 'POST' && url === '/users/me/email-change') {
             requireAuth();
             if (body.currentPassword === 'wrongpassword') {
-                throw createApiError(401, 'INVALID_CREDENTIALS', 'הסיסמה הנוכחית שגויה');
+                throw createApiError(401, 'INVALID_CREDENTIALS', 'The current password is incorrect');
             }
             if (body.newEmail === 'taken@example.com') {
-                throw createApiError(409, 'EMAIL_ALREADY_EXISTS', 'כתובת האימייל החדשה כבר בשימוש');
+                throw createApiError(409, 'EMAIL_ALREADY_EXISTS', 'This email address is already registered');
             }
             const current = getEffectiveMockUser();
             const updated = { ...current, pendingEmail: body.newEmail };
@@ -1801,7 +1801,7 @@ const mockClient = {
 
         if (method === 'POST' && url === '/users/verify-email-change') {
             if (!body.token || body.token === 'invalid-token') {
-                throw createApiError(400, 'INVALID_OR_EXPIRED_TOKEN', 'קישור האימות אינו תקין או שפג תוקפו');
+                throw createApiError(400, 'INVALID_OR_EXPIRED_TOKEN', 'The email verification link is invalid or has expired');
             }
             const current = getEffectiveMockUser();
             const nextEmail = current.pendingEmail || 'verified@example.com';
@@ -1836,7 +1836,7 @@ const mockClient = {
         if (method === 'GET' && url === '/products') {
             const simState = getSimulatedProdState();
             if (simState === 'error') {
-                throw createApiError(500, 'INTERNAL_SERVER_ERROR', 'אירעה שגיאה בטעינת רשימת המוצרים (הדמיית שרת)');
+                throw createApiError(500, 'INTERNAL_SERVER_ERROR', 'An unexpected server error occurred');
             }
             if (simState === 'empty') {
                 return {
@@ -2141,7 +2141,7 @@ const mockClient = {
             store.splice(index, 1);
             return {
                 success: true,
-                message: 'ההתראה נמחקה',
+                message: 'Notification deleted',
             };
         }
 
@@ -2151,14 +2151,14 @@ const mockClient = {
             store.splice(0, store.length);
             return {
                 success: true,
-                message: 'כל ההתראות נמחקו',
+                message: 'All notifications deleted',
                 data: {
                     deletedCount,
                 },
             };
         }
 
-        throw createApiError(404, 'RESOURCE_NOT_FOUND', `הנתיב ${method} ${url} לא נמצא`);
+        throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Route not found');
     },
 
     get(url, config = {}) {

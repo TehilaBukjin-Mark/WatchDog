@@ -84,12 +84,39 @@ const authService = {
 
     // Link pending shared subscription invitations without changing their status.
     try {
+      const userId = newUser._id.toString();
+
       await subscriptionRepository.linkPendingInvitationsByEmail(
         normalizedEmail,
-        newUser._id.toString()
+        userId
       );
-    } catch (_linkErr) {
-      // A temporary invitation linking failure should not prevent registration.
+
+      const pendingSubscriptions =
+        await subscriptionRepository.findPendingInvitationsByUserId(userId);
+
+      const { notifyParticipantsSafely } =
+        require('../../services-shared/shared-notification.service');
+
+      for (const subscription of pendingSubscriptions) {
+        const participants = subscription.participants.filter(
+          (participant) =>
+            String(participant.userId) === userId &&
+            participant.invitationStatus === 'Pending'
+        );
+
+        await notifyParticipantsSafely({
+          subscriptionId: String(subscription._id),
+          participants,
+          invitationStatuses: ['Pending'],
+          type: 'SharedInvite',
+          title: 'Shared subscription invitation',
+          message: `You have been invited to join the shared subscription ${subscription.name}.`,
+          eventTimestamp: `registration:${userId}`,
+        });
+      }
+    } catch (invitationError) {
+      // Invitation processing failures should not prevent registration.
+      console.error('Failed to process pending invitations', invitationError);
     }
 
     const token = generateAccessToken(newUser._id);
@@ -170,7 +197,7 @@ const authService = {
 
     // Return the same response to prevent email enumeration.
     return {
-      message: 'If the email address is registered, a password reset link will be sent to it',
+      message: 'If the email exists, a password reset link has been sent',
     };
   },
 

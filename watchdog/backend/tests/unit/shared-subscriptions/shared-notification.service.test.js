@@ -1,4 +1,4 @@
-﻿const { describe, it } = require('node:test');
+const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const emailService = require(
   '../../../src/services-shared/email.service'
@@ -118,6 +118,14 @@ describe('Shared Notification Service', () => {
     assert.equal(
       emailMock.mock.calls[0].arguments[0].to,
       'unknown@example.com'
+    );
+
+    const env = require('../../../src/config/env');
+    const registrationUrl =
+      `${env.clientUrl.replace(/\/+$/, '')}/register`;
+
+    assert.ok(
+      emailMock.mock.calls[0].arguments[0].text.includes(registrationUrl)
     );
   });
 

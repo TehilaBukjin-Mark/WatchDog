@@ -8,16 +8,18 @@ import {
     Gamepad2,
     Newspaper,
     CreditCard,
-    MoreHorizontal,
+
     Users
 } from 'lucide-react';
 
 import {
     formatCurrency,
     formatDate,
+    getNextChargeDate,
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
 import SubscriptionFilters from './SubscriptionFilters.jsx';
+import SubscriptionActionsMenu from './SubscriptionActionsMenu.jsx';
 
 const categoryIcons = {
     Streaming: Play,
@@ -33,6 +35,8 @@ const categoryIcons = {
 export default function SubscriptionTable({
     subscriptions,
     allSubscriptions,
+    searchQuery,
+    onSearchChange,
     summary,
     statusFilter,
     onStatusChange,
@@ -44,9 +48,11 @@ export default function SubscriptionTable({
     onViewDetails,
     onEdit,
     onRequestCancel,
+    onRequestLeave,
     onRequestDelete,
     isMutating
 }) {
+
     return (
         <section className="dashboard-table-card">
             <div className="dashboard-table-heading">
@@ -62,6 +68,8 @@ export default function SubscriptionTable({
             </div>
 
             <SubscriptionFilters
+                searchQuery={searchQuery}
+                onSearchChange={onSearchChange}
                 subscriptions={allSubscriptions}
                 status={statusFilter}
                 onStatusChange={onStatusChange}
@@ -80,7 +88,7 @@ export default function SubscriptionTable({
                             <th>Status</th>
                             <th>Billing</th>
                             <th>Next charge</th>
-                            <th>Price</th>
+                            <th>Expected this month</th>
                             <th aria-label="Actions" />
                         </tr>
                     </thead>
@@ -112,8 +120,6 @@ export default function SubscriptionTable({
                                 categoryIcons[sub.category] || CreditCard;
 
                             const canceled = sub.status === 'Canceled';
-                            const currency =
-                                sub.offer?.currency || sub.currency;
 
                             return (
                                 <tr
@@ -177,15 +183,13 @@ export default function SubscriptionTable({
                                     <td>
                                         {canceled
                                             ? '—'
-                                            : formatDate(sub.nextBillingDate)}
+                                            : formatDate(getNextChargeDate(sub))}
                                     </td>
 
                                     <td className="dashboard-table-price">
                                         {formatCurrency(
-                                            sub.isShared
-                                                ? sub.personalShare
-                                                : sub.totalActivePrice,
-                                            currency
+                                            canceled ? 0 : sub.currentMonthExpectedILS,
+                                            'ILS'
                                         )}
 
                                         {sub.isShared && (
@@ -196,14 +200,10 @@ export default function SubscriptionTable({
                                     </td>
 
                                     <td>
-                                        <details className="dashboard-row-actions">
-                                            <summary
-                                                aria-label={`Actions for ${sub.name}`}
-                                            >
-                                                <MoreHorizontal size={19} />
-                                            </summary>
-
-                                            <div className="dashboard-row-menu">
+                                        <SubscriptionActionsMenu
+                                            name={sub.name}
+                                            disabled={isMutating}
+                                        >
                                                 <button
                                                     type="button"
                                                     disabled={isMutating}
@@ -232,7 +232,18 @@ export default function SubscriptionTable({
                                                     </>
                                                 )}
 
-                                                {sub.isOwner && (
+                                                {!sub.isOwner && !canceled && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={isMutating}
+                                                        className="dashboard-delete"
+                                                        onClick={() => onRequestLeave(sub)}
+                                                    >
+                                                        Leave &amp; Delete
+                                                    </button>
+                                                )}
+
+                                                {(sub.isOwner || canceled) && (
                                                     <button
                                                         type="button"
                                                         className="dashboard-delete"
@@ -242,8 +253,7 @@ export default function SubscriptionTable({
                                                         Delete
                                                     </button>
                                                 )}
-                                            </div>
-                                        </details>
+                                            </SubscriptionActionsMenu>
                                     </td>
                                 </tr>
                             );

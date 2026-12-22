@@ -162,6 +162,8 @@ export default function ProductFormModal({
 
         if (!form.purchaseDate) {
             errors.purchaseDate = 'Please select a purchase date';
+        } else if (form.purchaseDate > new Date().toISOString().slice(0, 10)) {
+            errors.purchaseDate = 'Purchase date cannot be in the future';
         }
 
         if (form.warrantyMode === 'endDate') {
@@ -248,7 +250,7 @@ export default function ProductFormModal({
                 </div>
 
                 {/* Form */}
-                <form onSubmit={handleSubmit} className="wd-form-body">
+                <form noValidate onSubmit={handleSubmit} className="wd-form-body">
                     <div className="wd-form-grid">
                         {/* Name */}
                         <div className="wd-form-full">
@@ -279,6 +281,7 @@ export default function ProductFormModal({
                             <input
                                 type="date"
                                 value={form.purchaseDate}
+                                max={new Date().toISOString().slice(0, 10)}
                                 onChange={(e) => handleChange('purchaseDate', e.target.value)}
                                 className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all ${
                                     fieldErrors.purchaseDate

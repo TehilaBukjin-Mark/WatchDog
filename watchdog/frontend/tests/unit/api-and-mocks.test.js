@@ -109,8 +109,34 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
 
     await assert.rejects(
       () => mockClient.get('/unknown-endpoint'),
-      (err) => err.success === false && err.error.code === 'RESOURCE_NOT_FOUND'
+      (err) => err.success === false && err.error.code === 'RESOURCE_NOT_FOUND' &&
+        err.error.message === 'Route not found'
     );
+  });
+
+  it('uses backend wording for mock authentication errors and password reset', async () => {
+    await assert.rejects(
+      () => mockClient.get('/users/me'),
+      { status: 401, error: {
+        code: 'UNAUTHORIZED',
+        message: 'Authentication token is required',
+        details: [],
+      } }
+    );
+    await assert.rejects(
+      () => mockClient.post('/auth/login', {}),
+      { status: 400, error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid input data',
+        details: [{ field: 'email', message: 'Email and password are required' }],
+      } }
+    );
+
+    const resetRequest = await mockClient.post('/auth/forgot-password', { email: 'user@example.com' });
+    assert.equal(resetRequest.data.message, 'If the email exists, a password reset link has been sent');
+
+    const reset = await mockClient.post('/auth/reset-password', { token: 'mock-reset-token' });
+    assert.equal(reset.data.message, 'Password reset successfully');
   });
 
   it('switches client.js between mockClient and apiClient based on DEV and VITE_USE_MOCK_API', async () => {
