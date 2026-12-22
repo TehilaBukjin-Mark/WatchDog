@@ -1,0 +1,699 @@
+import { test, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+const password = 'WatchDogTest!2026';
+const apiOrigin = 'http://localhost:5002';
+const browserErrors = new WeakMap();
+
+function account(name = 'QA Owner') {
+    return {
+        name,
+        email: `qa-${randomUUID()}@example.com`,
+        password
+    };
+}
+
+async function protect(page) {
+    const errors = [];
+    browserErrors.set(page, errors);
+
+    page.on('pageerror', error => errors.push(error.message));
+
+    await page.route('**/*', async route => {
+        const request = route.request();
+
+        if (
+            ['xhr', 'fetch'].includes(request.resourceType()) &&
+            new URL(request.url()).origin !== apiOrigin
+        ) {
+            errors.push(`Unexpected API destination: ${request.url()}`);
+            await route.abort();
+            return;
+        }
+
+        await route.continue();
+    });
+}
+
+function apiResponse(page, method, suffix) {
+    return page.waitForResponse(response =>
+        new URL(response.url()).origin === apiOrigin &&
+        new URL(response.url()).pathname.endsWith(suffix) &&
+        response.request().method() === method
+    );
+}
+
+async function register(page, user) {
+    await page.goto('/register');
+
+    await page.locator('#register-name').fill(user.name);
+    await page.locator('#register-email').fill(user.email);
+    await page.locator('#register-password').fill(user.password);
+    await page.locator('#register-confirm-password').fill(user.password);
+
+    const responsePromise = apiResponse(page, 'POST', '/auth/register');
+
+    await page.getByRole('button', { name: 'Register', exact: true }).click();
+
+    expect((await responsePromise).ok()).toBeTruthy();
+
+    await expect(page).toHaveURL(/\/subscriptions/);
+    await expect(page.getByRole('heading', {
+        name: 'All subscriptions'
+    })).toBeVisible();
+}
+
+async function localDate(page, offset = 0) {
+    return page.evaluate(days => {
+        const date = new Date();
+        date.setDate(date.getDate() + days);
+
+        return new Date(
+            date.getTime() - date.getTimezoneOffset() * 60000
+        ).toISOString().slice(0, 10);
+    }, offset);
+}
+
+function row(page, name) {
+    return page.locator('.dashboard-table tbody tr').filter({
+        has: page.getByText(name, { exact: true })
+    });
+}
+
+async function openAdd(page) {
+    await page.goto('/subscriptions?add=1');
+
+    const dialog = page.getByRole('dialog', {
+        name: 'Add New Subscription'
+    });
+
+    await expect(dialog).toBeVisible();
+    return dialog;
+}
+
+async function fillForm(page, dialog, name, price = '12', frequency = 'weekly') {
+    await dialog.locator('#sub-name').fill(name);
+    await dialog.locator('#sub-price').fill(price);
+    await dialog.locator('#sub-currency').selectOption('USD');
+    await dialog.locator('#sub-frequency').selectOption(frequency);
+    await dialog.locator('#sub-billing-date').fill(await localDate(page));
+}
+
+async function submitCreate(page, dialog, name) {
+    await dialog.getByRole('button', {
+        name: 'Create Subscription',
+        exact: true
+    }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(row(page, name)).toBeVisible();
+}
+
+async function createSubscription(page, name, price = '12') {
+    const dialog = await openAdd(page);
+    await fillForm(page, dialog, name, price);
+    await submitCreate(page, dialog, name);
+}
+
+async function details(page, name) {
+    await row(page, name).locator('.dashboard-service').click();
+
+    const dialog = page.getByRole('dialog', {
+        name,
+        exact: true
+    });
+
+    await expect(dialog).toBeVisible();
+    return dialog;
+}
+
+async function action(page, name, actionName) {
+    await row(page, name)
+        .locator('td').last()
+        .locator('button, summary').first()
+        .click();
+
+    await page.getByRole('button', {
+        name: actionName,
+        exact: true
+    }).click();
+}
+
+async function clickOutside(page) {
+    await page.locator('.modal-overlay').last().click({
+        position: { x: 2, y: 2 }
+    });
+}
+
+async function invite(page, dialog, email) {
+    await dialog.locator('#participant-email').fill(email);
+
+    const responsePromise = apiResponse(page, 'POST', '/participants');
+
+    await dialog.getByRole('button', {
+        name: 'Send Invitation'
+    }).click();
+
+    return responsePromise;
+}
+
+test.describe('WatchDog UI regression', () => {
+    test.beforeEach(async ({ page }) => {
+        await protect(page);
+        await register(page, account());
+    });
+
+    test.afterEach(async ({ page }) => {
+        expect(browserErrors.get(page) || []).toEqual([]);
+    });
+
+    test('Profile menu: name, outside click, Escape, navigation and logout', async ({ page }) => {
+        const avatar = page.getByLabel('Account menu');
+        const menu = page.locator('.dashboard-account-menu');
+
+        await avatar.click();
+        await expect(menu.getByText('QA Owner', { exact: true })).toBeVisible();
+
+        await page.getByRole('heading', { name: 'All subscriptions' }).click();
+        await expect(menu).toBeHidden();
+
+        await avatar.click();
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+
+        await avatar.click();
+        await menu.getByRole('link', { name: 'My profile' }).click();
+        await expect(page).toHaveURL(/\/profile/);
+        await expect(menu).toBeHidden();
+
+        await avatar.click();
+        await menu.getByRole('button', { name: 'Logout' }).click();
+        await expect(page).toHaveURL(/\/login/);
+    });
+
+    test('Personal subscription: one price, frequency and no empty participants', async ({ page }) => {
+        await createSubscription(page, 'Personal Weekly', '5');
+
+        let dialog = await details(page, 'Personal Weekly');
+
+        await expect(dialog.locator('.sub-details-price')).toHaveCount(1);
+        await expect(dialog.getByText('Subscription price')).toBeVisible();
+        await expect(dialog.getByText('$5.00', { exact: true })).toBeVisible();
+        await expect(dialog.getByText('/ week', { exact: true })).toBeVisible();
+        await expect(dialog.getByText('Participants (0)')).toHaveCount(0);
+        await expect(dialog.getByText('Your share')).toHaveCount(0);
+        await expect(dialog.getByText('Invite participants')).toBeVisible();
+
+        await dialog.getByRole('heading', { name: 'Personal Weekly' }).click();
+        await expect(dialog).toBeVisible();
+
+        await clickOutside(page);
+        await expect(dialog).toBeHidden();
+
+        dialog = await details(page, 'Personal Weekly');
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+
+        dialog = await details(page, 'Personal Weekly');
+        await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(dialog).toBeHidden();
+
+        await page.reload();
+        await expect(row(page, 'Personal Weekly')).toBeVisible();
+    });
+
+    test('Edit subscription and persist changes after refresh', async ({ page }) => {
+        await createSubscription(page, 'Original Plan', '5');
+
+        await action(page, 'Original Plan', 'Edit');
+
+        const dialog = page.getByRole('dialog');
+
+        await expect(dialog.locator('#sub-name')).toHaveValue('Original Plan');
+        await expect(dialog.locator('#sub-price')).toHaveValue('5');
+
+        await dialog.locator('#sub-name').fill('Updated Plan');
+        await dialog.locator('#sub-price').fill('9.50');
+        await dialog.locator('#sub-frequency').selectOption('monthly');
+
+        await dialog.getByRole('button', { name: 'Save Changes' }).click();
+
+        await expect(dialog).toBeHidden();
+        await page.reload();
+
+        await expect(row(page, 'Original Plan')).toHaveCount(0);
+
+        const updated = await details(page, 'Updated Plan');
+
+        await expect(updated.getByText('$9.50', { exact: true })).toBeVisible();
+        await expect(updated.getByText('/ month', { exact: true })).toBeVisible();
+    });
+
+    test('Price validation: missing name, missing price, negative price and zero price', async ({ page }) => {
+        const dialog = await openAdd(page);
+        const submit = dialog.getByRole('button', { name: 'Create Subscription' });
+
+        await submit.click();
+        await expect(dialog.getByText('Subscription name is required.')).toBeVisible();
+
+        await dialog.locator('#sub-name').fill('Zero Price Plan');
+
+        await submit.click();
+
+        await expect(dialog.getByText(
+            'Price must be non-negative with up to two decimal places.'
+        )).toBeVisible();
+
+        await dialog.locator('#sub-price').fill('-5');
+        await expect(dialog.locator('#sub-price')).not.toHaveValue('-5');
+
+        await dialog.locator('#sub-price').fill('0');
+        await dialog.locator('#sub-currency').selectOption('USD');
+
+        await submitCreate(page, dialog, 'Zero Price Plan');
+
+        const result = await details(page, 'Zero Price Plan');
+
+        await expect(result.getByText('$0.00', { exact: true })).toBeVisible();
+    });
+
+    test('Free trial: default date, invalid duration and summary updates', async ({ page }) => {
+        const dialog = await openAdd(page);
+        await fillForm(page, dialog, 'Free Trial Plan');
+
+        await dialog.locator('input[value="freeTrial"]').check();
+
+        await expect(dialog.locator('#sub-offer-start'))
+            .toHaveValue(await localDate(page));
+
+        const summary = dialog.getByText('Offer Summary', { exact: true });
+        const days = dialog.locator('#sub-offer-days');
+
+        await expect(summary).toHaveCount(0);
+
+        for (const invalid of ['0', '-1', '1.5', '']) {
+            await days.fill(invalid);
+            await expect(summary).toHaveCount(0);
+        }
+
+        await days.fill('5');
+        await expect(summary).toBeVisible();
+        await expect(dialog.getByText('Offer price: $0.00')).toBeVisible();
+
+        await days.fill('');
+        await expect(summary).toHaveCount(0);
+
+        await dialog.getByRole('button', { name: 'Create Subscription' }).click();
+
+        await expect(dialog.getByText(
+            'Offer duration in days must be at least 1.'
+        )).toBeVisible();
+
+        await days.fill('7');
+
+        await submitCreate(page, dialog, 'Free Trial Plan');
+        await page.reload();
+        await expect(row(page, 'Free Trial Plan')).toContainText('Trial');
+    });
+
+    test('Introductory offer: missing price and invalid end date', async ({ page }) => {
+        const dialog = await openAdd(page);
+
+        await fillForm(page, dialog, 'Introductory Plan');
+
+        await dialog.locator('input[value="introductoryPrice"]').check();
+        await dialog.locator('input[value="endDate"]').check();
+
+        const summary = dialog.getByText('Offer Summary', { exact: true });
+
+        await dialog.locator('#sub-offer-end').fill(await localDate(page, 5));
+        await expect(summary).toHaveCount(0);
+
+        await dialog.locator('#sub-offer-price').fill('2.50');
+        await expect(summary).toBeVisible();
+
+        await dialog.locator('#sub-offer-end').fill(await localDate(page, -1));
+        await expect(summary).toHaveCount(0);
+
+        await dialog.getByRole('button', { name: 'Create Subscription' }).click();
+
+        await expect(dialog.getByText(
+            'Offer end date must be on or after the start date.'
+        )).toBeVisible();
+
+        await dialog.locator('#sub-offer-end').fill(await localDate(page, 7));
+
+        await expect(summary).toBeVisible();
+        await expect(dialog.getByText('Offer price: $2.50')).toBeVisible();
+
+        await submitCreate(page, dialog, 'Introductory Plan');
+    });
+
+    test('Yearly installments: invalid amounts and frequency reset', async ({ page }) => {
+        const dialog = await openAdd(page);
+        await fillForm(page, dialog, 'Yearly Plan', '120', 'yearly');
+
+        const installments = dialog.locator('#sub-installments');
+
+        for (const value of ['0', '13', '1.5']) {
+            await installments.fill(value);
+
+            await dialog.getByRole('button', {
+                name: 'Create Subscription'
+            }).click();
+
+            await expect(dialog.getByText(
+                'Installments count must be a whole number between 1 and 12.'
+            )).toBeVisible();
+        }
+
+        await installments.fill('12');
+
+        await expect(dialog.getByText(
+            /12 monthly installments of approximately/
+        )).toBeVisible();
+
+        await dialog.locator('#sub-frequency').selectOption('monthly');
+        await expect(installments).toHaveCount(0);
+
+        await dialog.locator('#sub-frequency').selectOption('yearly');
+        await expect(installments).toHaveValue('1');
+
+        await installments.fill('12');
+
+        await submitCreate(page, dialog, 'Yearly Plan');
+        await expect(row(page, 'Yearly Plan')).toContainText('12 installments');
+    });
+
+    test('Cancel and delete: dismiss confirmations, confirm and verify persistence', async ({ page }) => {
+        await createSubscription(page, 'Cancel Test');
+
+        await action(page, 'Cancel Test', 'Cancel subscription');
+
+        let dialog = page.getByRole('dialog', { name: 'Cancel Subscription' });
+
+        await dialog.getByRole('button', { name: 'Keep Active' }).click();
+        await expect(dialog).toBeHidden();
+
+        await action(page, 'Cancel Test', 'Cancel subscription');
+
+        await clickOutside(page);
+        await expect(dialog).toBeHidden();
+
+        await action(page, 'Cancel Test', 'Cancel subscription');
+
+        await dialog.getByRole('button', { name: 'Confirm Cancellation' }).click();
+
+        await expect(dialog).toBeHidden();
+        await expect(row(page, 'Cancel Test')).toContainText('Canceled');
+
+        await page.reload();
+        await expect(row(page, 'Cancel Test')).toContainText('Canceled');
+
+        await action(page, 'Cancel Test', 'Delete');
+
+        dialog = page.getByRole('dialog', { name: 'Delete Subscription' });
+
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(row(page, 'Cancel Test')).toBeVisible();
+
+        await action(page, 'Cancel Test', 'Delete');
+
+        await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+
+        await expect(dialog).toBeHidden();
+        await expect(row(page, 'Cancel Test')).toHaveCount(0);
+
+        await page.reload();
+        await expect(row(page, 'Cancel Test')).toHaveCount(0);
+    });
+
+    test('Slow request: prevent double submission and dismissal during saving', async ({ page }) => {
+        let requests = 0;
+        let release;
+
+        const gate = new Promise(resolve => { release = resolve; });
+
+        const pattern = `${apiOrigin}/**/subscriptions`;
+
+        await page.route(pattern, async route => {
+            if (route.request().method() === 'POST') {
+                requests++;
+                await gate;
+            }
+
+            await route.continue();
+        });
+
+        try {
+            const dialog = await openAdd(page);
+            await fillForm(page, dialog, 'Slow Request Plan');
+
+            await dialog.getByRole('button', {
+                name: 'Create Subscription'
+            }).dblclick();
+
+            await expect(dialog.getByRole('button', {
+                name: 'Saving...'
+            })).toBeDisabled();
+
+            await page.keyboard.press('Escape');
+            await expect(dialog).toBeVisible();
+
+            await clickOutside(page);
+            await expect(dialog).toBeVisible();
+
+            await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+            await expect(dialog).toBeVisible();
+
+            release();
+
+            await expect(dialog).toBeHidden();
+            await expect(row(page, 'Slow Request Plan')).toHaveCount(1);
+
+            expect(requests).toBe(1);
+        } finally {
+            release();
+        }
+    });
+
+    test('Network failure: keep form data and allow successful retry', async ({ page }) => {
+        const pattern = `${apiOrigin}/**/subscriptions`;
+
+        await page.route(pattern, async route => {
+            if (route.request().method() === 'POST') {
+                await route.abort('failed');
+            } else {
+                await route.continue();
+            }
+        });
+
+        const dialog = await openAdd(page);
+        await fillForm(page, dialog, 'Network Recovery Plan');
+
+        const submit = dialog.getByRole('button', {
+            name: 'Create Subscription'
+        });
+
+        await submit.click();
+
+        await expect(submit).toBeEnabled();
+        await expect(dialog).toBeVisible();
+        await expect(dialog.locator('#sub-name')).toHaveValue('Network Recovery Plan');
+        await expect(dialog.locator('#sub-price')).toHaveValue('12');
+
+        await page.unroute(pattern);
+
+        await submitCreate(page, dialog, 'Network Recovery Plan');
+
+        await expect(row(page, 'Network Recovery Plan')).toHaveCount(1);
+    });
+
+    test('Shared subscription: validation, invitation, acceptance, payment and removal', async ({ page, browser }) => {
+        const member = account('QA Member');
+
+        const memberContext = await browser.newContext({
+            baseURL: 'http://localhost:5174',
+            timezoneId: 'Asia/Jerusalem'
+        });
+
+        const memberPage = await memberContext.newPage();
+
+        try {
+            await protect(memberPage);
+            await register(memberPage, member);
+
+            await createSubscription(page, 'Shared Plan', '12');
+
+            let dialog = await details(page, 'Shared Plan');
+
+            await dialog.locator('#participant-email').fill('not-an-email');
+
+            await dialog.getByRole('button', { name: 'Send Invitation' }).click();
+
+            await expect(dialog.getByText(
+                'Please enter a valid email address.'
+            )).toBeVisible();
+
+            expect((await invite(page, dialog, member.email)).ok()).toBeTruthy();
+
+            await expect(dialog.locator('.sub-details-price')).toHaveCount(2);
+
+            const memberRow = dialog.locator('.sub-participant-row').filter({
+                hasText: member.email
+            });
+
+            await expect(memberRow).toContainText('Pending');
+
+            expect((await invite(page, dialog, member.email)).ok()).toBeFalsy();
+
+            await expect(memberRow).toHaveCount(1);
+
+            await memberPage.goto('/notifications');
+
+            const invitation = memberPage
+                .locator('.wd-notification-card')
+                .filter({ hasText: 'Shared Plan' })
+                .filter({
+                    has: memberPage.getByRole('button', {
+                        name: 'View Subscription',
+                        exact: true
+                    })
+                });
+
+            await expect(invitation).toHaveCount(1);
+
+            await invitation.getByRole('button', {
+                name: 'View Subscription',
+                exact: true
+            }).click();
+
+            let memberDialog = memberPage.getByRole('dialog', {
+                name: 'Shared Plan',
+                exact: true
+            });
+
+            await expect(memberDialog).toBeVisible();
+
+            await memberDialog.getByRole('button', {
+                name: 'Accept Invitation'
+            }).click();
+
+            await expect(memberDialog.getByRole('button', {
+                name: 'Mark as Paid'
+            })).toBeVisible();
+
+            await expect(memberDialog.locator('.sub-details-price')
+                .filter({ hasText: 'Your share' }))
+                .toContainText('$6.00');
+
+            await memberDialog.getByRole('button', { name: 'Mark as Paid' }).click();
+            await expect(memberDialog.getByRole('button', { name: 'Mark as Unpaid' }))
+                .toBeVisible();
+
+            await memberPage.reload();
+            await expect(memberDialog).toBeVisible();
+
+            await expect(memberDialog.getByText('Payment status: Paid')).toBeVisible();
+
+            await memberDialog.getByRole('button', {
+                name: 'Close',
+                exact: true
+            }).click();
+
+            await expect(memberDialog).toBeHidden();
+
+            await page.reload();
+            await expect(dialog).toBeVisible();
+
+            const acceptedMember = dialog.locator('.sub-participant-row')
+                .filter({ hasText: member.email });
+
+            await expect(acceptedMember).toContainText('Accepted');
+            await expect(acceptedMember).toContainText('Paid');
+
+            await acceptedMember.getByRole('button', { name: 'Remove' }).click();
+
+            const confirm = page.getByRole('dialog', { name: 'Remove participant' });
+
+            await expect(confirm).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(confirm).toBeHidden();
+
+            dialog = page.getByRole('dialog', { name: 'Shared Plan' });
+
+            await expect(dialog).toBeVisible();
+
+            await dialog.locator('.sub-participant-row')
+                .filter({ hasText: member.email })
+                .getByRole('button', { name: 'Remove' }).click();
+
+            await confirm.getByRole('button', {
+                name: 'Remove Participant'
+            }).click();
+
+            await expect(confirm).toBeHidden();
+            await expect(dialog.getByText(member.email, { exact: true })).toHaveCount(0);
+
+            await memberPage.reload();
+            await expect(memberPage.getByRole('heading', {
+                name: 'All subscriptions'
+            })).toBeVisible();
+
+            await expect(row(memberPage, 'Shared Plan')).toHaveCount(0);
+
+            expect(browserErrors.get(memberPage)).toEqual([]);
+        } finally {
+            await memberContext.close();
+        }
+    });
+
+    test('Compact desktop dialog without unnecessary scrolling', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 720 });
+
+        await createSubscription(page, 'Desktop Layout');
+
+        const dialog = await details(page, 'Desktop Layout');
+
+        const dimensions = await dialog.evaluate(element => ({
+            scrollHeight: element.scrollHeight,
+            clientHeight: element.clientHeight,
+            width: element.getBoundingClientRect().width
+        }));
+
+        expect(dimensions.width).toBeLessThanOrEqual(500);
+        expect(dimensions.scrollHeight).toBeLessThanOrEqual(
+            dimensions.clientHeight + 2
+        );
+    });
+
+    test('Mobile modal stays inside the viewport', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+
+        const dialog = await openAdd(page);
+
+        const bounds = await dialog.boundingBox();
+
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+        expect(bounds.y).toBeGreaterThanOrEqual(0);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(844);
+
+        await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(dialog).toBeHidden();
+    });
+
+    test('Offer start date uses local date around midnight', async ({ page }) => {
+        await page.clock.setFixedTime(
+            new Date('2026-12-22T22:30:00Z')
+        );
+
+        const dialog = await openAdd(page);
+
+        await dialog.locator('input[value="freeTrial"]').check();
+
+        await expect(dialog.locator('#sub-offer-start'))
+            .toHaveValue('2026-12-23');
+    });
+});
