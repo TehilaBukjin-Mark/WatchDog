@@ -21,7 +21,7 @@ export default function ConfirmationModal({
     };
 
     return (
-        <Modal
+        <Modal size="sm"
             isOpen={isOpen}
             onClose={handleClose}
             title={title}

@@ -232,7 +232,7 @@ export default function SubscriptionFormModal({
     };
 
     return (
-        <Modal
+        <Modal size="lg" showPaw
             isOpen={isOpen}
             onClose={onClose}
             title={isEditMode ? `Edit Subscription — ${subscriptionToEdit.name}` : 'Add New Subscription'}
