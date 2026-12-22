@@ -15,6 +15,7 @@ import {
 import {
     formatCurrency,
     formatDate,
+    getNextChargeDate,
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
 import SubscriptionFilters from './SubscriptionFilters.jsx';
@@ -122,7 +123,7 @@ export default function SubscriptionTable({
                             <th>Status</th>
                             <th>Billing</th>
                             <th>Next charge</th>
-                            <th>Price</th>
+                            <th>Expected this month</th>
                             <th aria-label="Actions" />
                         </tr>
                     </thead>
@@ -154,8 +155,6 @@ export default function SubscriptionTable({
                                 categoryIcons[sub.category] || CreditCard;
 
                             const canceled = sub.status === 'Canceled';
-                            const currency =
-                                sub.offer?.currency || sub.currency;
 
                             return (
                                 <tr
@@ -219,15 +218,13 @@ export default function SubscriptionTable({
                                     <td>
                                         {canceled
                                             ? '—'
-                                            : formatDate(sub.nextBillingDate)}
+                                            : formatDate(getNextChargeDate(sub))}
                                     </td>
 
                                     <td className="dashboard-table-price">
                                         {formatCurrency(
-                                            sub.isShared
-                                                ? sub.personalShare
-                                                : sub.totalActivePrice,
-                                            currency
+                                            canceled ? 0 : sub.currentMonthExpectedILS,
+                                            'ILS'
                                         )}
 
                                         {sub.isShared && (

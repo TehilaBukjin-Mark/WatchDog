@@ -3,6 +3,8 @@ import { ArrowRight, CalendarDays, Clock3 } from 'lucide-react';
 import {
     formatCurrency,
     formatDate,
+    getNextChargeDate,
+    getNextChargeAmount,
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
 import CategoryBreakdown from './CategoryBreakdown.jsx';
@@ -38,12 +40,9 @@ export default function DashboardHighlights({
     const nextCharge = getUpcoming(
         available.filter(
             (sub) =>
-                sub.status !== 'Trial' &&
-                Number(sub.isShared
-                    ? sub.personalShare
-                    : sub.totalActivePrice) > 0
+                getNextChargeAmount(sub) > 0
         ),
-        (sub) => sub.nextBillingDate
+        getNextChargeDate
     );
 
     const nextTrial = getUpcoming(
@@ -73,7 +72,7 @@ export default function DashboardHighlights({
                             className="highlight-title"
                             onClick={() => onViewDetails(nextCharge)}
                         >
-                            {shortDate(nextCharge.nextBillingDate)}
+                            {shortDate(getNextChargeDate(nextCharge))}
                             {' · '}
                             {nextCharge.name}
                         </button>
@@ -92,9 +91,7 @@ export default function DashboardHighlights({
 
                         <div className="highlight-amount">
                             {formatCurrency(
-                                nextCharge.isShared
-                                    ? nextCharge.personalShare
-                                    : nextCharge.totalActivePrice,
+                                getNextChargeAmount(nextCharge),
                                 currency
                             )}
                         </div>

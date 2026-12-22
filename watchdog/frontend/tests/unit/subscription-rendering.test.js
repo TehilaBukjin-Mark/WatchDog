@@ -1,0 +1,319 @@
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
+
+let server;
+let SubscriptionTable;
+let DashboardHighlights;
+
+const noop = () => {};
+const ILS = '\u20AA';
+
+const futureDate = (days) => {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+};
+
+const formattedDate = (value) =>
+    new Intl.DateTimeFormat('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC'
+    }).format(new Date(value));
+
+const makeSubscription = (overrides = {}) => ({
+    _id: 'test-subscription',
+    name: 'Test subscription',
+    category: 'Software',
+    status: 'Active',
+    frequency: 'monthly',
+    currency: 'ILS',
+    price: 60,
+    totalActivePrice: 60,
+    personalShare: 60,
+    personalShareILS: 60,
+    currentMonthExpectedILS: 60,
+    installmentsCount: 1,
+    originalBillingDate: futureDate(-10),
+    nextBillingDate: futureDate(20),
+    offer: null,
+    isOwner: true,
+    isShared: false,
+    acceptedParticipantsCount: 0,
+    ...overrides
+});
+
+const renderTable = (subscriptions, total) =>
+    renderToStaticMarkup(
+        React.createElement(SubscriptionTable, {
+            subscriptions,
+            allSubscriptions: subscriptions,
+            summary: { totalExpectedILS: total },
+            searchQuery: '',
+            statusFilter: 'ALL',
+            sortBy: 'nextBillingDate',
+            sortOrder: 'asc',
+            onSearchChange: noop,
+            onStatusChange: noop,
+            onSortChange: noop,
+            onResetFilters: noop,
+            onViewDetails: noop,
+            onEdit: noop,
+            onRequestCancel: noop,
+            onRequestDelete: noop,
+            isMutating: false
+        })
+    );
+
+const renderHighlights = (subscriptions) =>
+    renderToStaticMarkup(
+        React.createElement(DashboardHighlights, {
+            subscriptions,
+            onViewDetails: noop,
+            onCategorySelect: noop
+        })
+    );
+
+const getRow = (html, name) => {
+    const rows = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/g) || [];
+    const row = rows.find((item) => item.includes(name));
+    assert.ok(row, `Missing subscription row: ${name}`);
+    return row;
+};
+
+const getRowPrice = (row) => {
+    const match = row.match(
+        /<td class="dashboard-table-price"[^>]*>([\s\S]*?)<\/td>/
+    );
+
+    assert.ok(match, 'Missing subscription price cell');
+
+    return match[1].replace(/<[^>]*>/g, '').trim();
+};
+
+const getChargeCard = (html) => {
+    const match = html.match(
+        /<article class="highlight-card highlight-charge"[^>]*>[\s\S]*?<\/article>/
+    );
+
+    assert.ok(match, 'Missing next charge card');
+    return match[0];
+};
+
+describe('Subscription component rendering (Issue 5.4)', () => {
+    before(async () => {
+        server = await createServer({
+            server: {
+                middlewareMode: true,
+                hmr: false
+            },
+            appType: 'custom'
+        });
+
+        SubscriptionTable = (
+            await server.ssrLoadModule(
+                '/src/components/subscriptions/SubscriptionTable.jsx'
+            )
+        ).default;
+
+        DashboardHighlights = (
+            await server.ssrLoadModule(
+                '/src/components/subscriptions/DashboardHighlights.jsx'
+            )
+        ).default;
+    });
+
+    after(async () => {
+        await server?.close();
+    });
+
+    const cases = [
+        ['Daily', {
+            frequency: 'daily',
+            totalActivePrice: 10,
+            currentMonthExpectedILS: 110
+        }, 110],
+
+        ['Weekly', {
+            frequency: 'weekly',
+            totalActivePrice: 20,
+            currentMonthExpectedILS: 40
+        }, 40],
+
+        ['Monthly', {}, 60],
+
+        ['Yearly installments', {
+            frequency: 'yearly',
+            installmentsCount: 12,
+            totalActivePrice: 120,
+            currentMonthExpectedILS: 10
+        }, 10],
+
+        ['Yearly not due', {
+            frequency: 'yearly',
+            totalActivePrice: 120,
+            currentMonthExpectedILS: 0
+        }, 0],
+
+        ['Canceled', {
+            status: 'Canceled',
+            totalActivePrice: 20,
+            currentMonthExpectedILS: 0
+        }, 0],
+
+        ['USD monthly', {
+            currency: 'USD',
+            totalActivePrice: 10,
+            currentMonthExpectedILS: 36.5
+        }, 36.5],
+
+        ['Shared monthly', {
+            isShared: true,
+            totalActivePrice: 100,
+            personalShare: 33.34,
+            currentMonthExpectedILS: 33.34
+        }, 33.34],
+
+        ['Trial ending this month', {
+            status: 'Trial',
+            totalActivePrice: 0,
+            currentMonthExpectedILS: 90,
+            offer: { type: 'freeTrial', endDate: futureDate(5) }
+        }, 90],
+
+        ['Trial ending next month', {
+            status: 'Trial',
+            totalActivePrice: 0,
+            currentMonthExpectedILS: 0,
+            offer: { type: 'freeTrial', endDate: futureDate(40) }
+        }, 0],
+
+        ['Introductory', {
+            status: 'Introductory',
+            totalActivePrice: 20,
+            currentMonthExpectedILS: 20,
+            offer: {
+                type: 'introductoryPrice',
+                price: 20,
+                currency: 'ILS',
+                frequency: 'monthly',
+                endDate: futureDate(60)
+            }
+        }, 20]
+    ];
+
+    for (const [name, overrides, expected] of cases) {
+        it(`renders monthly expense for ${name}`, () => {
+            const sub = makeSubscription({ name, ...overrides });
+            const html = renderTable([sub], expected);
+            const row = getRow(html, name);
+
+            assert.ok(
+                getRowPrice(row).startsWith(
+                    `${ILS}${expected.toFixed(2)}`
+                ),
+                `Unexpected displayed price: ${getRowPrice(row)}`
+            );
+        });
+    }
+
+    it('renders installment date instead of annual renewal', () => {
+        const sub = makeSubscription({
+            frequency: 'yearly',
+            installmentsCount: 12,
+            nextInstallmentDate: futureDate(10),
+            nextBillingDate: futureDate(365)
+        });
+
+        const row = getRow(renderTable([sub], 10), sub.name);
+
+        assert.ok(row.includes(
+            formattedDate(sub.nextInstallmentDate)
+        ));
+
+        assert.ok(!row.includes(
+            formattedDate(sub.nextBillingDate)
+        ));
+    });
+
+    it('renders the monthly summary returned by the API', () => {
+        const html = renderTable([makeSubscription()], 609.68);
+
+        assert.ok(html.includes('Expected this month'));
+        assert.ok(html.includes(`${ILS}609.68`));
+    });
+
+    it('selects the nearest installment and displays one payment', () => {
+        const yearly = makeSubscription({
+            _id: 'yearly',
+            name: 'Annual installment plan',
+            frequency: 'yearly',
+            installmentsCount: 12,
+            totalActivePrice: 120,
+            currentMonthExpectedILS: 10,
+            nextInstallmentDate: futureDate(5),
+            nextBillingDate: futureDate(365)
+        });
+
+        const monthly = makeSubscription({
+            _id: 'monthly',
+            name: 'Later monthly plan',
+            nextBillingDate: futureDate(15)
+        });
+
+        const card = getChargeCard(
+            renderHighlights([monthly, yearly])
+        );
+
+        assert.ok(card.includes(yearly.name));
+        assert.ok(!card.includes(monthly.name));
+        assert.ok(card.includes(`${ILS}10.00`));
+        assert.ok(!card.includes(`${ILS}120.00`));
+    });
+
+    it('renders a shared installment using the personal share', () => {
+        const sub = makeSubscription({
+            frequency: 'yearly',
+            installmentsCount: 12,
+            isShared: true,
+            totalActivePrice: 120,
+            personalShare: 60,
+            acceptedParticipantsCount: 2,
+            nextInstallmentDate: futureDate(5)
+        });
+
+        const card = getChargeCard(renderHighlights([sub]));
+
+        assert.ok(card.includes(`${ILS}5.00`));
+    });
+
+    it('renders a single daily charge rather than monthly expense', () => {
+        const sub = makeSubscription({
+            frequency: 'daily',
+            totalActivePrice: 10,
+            currentMonthExpectedILS: 110,
+            nextBillingDate: futureDate(1)
+        });
+
+        const card = getChargeCard(renderHighlights([sub]));
+
+        assert.ok(card.includes(`${ILS}10.00`));
+        assert.ok(!card.includes(`${ILS}110.00`));
+    });
+
+    it('preserves USD currency in the next charge card', () => {
+        const sub = makeSubscription({
+            currency: 'USD',
+            totalActivePrice: 10,
+            currentMonthExpectedILS: 36.5
+        });
+
+        const card = getChargeCard(renderHighlights([sub]));
+
+        assert.ok(card.includes('$10.00'));
+    });
+});
