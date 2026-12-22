@@ -1,0 +1,241 @@
+/* WatchDog — Shared UI Components */
+
+.wd-ui {
+    font-family: var(--wd-ui-font);
+    color: var(--wd-brand-ink);
+}
+
+/* Cards */
+
+.wd-card {
+    min-width: 0;
+    padding: var(--wd-space-lg);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: var(--wd-radius-card);
+    background: var(--wd-ui-card);
+    box-shadow: var(--wd-shadow-card);
+}
+
+.wd-card--sage {
+    background: var(--wd-brand-sage);
+    border-color: transparent;
+    box-shadow: var(--wd-shadow-raised);
+}
+
+/* Card heading */
+
+.wd-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--wd-space-md);
+}
+
+.wd-card-heading h2 {
+    margin: 0 0 var(--wd-space-xs);
+    font-size: var(--wd-font-lg);
+    font-weight: var(--wd-weight-bold);
+    letter-spacing: -0.5px;
+}
+
+.wd-card-heading p {
+    margin: 0;
+    font-size: var(--wd-font-sm);
+    color: var(--wd-ui-muted);
+    line-height: 1.5;
+}
+
+.wd-card-action {
+    flex-shrink: 0;
+}
+
+/* Buttons */
+
+.wd-ui .button {
+    min-height: 40px;
+    padding: 10px 22px;
+    border-radius: var(--wd-radius-pill);
+    font-family: inherit;
+    font-size: var(--wd-font-sm);
+    font-weight: var(--wd-weight-semibold);
+    transition: background var(--wd-transition);
+}
+
+.wd-ui .button--primary {
+    background: var(--wd-ui-primary);
+    color: var(--wd-ui-white);
+}
+
+.wd-ui .button--primary:not(:disabled):hover {
+    background: var(--wd-ui-primary-hover);
+}
+
+.wd-ui .button--secondary,
+.wd-ui .button--outline {
+    background: transparent;
+    color: var(--wd-brand-ink);
+    border-color: var(--wd-ui-border);
+}
+
+.wd-ui .button--secondary:not(:disabled):hover,
+.wd-ui .button--outline:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.5);
+}
+
+/* Form controls */
+
+.wd-ui .form-control {
+    min-width: 0;
+    gap: var(--wd-space-sm);
+    margin: 0;
+}
+
+.wd-ui .form-control label {
+    font-size: var(--wd-font-sm);
+    font-weight: var(--wd-weight-semibold);
+    color: var(--wd-brand-ink);
+}
+
+.wd-ui .form-control input,
+.wd-ui .form-control select,
+.wd-ui .form-control textarea {
+    min-width: 0;
+    min-height: 42px;
+    padding: 10px 14px;
+    border: 1px solid var(--wd-ui-border);
+    border-radius: var(--wd-radius-input);
+    background-color: var(--wd-ui-surface);
+    color: var(--wd-brand-ink);
+    font-size: var(--wd-font-md);
+}
+
+.wd-ui .form-control input:focus,
+.wd-ui .form-control select:focus,
+.wd-ui .form-control textarea:focus {
+    outline: none;
+    border-color: var(--wd-ui-focus);
+    box-shadow: 0 0 0 3px rgba(41, 88, 64, 0.08);
+}
+
+/* Form layouts */
+
+.wd-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wd-space-md);
+}
+
+.wd-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wd-space-md);
+}
+
+.wd-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--wd-space-sm);
+}
+
+.wd-form-hint {
+    margin: 0;
+    font-size: var(--wd-font-sm);
+    color: var(--wd-ui-muted);
+}
+
+/* Toggle */
+
+.wd-toggle {
+    position: relative;
+    display: inline-flex;
+    width: 42px;
+    height: 24px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.wd-toggle input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.wd-toggle-track {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--wd-radius-pill);
+    background: var(--wd-ui-disabled);
+    pointer-events: none;
+    transition: background var(--wd-transition);
+}
+
+.wd-toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--wd-ui-white);
+    transition: transform var(--wd-transition);
+}
+
+.wd-toggle input:checked + .wd-toggle-track {
+    background: var(--wd-brand-forest);
+}
+
+.wd-toggle input:checked + .wd-toggle-track::after {
+    transform: translateX(18px);
+}
+
+.wd-toggle input:disabled + .wd-toggle-track {
+    opacity: 0.5;
+}
+
+.wd-toggle input:disabled {
+    cursor: not-allowed;
+}
+
+.wd-toggle input:focus-visible + .wd-toggle-track {
+    outline: 2px solid var(--wd-brand-forest);
+    outline-offset: 3px;
+}
+
+/* Modal */
+
+.wd-ui .modal {
+    max-width: 560px;
+    border-radius: var(--wd-radius-card);
+    background: var(--wd-ui-surface);
+    color: var(--wd-brand-ink);
+    box-shadow: var(--wd-shadow-raised);
+}
+
+.wd-ui .modal-header {
+    flex-direction: row;
+}
+
+.wd-ui .modal-header h2 {
+    font-size: var(--wd-font-lg);
+    font-weight: var(--wd-weight-bold);
+}
+
+@media (max-width: 600px) {
+    .wd-form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wd-toggle-track,
+    .wd-toggle-track::after,
+    .wd-ui .button {
+        transition: none;
+    }
+}

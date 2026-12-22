@@ -2,17 +2,18 @@ import React from 'react';
 
 export default function Button({
     children,
-    onClick,
     type = 'button',
     variant = 'primary',
-    disabled = false
+    disabled = false,
+    className = '',
+    ...props
 }) {
     return (
         <button
+            {...props}
             type={type}
-            onClick={onClick}
             disabled={disabled}
-            className={`button button--${variant}`}
+            className={`button button--${variant} ${className}`.trim()}
         >
             {children}
         </button>
