@@ -34,6 +34,27 @@
     /* Typography */
 
     --wd-font: 'Plus Jakarta Sans Variable', sans-serif;
+
+    /* Shared UI - Dashboard inspired */
+
+--ui-primary: #294d3e;
+--ui-primary-hover: #203d31;
+--ui-surface: #fffdf9;
+--ui-input: #faf1e9;
+--ui-accent: #e4ebda;
+--ui-text: #24332b;
+--ui-muted: #82796e;
+--ui-border: #e0d6c9;
+--ui-danger: #b54a43;
+--ui-danger-hover: #963b35;
+
+--ui-radius-modal: 24px;
+--ui-radius-input: 12px;
+--ui-radius-button: 999px;
+
+--ui-modal-sm: 400px;
+--ui-modal-md: 480px;
+--ui-modal-lg: 620px;
 }
 /* WatchDog — Design System */
 

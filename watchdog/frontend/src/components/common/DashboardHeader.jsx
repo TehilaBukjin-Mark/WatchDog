@@ -1,10 +1,42 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 import { LogOut, UserRound } from 'lucide-react';
 
 export default function DashboardHeader({ user, onLogout }) {
 
+
+    const accountRef = useRef(null);
+
+    const closeAccountMenu = () => {
+        if (accountRef.current) {
+            accountRef.current.open = false;
+        }
+    };
+
+    useEffect(() => {
+        const handleOutsideClick = (event) => {
+            const menu = accountRef.current;
+
+            if (menu?.open && !menu.contains(event.target)) {
+                menu.open = false;
+            }
+        };
+
+        const handleEscape = (event) => {
+            if (event.key === 'Escape') {
+                closeAccountMenu();
+            }
+        };
+
+        document.addEventListener('pointerdown', handleOutsideClick);
+        document.addEventListener('keydown', handleEscape);
+
+        return () => {
+            document.removeEventListener('pointerdown', handleOutsideClick);
+            document.removeEventListener('keydown', handleEscape);
+        };
+    }, []);
 
     const initial =
         user?.name?.trim()?.charAt(0)?.toUpperCase() || 'U';
@@ -34,7 +66,7 @@ export default function DashboardHeader({ user, onLogout }) {
 
             <div className="dashboard-header-actions">
 
-                <details className="dashboard-account">
+                <details ref={accountRef} className="dashboard-account">
                     <summary
                         className="dashboard-avatar"
                         aria-label="Account menu"
@@ -43,12 +75,21 @@ export default function DashboardHeader({ user, onLogout }) {
                     </summary>
 
                     <div className="dashboard-account-menu">
-                        <Link to="/profile">
+                        <div className="dashboard-account-identity">
+                            <span className="dashboard-account-initial">
+                                {initial}
+                            </span>
+                            <div className="dashboard-account-name">
+                                <strong>{user?.name?.trim() || 'User'}</strong>
+                                <small>My account</small>
+                            </div>
+                        </div>
+                        <Link to="/profile" onClick={closeAccountMenu}>
                             <UserRound size={17} />
                             My profile
                         </Link>
 
-                        <button type="button" onClick={onLogout}>
+                        <button type="button" onClick={() => { closeAccountMenu(); onLogout(); }}>
                             <LogOut size={17} />
                             Logout
                         </button>

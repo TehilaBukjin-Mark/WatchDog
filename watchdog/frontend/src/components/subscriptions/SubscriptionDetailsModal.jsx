@@ -158,7 +158,7 @@ export default function SubscriptionDetailsModal({
             : currency;
 
     return (
-        <Modal
+        <Modal size="md" showPaw
             isOpen={isOpen}
             onClose={onClose}
             title={name}

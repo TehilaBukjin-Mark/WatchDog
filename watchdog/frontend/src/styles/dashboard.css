@@ -1265,3 +1265,56 @@ button.highlight-title {
     max-width: calc(100vw - 16px);
     overflow-y: auto;
 }
+
+/* Account Identity */
+
+.dashboard-account-menu {
+    min-width: 200px;
+    padding: 8px;
+}
+
+.dashboard-account-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 8px 12px;
+    margin-bottom: 5px;
+    border-bottom: 1px solid var(--ui-border);
+}
+
+.dashboard-account-initial {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--ui-accent);
+    color: var(--ui-primary);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.dashboard-account-name {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-account-name strong {
+    font-size: 13px;
+    color: var(--ui-primary);
+}
+
+.dashboard-account-name small {
+    font-size: 11px;
+    color: var(--ui-muted);
+}
+
+.dashboard-account-menu button {
+    color: var(--ui-danger);
+}
+
+/* End Account Identity */

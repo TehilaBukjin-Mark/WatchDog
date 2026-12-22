@@ -1,33 +1,65 @@
-import React from 'react';
-import Button from './Button';
+import React, { useEffect } from 'react';
+import { X, PawPrint } from 'lucide-react';
 
 export default function Modal({
     isOpen,
     onClose,
     title,
-    children
+    children,
+    size = 'md',
+    showPaw = false
 }) {
-    if (!isOpen) {
-        return null;
-    }
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+                onClose?.();
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen, onClose]);
+
+    if (!isOpen) return null;
 
     return (
-        <div className="modal-overlay">
+        <div
+            className="modal-overlay"
+            onClick={(event) => {
+                if (event.target === event.currentTarget) {
+                    onClose?.();
+                }
+            }}
+        >
             <div
-                className="modal"
+                className={`modal modal--${size}`}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}
             >
                 <div className="modal-header">
-                    <h2>{title}</h2>
+                    <div className="modal-title">
+                        {showPaw && (
+                            <span className="modal-paw">
+                                <PawPrint size={16} />
+                            </span>
+                        )}
+                        <h2>{title}</h2>
+                    </div>
 
-                    <Button
-                        variant="secondary"
+                    <button
+                        type="button"
+                        className="modal-close"
+                        aria-label="Close"
                         onClick={onClose}
                     >
-                        Close
-                    </Button>
+                        <X size={18} />
+                    </button>
                 </div>
 
                 <div className="modal-content">
