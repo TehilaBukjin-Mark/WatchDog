@@ -2,15 +2,15 @@
 /* WatchDog Dashboard — Design Tokens */
 
 :root {
-    --dash-peach: #fce8d9;
-    --dash-cream: #faf1e9;
-    --dash-sage: #e4ebda;
-    --dash-forest: #294d3e;
-    --dash-ink: #24332b;
-    --dash-honey: #f7b83e;
-    --dash-muted: #82796e;
-    --dash-surface: rgba(255, 255, 255, 0.72);
-    --dash-radius: 24px;
+    --dash-peach: var(--wd-brand-peach);
+    --dash-cream: var(--wd-brand-cream);
+    --dash-sage: var(--wd-brand-sage);
+    --dash-forest: var(--wd-brand-forest);
+    --dash-ink: var(--wd-brand-ink);
+    --dash-honey: var(--wd-brand-honey);
+    --dash-muted: var(--wd-ui-muted);
+    --dash-surface: var(--wd-ui-card);
+    --dash-radius: var(--wd-radius-card);
 }
 
 /* Dashboard Background */

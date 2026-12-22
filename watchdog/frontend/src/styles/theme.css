@@ -35,3 +35,85 @@
 
     --wd-font: 'Plus Jakarta Sans Variable', sans-serif;
 }
+/* WatchDog — Design System */
+
+:root {
+    /* Brand colors */
+
+    --wd-brand-forest: #295840;
+    --wd-brand-deep: #203e32;
+    --wd-brand-ink: #192c25;
+    --wd-brand-honey: #f7b83e;
+    --wd-brand-sage: #dbe5d6;
+    --wd-brand-peach: #fce8d9;
+    --wd-brand-cream: #faf1e9;
+
+    /* Surfaces */
+
+    --wd-ui-surface: #fcf9f5;
+    --wd-ui-card: rgba(255, 253, 250, 0.7);
+    --wd-ui-white: #ffffff;
+    --wd-ui-muted: #626c64;
+    --wd-ui-border: #e3d9cb;
+    --wd-ui-divider: #eee7dd;
+    --wd-ui-disabled: #b8c0b5;
+
+    /* Interactive colors */
+
+    --wd-ui-primary: var(--wd-brand-deep);
+    --wd-ui-primary-hover: var(--wd-brand-forest);
+    --wd-ui-focus: #819b83;
+
+    /* Border radius */
+
+    --wd-radius-sm: 8px;
+    --wd-radius-input: 12px;
+    --wd-radius-card: 24px;
+    --wd-radius-pill: 999px;
+
+    /* Spacing */
+
+    --wd-space-xs: 4px;
+    --wd-space-sm: 8px;
+    --wd-space-md: 16px;
+    --wd-space-lg: 24px;
+    --wd-space-xl: 32px;
+
+    /* Typography */
+
+    --wd-ui-font: 'Libre Franklin', sans-serif;
+    --wd-font-sm: 12px;
+    --wd-font-md: 14px;
+    --wd-font-lg: 18px;
+    --wd-font-xl: 32px;
+
+    --wd-weight-medium: 500;
+    --wd-weight-semibold: 600;
+    --wd-weight-bold: 750;
+
+    /* Shadows */
+
+    --wd-shadow-card:
+        0 10px 24px rgba(71, 57, 43, 0.06);
+
+    --wd-shadow-raised:
+        0 12px 24px rgba(39, 65, 49, 0.09);
+
+    /* Motion */
+
+    --wd-transition: 180ms ease;
+
+    /* Shared background */
+
+    --wd-app-background:
+        radial-gradient(
+            ellipse at bottom right,
+            var(--wd-brand-sage),
+            transparent 60%
+        ),
+        linear-gradient(
+            120deg,
+            var(--wd-brand-peach),
+            var(--wd-brand-cream)
+        );
+}

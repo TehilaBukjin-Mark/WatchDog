@@ -1,0 +1,454 @@
+/* WatchDog — Profile Page */
+
+.profile-redesign {
+    width: 100%;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 24px 24px 100px;
+    color: var(--dash-ink, #192c25);
+    box-sizing: border-box;
+}
+
+/* Page heading */
+
+.profile-page-heading {
+    margin-bottom: 24px;
+}
+
+.profile-page-heading h1 {
+    margin: 0 0 6px;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    line-height: 1.2;
+}
+
+.profile-page-heading p {
+    margin: 0;
+    font-size: 13px;
+    color: #626c64;
+}
+
+/* Main layout */
+
+.profile-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 31%) minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+}
+
+.profile-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+/* Profile summary */
+
+.profile-summary-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 24px;
+    gap: 16px;
+    border-radius: 24px;
+    background: #dbe5d6;
+    box-shadow: 0 12px 24px rgba(39, 65, 49, 0.09);
+}
+
+.profile-avatar {
+    width: 108px;
+    height: 108px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    border: 4px solid rgba(255, 255, 255, 0.8);
+    background: #f5e2cd;
+}
+
+.profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 55% center;
+    transform: scale(1.7);
+}
+
+.profile-identity {
+    width: 100%;
+}
+
+.profile-identity h2 {
+    margin: 0 0 4px;
+    font-size: 21px;
+    font-weight: 750;
+    letter-spacing: -0.7px;
+    overflow-wrap: anywhere;
+}
+
+.profile-identity p {
+    margin: 0;
+    font-size: 12px;
+    color: #4f6156;
+    overflow-wrap: anywhere;
+}
+
+/* Profile statistics */
+
+.profile-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 9px;
+}
+
+.profile-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 13px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.5);
+}
+
+.profile-stat strong {
+    font-size: 24px;
+    font-weight: 750;
+    line-height: 1;
+    letter-spacing: -0.7px;
+}
+
+.profile-stat span {
+    font-size: 11px;
+    line-height: 1.4;
+    color: #46574c;
+}
+
+/* Logout */
+
+.profile-logout {
+    width: 100%;
+    padding: 11px 18px;
+    border: 1px solid #b3c1af;
+    border-radius: 999px;
+    background: transparent;
+    color: #192c25;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background 180ms ease;
+}
+
+.profile-logout:hover {
+    background: rgba(255, 255, 255, 0.5);
+}
+
+/* Settings cards */
+
+.profile-settings-card {
+    min-width: 0;
+    padding: 24px 28px;
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 24px;
+    background: rgba(255, 253, 250, 0.7);
+    box-shadow: 0 10px 24px rgba(71, 57, 43, 0.045);
+}
+
+.profile-card-heading {
+    margin-bottom: 17px;
+}
+
+.profile-card-heading h2 {
+    margin: 0 0 5px;
+    font-size: 18px;
+    font-weight: 750;
+    letter-spacing: -0.5px;
+}
+
+.profile-card-heading p {
+    margin: 0;
+    font-size: 12px;
+    color: #626c64;
+    line-height: 1.5;
+}
+
+/* Form fields */
+
+.profile-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.profile-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 6px;
+}
+
+.profile-field > span {
+    font-size: 12px;
+    font-weight: 600;
+    color: #192c25;
+}
+
+.profile-field input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    padding: 0 13px;
+    border: 1px solid #e3d9cb;
+    border-radius: 12px;
+    background: #fcf9f4;
+    color: #192c25;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 180ms ease,
+                box-shadow 180ms ease;
+}
+
+.profile-field input:focus {
+    border-color: #819b83;
+    box-shadow: 0 0 0 3px rgba(41, 77, 62, 0.07);
+}
+
+.profile-field input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.profile-form-hint {
+    margin-top: -7px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #626c64;
+}
+
+.profile-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 2px;
+}
+
+/* Buttons */
+
+.profile-primary-button {
+    padding: 11px 22px;
+    border: none;
+    border-radius: 999px;
+    background: #203e32;
+    color: #fffdf7;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background 180ms ease;
+}
+
+.profile-primary-button:hover {
+    background: #345840;
+}
+
+.profile-primary-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.profile-primary-button:focus-visible,
+.profile-logout:focus-visible {
+    outline: 2px solid #294d3e;
+    outline-offset: 3px;
+}
+
+/* Email change */
+
+.profile-email-change {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #eee7dd;
+}
+
+.profile-email-change summary {
+    font-size: 12px;
+    font-weight: 600;
+    color: #295840;
+    cursor: pointer;
+}
+
+.profile-email-change[open] summary {
+    margin-bottom: 16px;
+}
+
+/* Notification settings */
+
+.profile-notification-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 13px 0;
+}
+
+.profile-notification-row +
+.profile-notification-row {
+    border-top: 1px solid #eee7dd;
+}
+
+.profile-notification-row strong {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.profile-notification-row p {
+    margin: 3px 0 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #626c64;
+}
+
+/* Toggle switch */
+
+.profile-switch {
+    position: relative;
+    display: inline-flex;
+    width: 40px;
+    height: 23px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.profile-switch input {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.profile-switch-track {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: #b8c0b5;
+    pointer-events: none;
+    transition: background 180ms ease;
+}
+
+.profile-switch-track::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 180ms ease;
+}
+
+.profile-switch input:checked +
+.profile-switch-track {
+    background: #295840;
+}
+
+.profile-switch input:checked +
+.profile-switch-track::after {
+    transform: translateX(17px);
+}
+
+.profile-switch input:focus-visible +
+.profile-switch-track {
+    outline: 2px solid #295840;
+    outline-offset: 3px;
+}
+
+.profile-switch input:disabled +
+.profile-switch-track {
+    opacity: 0.6;
+}
+
+.profile-always-on {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #e3ebda;
+    color: #526b55;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+/* Password layout */
+
+.profile-password-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.profile-settings-card .status-banner {
+    margin: 10px 0;
+}
+
+/* Responsive layout */
+
+@media (max-width: 760px) {
+    .profile-redesign {
+        padding: 20px 18px 100px;
+    }
+
+    .profile-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .profile-summary-card {
+        padding: 22px;
+    }
+
+    .profile-settings-card {
+        padding: 22px;
+    }
+}
+
+@media (max-width: 420px) {
+    .profile-password-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-settings-card {
+        padding: 18px;
+    }
+}
+
+
+.profile-notification-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--wd-space-md);
+    margin-top: var(--wd-space-lg);
+}
+
+.profile-notification-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wd-space-md);
+}
+
+.profile-notification-setting strong {
+    font-size: var(--wd-font-md);
+    font-weight: var(--wd-weight-semibold);
+}
+
+.profile-notification-setting p {
+    margin: var(--wd-space-xs) 0 0;
+    color: var(--wd-ui-muted);
+    font-size: var(--wd-font-sm);
+}
