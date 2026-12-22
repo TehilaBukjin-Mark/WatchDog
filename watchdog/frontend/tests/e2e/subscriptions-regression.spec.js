@@ -697,3 +697,271 @@ test.describe('WatchDog UI regression', () => {
             .toHaveValue('2026-12-23');
     });
 });
+
+
+// Final shared subscription regression tests
+
+async function withTestUser(browser, name, run) {
+    const user = account(name);
+
+    const context = await browser.newContext({
+        baseURL: 'http://localhost:5174',
+        timezoneId: 'Asia/Jerusalem'
+    });
+
+    const guestPage = await context.newPage();
+
+    try {
+        await protect(guestPage);
+        await register(guestPage, user);
+
+        await run(guestPage, user);
+
+        expect(browserErrors.get(guestPage)).toEqual([]);
+    } finally {
+        await context.close();
+    }
+}
+
+async function openTestInvitation(page, name) {
+    await page.goto('/notifications');
+
+    const invitation = page.locator('.wd-notification-card')
+        .filter({ hasText: name })
+        .filter({
+            has: page.getByRole('button', {
+                name: 'View Subscription',
+                exact: true
+            })
+        });
+
+    await expect(invitation).toHaveCount(1);
+
+    await invitation.getByRole('button', {
+        name: 'View Subscription',
+        exact: true
+    }).click();
+
+    const dialog = page.getByRole('dialog', {
+        name,
+        exact: true
+    });
+
+    await expect(dialog).toBeVisible();
+
+    return dialog;
+}
+
+test.describe('Final shared subscription regression', () => {
+    test.beforeEach(async ({ page }) => {
+        await protect(page);
+        await register(page, account());
+    });
+
+    test.afterEach(async ({ page }) => {
+        expect(browserErrors.get(page) || []).toEqual([]);
+    });
+
+    test('Owner edits and cancels shared subscription and member receives updated data',
+        async ({ page, browser }) => {
+
+        await withTestUser(browser, 'QA Member', async (memberPage, member) => {
+            const name = 'Shared Update Plan';
+
+            await createSubscription(page, name, '12');
+
+            const ownerDialog = await details(page, name);
+
+            expect((await invite(page, ownerDialog, member.email)).ok())
+                .toBeTruthy();
+
+            await expect(ownerDialog.locator('.sub-participant-row')
+                .filter({ hasText: member.email }))
+                .toContainText('Pending');
+
+            await ownerDialog.getByRole('button', {
+                name: 'Close',
+                exact: true
+            }).click();
+
+            const memberDialog = await openTestInvitation(memberPage, name);
+
+            await memberDialog.getByRole('button', {
+                name: 'Accept Invitation'
+            }).click();
+
+            const share = memberDialog.locator('.sub-details-price')
+                .filter({ hasText: 'Your share' });
+
+            await expect(share).toContainText('$6.00');
+
+            await action(page, name, 'Edit');
+
+            const editDialog = page.getByRole('dialog');
+
+            await editDialog.locator('#sub-price').fill('30');
+
+            await editDialog.getByRole('button', {
+                name: 'Save Changes'
+            }).click();
+
+            await expect(editDialog).toBeHidden();
+
+            await memberPage.reload();
+
+            await expect(memberDialog).toBeVisible();
+
+            await expect(share).toContainText('$15.00');
+
+            await expect(memberDialog.locator('.sub-details-price')
+                .filter({ hasText: 'Total plan' }))
+                .toContainText('$30.00');
+
+            await action(page, name, 'Cancel subscription');
+
+            const cancelDialog = page.getByRole('dialog', {
+                name: 'Cancel Subscription'
+            });
+
+            await cancelDialog.getByRole('button', {
+                name: 'Confirm Cancellation'
+            }).click();
+
+            await expect(cancelDialog).toBeHidden();
+            await expect(row(page, name)).toContainText('Canceled');
+
+            await memberPage.reload();
+
+            await expect(memberDialog.locator('.sub-badge--status'))
+                .toHaveText('Canceled');
+
+            await memberDialog.getByRole('button', {
+                name: 'Close',
+                exact: true
+            }).click();
+
+            await expect(row(memberPage, name)).toContainText('Canceled');
+        });
+    });
+
+    test('Declined invitation removes participant and preserves owner share',
+        async ({ page, browser }) => {
+
+        await withTestUser(browser, 'QA Declining Member', async (memberPage, member) => {
+            const name = 'Decline Invitation Plan';
+
+            await createSubscription(page, name, '12');
+
+            const ownerDialog = await details(page, name);
+
+            expect((await invite(page, ownerDialog, member.email)).ok())
+                .toBeTruthy();
+
+            await expect(ownerDialog.locator('.sub-participant-row')
+                .filter({ hasText: member.email }))
+                .toContainText('Pending');
+
+            const memberDialog = await openTestInvitation(memberPage, name);
+
+            await memberDialog.getByRole('button', {
+                name: 'Decline Invitation'
+            }).click();
+
+            await expect(memberDialog).toBeHidden();
+
+            await memberPage.reload();
+
+            await expect(row(memberPage, name)).toHaveCount(0);
+
+            await page.reload();
+
+            await expect(ownerDialog).toBeVisible();
+
+            await expect(ownerDialog.locator('.sub-participant-row')
+                .filter({ hasText: member.email }))
+                .toHaveCount(0);
+
+            await expect(ownerDialog.locator('.sub-details-price').last())
+                .toContainText('$12.00');
+        });
+    });
+
+    test('Member cannot edit or cancel owner subscription and stranger cannot view details',
+        async ({ page, browser }) => {
+
+        await withTestUser(browser, 'QA Limited Member', async (memberPage, member) => {
+            const name = 'Restricted Plan';
+
+            await createSubscription(page, name, '20');
+
+            const ownerDialog = await details(page, name);
+
+            const subscriptionId = new URL(page.url())
+                .searchParams.get('subscriptionId');
+
+            expect(subscriptionId).toBeTruthy();
+
+            expect((await invite(page, ownerDialog, member.email)).ok())
+                .toBeTruthy();
+
+            const memberDialog = await openTestInvitation(memberPage, name);
+
+            await memberDialog.getByRole('button', {
+                name: 'Accept Invitation'
+            }).click();
+
+            await expect(memberDialog.getByRole('button', {
+                name: 'Mark as Paid'
+            })).toBeVisible();
+
+            await expect(memberDialog.getByRole('button', {
+                name: 'Send Invitation'
+            })).toHaveCount(0);
+
+            await memberDialog.getByRole('button', {
+                name: 'Close',
+                exact: true
+            }).click();
+
+            await row(memberPage, name)
+                .locator('td').last()
+                .locator('button, summary').first()
+                .click();
+
+            await expect(memberPage.getByRole('button', {
+                name: 'Edit',
+                exact: true
+            })).toHaveCount(0);
+
+            await expect(memberPage.getByRole('button', {
+                name: 'Cancel subscription',
+                exact: true
+            })).toHaveCount(0);
+
+            await withTestUser(browser, 'QA Stranger', async (strangerPage) => {
+                const responsePromise = apiResponse(
+                    strangerPage,
+                    'GET',
+                    `/subscriptions/${subscriptionId}`
+                );
+
+                await strangerPage.goto(
+                    `/subscriptions?subscriptionId=${subscriptionId}`
+                );
+
+                const response = await responsePromise;
+
+                expect([403, 404]).toContain(response.status());
+
+                await expect(strangerPage.getByRole('dialog', {
+                    name: 'Subscription Details'
+                })).toBeVisible();
+
+                await expect(strangerPage.locator('.sub-details-price'))
+                    .toHaveCount(0);
+
+                await expect(row(strangerPage, name)).toHaveCount(0);
+            });
+        });
+    });
+});
