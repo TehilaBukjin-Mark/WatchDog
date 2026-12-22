@@ -686,6 +686,19 @@ const updatePaymentStatus = async (
   }
 
   const userIdStr = String(userId);
+
+  const isHiddenForUser = (sub) =>
+    (sub?.hiddenForUserIds || []).some(
+      (id) => extractIdString(id) === userIdStr
+    );
+
+  if (isHiddenForUser(subscription)) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'Subscription not found'
+    );
+  }
   const participants = Array.isArray(subscription.participants)
     ? subscription.participants
     : [];
@@ -732,6 +745,7 @@ const updatePaymentStatus = async (
       invitationStatus: 'Accepted',
     },
     {
+      hiddenForUserIds: { $ne: userId },
       $or: [
         { status: { $ne: 'Canceled' } },
         { nextBillingDate: { $gte: now } },
@@ -743,6 +757,14 @@ const updatePaymentStatus = async (
     const current = await subscriptionRepository.findSubscriptionById(
       subscriptionId
     );
+
+    if (isHiddenForUser(current)) {
+      throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'Subscription not found'
+      );
+    }
 
     if (current && isCanceledPaymentWindowClosed(current, now)) {
       throw new AppError(

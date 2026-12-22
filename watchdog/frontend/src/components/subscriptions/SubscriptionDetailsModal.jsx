@@ -22,7 +22,6 @@ export default function SubscriptionDetailsModal({
     actionError = '',
     onClearActionError
 }) {
-    const [isLeaveConfirmationOpen, setIsLeaveConfirmationOpen] = useState(false);
     const [inviteEmail, setInviteEmail] = useState('');
     const [inviteError, setInviteError] = useState('');
     const [participantToRemove, setParticipantToRemove] = useState(null);
@@ -129,36 +128,6 @@ export default function SubscriptionDetailsModal({
             )
         );
     };
-
-    const handleLeave = () =>
-        onSharedAction(
-            () => subscriptionsApi.removeParticipant(
-                subscription._id,
-                currentParticipant.userId
-            ),
-            { closeAfterSuccess: true }
-        );
-
-    if (isLeaveConfirmationOpen) {
-        return (
-            <ConfirmationModal
-                isOpen
-                title="Leave subscription"
-                onClose={() => {
-                    onClearActionError?.();
-                    setIsLeaveConfirmationOpen(false);
-                }}
-                onConfirm={handleLeave}
-                confirmLabel="Leave Subscription"
-                pendingLabel="Leaving..."
-                isPending={isActionPending}
-            >
-                <p>Are you sure you want to leave {name}?</p>
-                <p>This subscription will be removed from your list.</p>
-                {actionError && <Error message={actionError} />}
-            </ConfirmationModal>
-        );
-    }
 
     if (participantToRemove) {
         return (
@@ -318,22 +287,6 @@ export default function SubscriptionDetailsModal({
                     </section>
                 )}
 
-                {!isOwner && isAcceptedParticipant && (
-                    <section className="sub-details-participants">
-                        <h3>Leave subscription</h3>
-                        <p>
-                            Leaving will remove this subscription from your list.
-                        </p>
-
-                        <Button
-                            variant="danger"
-                            disabled={isActionPending}
-                            onClick={() => setIsLeaveConfirmationOpen(true)}
-                        >
-                            Leave Subscription
-                        </Button>
-                    </section>
-                )}
 
                 {isOwner && status !== 'Canceled' && (
                     <section className="sub-details-participants">

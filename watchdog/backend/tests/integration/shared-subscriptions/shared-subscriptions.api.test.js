@@ -1,4 +1,4 @@
-﻿const { describe, it, before, after, beforeEach } = require('node:test');
+const { describe, it, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const mongoose = require('mongoose');
@@ -112,6 +112,173 @@ describe('Shared Subscriptions API Integration Tests (/api/v1/subscriptions/:id/
     const body = await res.json();
     return body.data;
   };
+
+  const subscriptionRequest = (id, token, method = 'GET', suffix = '', body) =>
+    fetch(`${baseUrl}/api/v1/subscriptions/${id}${suffix}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+  const createAcceptedSharedSubscription = async () => {
+    const sub = await createBaseSubscription([
+      'dana@example.com',
+      'noa@example.com',
+    ]);
+
+    for (const token of [danaToken, noaToken]) {
+      const response = await subscriptionRequest(
+        sub._id, token, 'PATCH', '/participants/invitation',
+        { action: 'accept' }
+      );
+      assert.equal(response.status, 200);
+    }
+
+    return sub;
+  };
+
+  it('Owner deletion cancels an active shared subscription and hides it only for the owner', async () => {
+    const sub = await createAcceptedSharedSubscription();
+
+    const response = await subscriptionRequest(
+      sub._id, ownerToken, 'DELETE'
+    );
+    assert.equal(response.status, 200);
+
+    const stored = await Subscription.findById(sub._id);
+    assert.ok(stored);
+    assert.equal(stored.status, 'Canceled');
+    assert.ok(stored.canceledAt);
+    assert.equal(stored.participants.length, 3);
+    assert.deepEqual(
+      stored.hiddenForUserIds.map(String),
+      [String(owner._id)]
+    );
+
+    assert.equal(
+      (await subscriptionRequest(sub._id, ownerToken)).status,
+      404
+    );
+
+    for (const token of [danaToken, noaToken]) {
+      const details = await subscriptionRequest(sub._id, token);
+      assert.equal(details.status, 200);
+      const body = await details.json();
+      assert.equal(body.data.status, 'Canceled');
+      assert.equal(body.data.acceptedParticipantsCount, 3);
+    }
+
+    const notifications = await Notification.find({
+      relatedEntityId: sub._id,
+      title: 'Shared subscription canceled',
+    });
+
+    assert.deepEqual(
+      notifications.map((n) => String(n.userId)).sort(),
+      [String(dana._id), String(noa._id)].sort()
+    );
+  });
+
+  it('Deleting a canceled shared subscription preserves participants, shares and the original cancellation date', async () => {
+    const sub = await createAcceptedSharedSubscription();
+
+    const cancel = await subscriptionRequest(
+      sub._id, ownerToken, 'PATCH', '/cancel'
+    );
+    assert.equal(cancel.status, 200);
+
+    const before = await Subscription.findById(sub._id).lean();
+    const beforeDetails = await subscriptionRequest(sub._id, noaToken);
+    assert.equal(beforeDetails.status, 200);
+    const beforeBody = await beforeDetails.json();
+
+    for (const token of [danaToken, ownerToken]) {
+      const response = await subscriptionRequest(
+        sub._id, token, 'DELETE'
+      );
+      assert.equal(response.status, 200);
+
+      assert.equal(
+        (await subscriptionRequest(sub._id, token)).status,
+        404
+      );
+
+      const list = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      assert.equal(list.status, 200);
+      const listBody = await list.json();
+      assert.ok(
+        !listBody.data.subscriptions.some(
+          (item) => item._id === sub._id
+        )
+      );
+    }
+
+    const after = await Subscription.findById(sub._id).lean();
+    assert.equal(after.status, 'Canceled');
+    assert.equal(
+      after.canceledAt.toISOString(),
+      before.canceledAt.toISOString()
+    );
+    assert.deepEqual(after.participants, before.participants);
+    assert.deepEqual(
+      after.hiddenForUserIds.map(String).sort(),
+      [String(dana._id), String(owner._id)].sort()
+    );
+
+    const details = await subscriptionRequest(sub._id, noaToken);
+    assert.equal(details.status, 200);
+    const body = await details.json();
+
+    assert.equal(body.data.status, 'Canceled');
+    assert.equal(body.data.acceptedParticipantsCount, 3);
+    assert.deepEqual(
+      body.data.participants.map((p) => p.shareAmount),
+      beforeBody.data.participants.map((p) => p.shareAmount)
+    );
+
+    const payment = await subscriptionRequest(
+      sub._id, danaToken, 'PATCH', '/participants/payment',
+      { paymentStatus: 'Paid' }
+    );
+    assert.equal(payment.status, 404);
+
+    assert.equal(await Notification.countDocuments({
+      relatedEntityId: sub._id,
+      title: 'Shared subscription canceled',
+    }), 2);
+  });
+
+  it('Unauthorized users cannot delete shared subscriptions', async () => {
+    const sub = await createAcceptedSharedSubscription();
+
+    for (const token of [outsiderToken, danaToken]) {
+      const response = await subscriptionRequest(
+        sub._id, token, 'DELETE'
+      );
+      assert.equal(response.status, 403);
+    }
+
+    const cancel = await subscriptionRequest(
+      sub._id, ownerToken, 'PATCH', '/cancel'
+    );
+    assert.equal(cancel.status, 200);
+
+    const response = await subscriptionRequest(
+      sub._id, outsiderToken, 'DELETE'
+    );
+    assert.equal(response.status, 403);
+
+    const stored = await Subscription.findById(sub._id);
+    assert.equal(stored.status, 'Canceled');
+    assert.equal(stored.hiddenForUserIds.length, 0);
+    assert.equal(stored.participants.length, 3);
+  });
+
 
   it('POST /:id/participants invites registered & unregistered users, converts personal sub, and blocks duplicates with 409', async () => {
     const sub = await createBaseSubscription([]);

@@ -165,6 +165,13 @@ const subscriptionSchema = new mongoose.Schema(
       type: [participantSchema],
       default: [],
     },
+    hiddenForUserIds: {
+      type: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      }],
+      default: [],
+    },
     canceledAt: {
       type: Date,
       default: null,
