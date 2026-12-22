@@ -550,3 +550,87 @@ describe('validateDocuments', () => {
         assert.equal(Object.hasOwn(file, 'type'), false);
     });
 });
+
+describe('Purchase date regression', () => {
+    function dateAtOffset(offset) {
+        const date = new Date();
+        date.setUTCDate(date.getUTCDate() + offset);
+        return date.toISOString().slice(0, 10);
+    }
+
+    it('rejects a future purchase date on create', () => {
+        assert.throws(
+            () => validateCreateProduct(validProduct({
+                purchaseDate: dateAtOffset(1),
+            })),
+            {
+                code: 'VALIDATION_ERROR',
+                statusCode: 400,
+                message: 'Purchase date cannot be in the future',
+            }
+        );
+    });
+
+    it('rejects a future purchase date on update', () => {
+        assert.throws(
+            () => validateUpdateProduct({
+                purchaseDate: dateAtOffset(1),
+            }),
+            {
+                code: 'VALIDATION_ERROR',
+                statusCode: 400,
+                message: 'Purchase date cannot be in the future',
+            }
+        );
+    });
+
+    it('accepts today as purchase date on create', () => {
+        const today = dateAtOffset(0);
+        const result = validateCreateProduct(validProduct({
+            purchaseDate: today,
+        }));
+
+        assert.equal(
+            result.purchaseDate.toISOString(),
+            today + 'T00:00:00.000Z'
+        );
+    });
+
+    it('accepts today as purchase date on update', () => {
+        const today = dateAtOffset(0);
+        const result = validateUpdateProduct({
+            purchaseDate: today,
+        });
+
+        assert.equal(
+            result.purchaseDate.toISOString(),
+            today + 'T00:00:00.000Z'
+        );
+    });
+
+    it('accepts a past purchase date', () => {
+        const yesterday = dateAtOffset(-1);
+        const result = validateCreateProduct(validProduct({
+            purchaseDate: yesterday,
+        }));
+
+        assert.equal(
+            result.purchaseDate.toISOString(),
+            yesterday + 'T00:00:00.000Z'
+        );
+    });
+
+    it('allows a future warranty expiration date', () => {
+        const future = dateAtOffset(365);
+        const result = validateCreateProduct({
+            name: 'Laptop',
+            purchaseDate: dateAtOffset(0),
+            warrantyEndDate: future,
+        });
+
+        assert.equal(
+            result.warrantyEndDate.toISOString(),
+            future + 'T00:00:00.000Z'
+        );
+    });
+});

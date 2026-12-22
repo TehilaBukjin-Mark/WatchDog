@@ -15,7 +15,8 @@ before(async () => {
     app.post('/upload', uploadMiddleware, (req, res) => {
         res.status(200).json({
             success: true,
-            fileCount: req.files.length
+            fileCount: req.files.length,
+            fileNames: req.files.map(file => file.originalname)
         });
     });
 
@@ -126,3 +127,36 @@ test('rejects an unsupported file type', async () => {
     assert.equal(status, 400);
     assert.equal(body.error.code, 'INVALID_FILE_TYPE');
 });
+
+
+const filenameCases = [
+    'receipt.pdf',
+    '\u05d3\u05d5\u05d2\u05de\u05d0\u05d5\u05ea 05.pdf',
+    'receipt-\u05e7\u05d1\u05dc\u05d4.pdf',
+    'caf\u00e9.pdf',
+    '\u6587\u4ef6.pdf',
+    'receipt-\u{1F4C4} (05).pdf'
+];
+
+for (const fileName of filenameCases) {
+    test('preserves uploaded filename: ' + fileName, async () => {
+        const form = new FormData();
+        const file = new Blob(
+            [Buffer.alloc(1024)],
+            { type: 'application/pdf' }
+        );
+
+        form.append('files', file, fileName);
+
+        const response = await fetch(baseUrl + '/upload', {
+            method: 'POST',
+            body: form
+        });
+
+        const body = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.equal(body.fileCount, 1);
+        assert.deepEqual(body.fileNames, [fileName]);
+    });
+}
