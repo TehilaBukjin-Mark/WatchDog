@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
     Play,
     Music2,
@@ -8,7 +8,7 @@ import {
     Gamepad2,
     Newspaper,
     CreditCard,
-    MoreHorizontal,
+
     Users
 } from 'lucide-react';
 
@@ -19,6 +19,7 @@ import {
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
 import SubscriptionFilters from './SubscriptionFilters.jsx';
+import SubscriptionActionsMenu from './SubscriptionActionsMenu.jsx';
 
 const categoryIcons = {
     Streaming: Play,
@@ -47,49 +48,13 @@ export default function SubscriptionTable({
     onViewDetails,
     onEdit,
     onRequestCancel,
+    onRequestLeave,
     onRequestDelete,
     isMutating
 }) {
-    const tableRef = useRef(null);
-
-    useEffect(() => {
-        const getOpenMenus = () =>
-            tableRef.current?.querySelectorAll(
-                '.dashboard-row-actions[open]'
-            ) ?? [];
-
-        const handleOutsideClick = (event) => {
-            for (const menu of getOpenMenus()) {
-                if (!menu.contains(event.target)) {
-                    menu.open = false;
-                }
-            }
-        };
-
-        const handleEscape = (event) => {
-            if (event.key !== 'Escape') return;
-
-            for (const menu of getOpenMenus()) {
-                const containsFocus = menu.contains(document.activeElement);
-                menu.open = false;
-
-                if (containsFocus) {
-                    menu.querySelector('summary')?.focus();
-                }
-            }
-        };
-
-        document.addEventListener('click', handleOutsideClick, true);
-        document.addEventListener('keydown', handleEscape);
-
-        return () => {
-            document.removeEventListener('click', handleOutsideClick, true);
-            document.removeEventListener('keydown', handleEscape);
-        };
-    }, []);
 
     return (
-        <section ref={tableRef} className="dashboard-table-card">
+        <section className="dashboard-table-card">
             <div className="dashboard-table-heading">
                 <h2>All subscriptions</h2>
 
@@ -235,14 +200,10 @@ export default function SubscriptionTable({
                                     </td>
 
                                     <td>
-                                        <details className="dashboard-row-actions">
-                                            <summary
-                                                aria-label={`Actions for ${sub.name}`}
-                                            >
-                                                <MoreHorizontal size={19} />
-                                            </summary>
-
-                                            <div className="dashboard-row-menu">
+                                        <SubscriptionActionsMenu
+                                            name={sub.name}
+                                            disabled={isMutating}
+                                        >
                                                 <button
                                                     type="button"
                                                     disabled={isMutating}
@@ -271,7 +232,18 @@ export default function SubscriptionTable({
                                                     </>
                                                 )}
 
-                                                {sub.isOwner && (
+                                                {!sub.isOwner && !canceled && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={isMutating}
+                                                        className="dashboard-delete"
+                                                        onClick={() => onRequestLeave(sub)}
+                                                    >
+                                                        Leave &amp; Delete
+                                                    </button>
+                                                )}
+
+                                                {(sub.isOwner || canceled) && (
                                                     <button
                                                         type="button"
                                                         className="dashboard-delete"
@@ -281,8 +253,7 @@ export default function SubscriptionTable({
                                                         Delete
                                                     </button>
                                                 )}
-                                            </div>
-                                        </details>
+                                            </SubscriptionActionsMenu>
                                     </td>
                                 </tr>
                             );

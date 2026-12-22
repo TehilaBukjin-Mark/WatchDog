@@ -745,7 +745,10 @@ button.highlight-title {
     position: relative;
 }
 
-.dashboard-row-actions summary {
+.dashboard-row-actions .dashboard-row-trigger {
+    border: 0;
+    padding: 0;
+    background: transparent;
     display: grid;
     place-items: center;
     width: 28px;
@@ -756,11 +759,11 @@ button.highlight-title {
     color: var(--dash-muted);
 }
 
-.dashboard-row-actions summary::-webkit-details-marker {
+.dashboard-row-actions .dashboard-row-trigger::-webkit-details-marker {
     display: none;
 }
 
-.dashboard-row-actions summary:hover {
+.dashboard-row-actions .dashboard-row-trigger:hover {
     background: #eeeae2;
 }
 
@@ -1250,4 +1253,15 @@ button.highlight-title {
     .dashboard-global-search input {
         font-size: 12px;
     }
+}
+
+/* Subscription actions portal */
+.dashboard-row-menu-portal {
+    position: fixed;
+    right: auto;
+    bottom: auto;
+    z-index: 110;
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+    overflow-y: auto;
 }

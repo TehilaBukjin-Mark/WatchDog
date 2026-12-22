@@ -854,6 +854,18 @@ const getSubscriptionById = async (subscriptionId, userId, now = new Date()) => 
   }
 
   const userIdStr = String(userId);
+
+  const isHidden = (subscription.hiddenForUserIds || []).some(
+    (id) => extractIdString(id) === userIdStr
+  );
+
+  if (isHidden) {
+    throw new AppError(
+      404,
+      'RESOURCE_NOT_FOUND',
+      'Subscription not found'
+    );
+  }
   const isOwner = extractIdString(subscription.ownerUserId) === userIdStr;
   const isParticipant =
     Array.isArray(subscription.participants) &&
@@ -1107,7 +1119,12 @@ if (!updatedPopulated) {
   return formatSubscriptionResponse(updatedPopulated, userId, now);
 };
 
-const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
+const cancelSubscription = async (
+  subscriptionId,
+  userId,
+  now = new Date(),
+  { hideForOwner = false } = {}
+) => {
   ensureValidObjectId(subscriptionId);
 
   const existing = await subscriptionRepository.findSubscriptionById(subscriptionId);
@@ -1124,17 +1141,26 @@ const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
   }
 
   if (existing.status === 'Canceled') {
+    if (hideForOwner) {
+      const hidden =
+        await subscriptionRepository.hideCanceledSubscriptionForUser(
+          subscriptionId,
+          userId
+        );
+
+      if (!hidden) {
+        throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
+      }
+
+      return { deleted: true };
+    }
+
     throw new AppError(
       400,
       'BUSINESS_RULE_VIOLATION',
       'Subscription is already canceled'
     );
   }
-
-  // await subscriptionRepository.updateSubscriptionById(subscriptionId, {
-  //   status: 'Canceled',
-  //   canceledAt: now,
-  // });
 
   const canceled = await subscriptionRepository.updateSubscriptionById(
     subscriptionId,
@@ -1143,10 +1169,27 @@ const cancelSubscription = async (subscriptionId, userId, now = new Date()) => {
       canceledAt: now,
     },
     { status: { $ne: 'Canceled' } },
-    { $pull: { participants: { invitationStatus: 'Pending' } } }
+    {
+      $pull: { participants: { invitationStatus: 'Pending' } },
+      ...(hideForOwner
+        ? { $addToSet: { hiddenForUserIds: userId } }
+        : {}),
+    }
   );
 
   if (!canceled) {
+    if (hideForOwner) {
+      const hidden =
+        await subscriptionRepository.hideCanceledSubscriptionForUser(
+          subscriptionId,
+          userId
+        );
+
+      if (hidden) {
+        return { deleted: true };
+      }
+    }
+
     await handleSubscriptionUpdateConflict(subscriptionId);
   }
 
@@ -1197,6 +1240,24 @@ const deleteSubscription = async (subscriptionId, userId) => {
     throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
   }
 
+  if (existing.status === 'Canceled') {
+    const hidden =
+      await subscriptionRepository.hideCanceledSubscriptionForUser(
+        subscriptionId,
+        userId
+      );
+
+    if (!hidden) {
+      throw new AppError(
+        403,
+        'FORBIDDEN',
+        'You do not have permission to delete this subscription'
+      );
+    }
+
+    return { deleted: true };
+  }
+
   if (extractIdString(existing.ownerUserId) !== String(userId)) {
     throw new AppError(
       403,
@@ -1205,7 +1266,12 @@ const deleteSubscription = async (subscriptionId, userId) => {
     );
   }
 
-  await subscriptionRepository.deleteSubscriptionById(subscriptionId);
+  await cancelSubscription(
+    subscriptionId,
+    userId,
+    new Date(),
+    { hideForOwner: true }
+  );
   return { deleted: true };
 };
 

@@ -189,6 +189,7 @@ test('findUserSubscriptions queries owned and accepted subscriptions', async (t)
         mockSubscription.find.mock.calls[0].arguments,
         [
             {
+                hiddenForUserIds: { $ne: userId },
                 $or: [
                     { ownerUserId: userId },
                     {
