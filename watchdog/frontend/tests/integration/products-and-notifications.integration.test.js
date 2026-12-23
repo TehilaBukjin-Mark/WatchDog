@@ -28,6 +28,9 @@ import {
 } from '../../src/api/products.api.js';
 import {
   listNotifications,
+  markNotificationRead,
+  markNotificationAsUnread,
+  markAllAsRead,
   deleteNotification,
   deleteAllNotifications,
 } from '../../src/api/notifications.api.js';
@@ -190,11 +193,37 @@ describe('Products & Notifications API - Real HTTP Integration (Issue 4.4)', () 
           success: true,
           data: {
             notifications: [
-              { _id: 'notif-1', type: 'WarrantyExpiring', title: 'Warranty Expiring' },
-              { _id: 'notif-2', type: 'SubscriptionBilling', title: 'Upcoming Charge' },
+              { _id: 'notif-1', type: 'WarrantyExpiring', title: 'Warranty Expiring', isRead: false },
+              { _id: 'notif-2', type: 'SubscriptionBilling', title: 'Upcoming Charge', isRead: true },
             ],
           },
-          meta: { totalCount: 2 },
+          meta: { totalCount: 2, unreadCount: 1 },
+        });
+      }
+
+      if (req.method === 'PATCH' && url.pathname === '/api/v1/notifications/read-all') {
+        return sendJson(res, 200, {
+          success: true,
+          message: 'All notifications marked as read',
+          data: { modifiedCount: 1 },
+          meta: { unreadCount: 0 },
+        });
+      }
+
+      if (req.method === 'PATCH' && url.pathname === '/api/v1/notifications/notif-1/read') {
+        const { isRead = true } = bodyText ? JSON.parse(bodyText) : {};
+        return sendJson(res, 200, {
+          success: true,
+          message: isRead ? 'Notification marked as read' : 'Notification marked as unread',
+          data: {
+            notification: {
+              _id: 'notif-1',
+              type: 'WarrantyExpiring',
+              title: 'Warranty Expiring',
+              isRead,
+            },
+          },
+          meta: { unreadCount: isRead ? 0 : 1 },
         });
       }
 
@@ -372,16 +401,48 @@ describe('Products & Notifications API - Real HTTP Integration (Issue 4.4)', () 
     }
   });
 
-  it('lists, deletes one, and clears all notifications over HTTP', async () => {
+  it('lists, marks as read or unread, deletes one, and clears all notifications over HTTP', async () => {
     const listRes = await listNotifications();
     assert.equal(listRes.data.notifications.length, 2);
     assert.equal(listRes.meta.totalCount, 2);
+    assert.equal(listRes.meta.unreadCount, 1);
+
+    const markedRead = await markNotificationRead('notif-1');
+    assert.equal(lastRequest.method, 'PATCH');
+    assert.equal(lastRequest.path, '/api/v1/notifications/notif-1/read');
+    assert.equal(lastRequest.bodyText, '');
+    assert.equal(markedRead.data.notification.isRead, true);
+    assert.equal(markedRead.meta.unreadCount, 0);
+
+    const markedUnread = await markNotificationAsUnread('notif-1');
+    assert.equal(lastRequest.method, 'PATCH');
+    assert.equal(lastRequest.path, '/api/v1/notifications/notif-1/read');
+    assert.deepEqual(JSON.parse(lastRequest.bodyText), { isRead: false });
+    assert.equal(markedUnread.data.notification.isRead, false);
+    assert.equal(markedUnread.meta.unreadCount, 1);
+
+    const markedAll = await markAllAsRead();
+    assert.equal(lastRequest.method, 'PATCH');
+    assert.equal(lastRequest.path, '/api/v1/notifications/read-all');
+    assert.match(lastRequest.headers.authorization, /^Bearer /);
+    assert.deepEqual(markedAll, {
+      success: true,
+      message: 'All notifications marked as read',
+      data: { modifiedCount: 1 },
+      meta: { unreadCount: 0 },
+    });
 
     const delOne = await deleteNotification('notif-1');
+    assert.equal(lastRequest.method, 'DELETE');
+    assert.equal(lastRequest.path, '/api/v1/notifications/notif-1');
     assert.equal(delOne.success, true);
+    assert.equal(delOne.message, 'Notification deleted');
 
     const delAll = await deleteAllNotifications();
+    assert.equal(lastRequest.method, 'DELETE');
+    assert.equal(lastRequest.path, '/api/v1/notifications');
     assert.equal(delAll.success, true);
+    assert.equal(delAll.message, 'All notifications deleted');
     assert.equal(delAll.data.deletedCount, 2);
   });
 });

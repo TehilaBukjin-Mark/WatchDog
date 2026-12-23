@@ -63,6 +63,7 @@ test('creates and retrieves a notification from MongoDB', async () => {
   assert.equal(saved.message, notification.message);
   assert.ok(saved.userId.equals(notification.userId));
   assert.equal(saved.emailSent, false);
+  assert.equal(saved.isRead, false);
   assert.ok(saved.createdAt instanceof Date);
   assert.equal(saved.updatedAt, undefined);
 });

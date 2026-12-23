@@ -7,7 +7,6 @@ import Error from '../../components/common/Error.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import SubscriptionTable from '../../components/subscriptions/SubscriptionTable.jsx';
 import ConfirmationModal from '../../components/common/ConfirmationModal.jsx';
-import SubscriptionCard from '../../components/subscriptions/SubscriptionCard.jsx';
 import SubscriptionDetailsModal from '../../components/subscriptions/SubscriptionDetailsModal.jsx';
 import useAuth from '../../hooks/useAuth.js';
 import useSharedSubscription from '../../hooks/useSharedSubscription.js';
@@ -20,6 +19,8 @@ import {
     SUBSCRIPTION_STATUSES,
     filterAndSortSubscriptions
 } from '../../utils/subscriptions.utils.js';
+import { getNotificationTargetId } from '../../utils/notifications.utils.js';
+import useNotificationHighlight from '../../hooks/useNotificationHighlight.js';
 import DashboardHero from '../../components/subscriptions/DashboardHero.jsx';
 import '../../styles/dashboard.css';
 import DashboardHighlights from '../../components/subscriptions/DashboardHighlights.jsx';
@@ -27,11 +28,10 @@ import DashboardHighlights from '../../components/subscriptions/DashboardHighlig
 export default function SubscriptionsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const { user } = useAuth();
-    const detailsId = searchParams.get('subscriptionId');
     const openDetailsModal = (subscription) => {
         setSearchParams((previous) => {
             const next = new URLSearchParams(previous);
-            next.set('subscriptionId', subscription._id);
+            next.set('subscriptionId', subscription._id ?? getNotificationTargetId(subscription));
             return next;
         });
     };
@@ -84,6 +84,24 @@ export default function SubscriptionsPage() {
     const [subscriptionToDelete, setSubscriptionToDelete] = useState(null);
     const [isLeaveAction, setIsLeaveAction] = useState(false);
     const [isMutating, setIsMutating] = useState(false);
+    const [pendingInvitation, setPendingInvitation] = useState(null);
+
+    const resetNotificationFilters = useCallback(() => {
+        setStatusFilter('ALL');
+        setCategoryFilter('ALL');
+        setOwnershipFilter('ALL');
+        setPendingInvitation(null);
+    }, []);
+
+    const { highlightedId, isNotificationNavigation } = useNotificationHighlight({
+        entityType: 'Subscription',
+        targetAttribute: 'data-subscription-id',
+        isLoading,
+        resetFilters: resetNotificationFilters,
+        detailParam: 'subscriptionId',
+        searchParam: 'q',
+    });
+    const detailsId = isNotificationNavigation ? null : searchParams.get('subscriptionId');
 
     const mutationLockRef = useRef(false);
     const subscriptionsRequestRef = useRef(0);
@@ -104,6 +122,7 @@ export default function SubscriptionsPage() {
             if (isLatestRequest()) {
                 setSubscriptions(response?.data?.subscriptions || []);
                 setSummary(response?.meta?.summary || null);
+                setPendingInvitation(null);
             }
         } catch (err) {
             if (isLatestRequest()) {
@@ -188,6 +207,33 @@ export default function SubscriptionsPage() {
         setSortBy('nextBillingDate');
         setSortOrder('asc');
     };
+
+    const currentUserId = user?._id || user?.id;
+    useEffect(() => {
+        if (!highlightedId || isLoading || loadError ||
+            subscriptions.some((item) => getNotificationTargetId(item) === highlightedId)) return;
+
+        // Pending participants can access invitation details, but are excluded from the list.
+        let ignore = false;
+        async function fetchPendingInvitation() {
+            try {
+                const { data: subscription } = await subscriptionsApi.getSubscriptionById(highlightedId);
+                if (ignore || !subscription) return;
+
+                const isPending = subscription.participants?.some((participant) =>
+                    participant.invitationStatus === 'Pending' &&
+                    participant.userId != null &&
+                    String(participant.userId) === String(currentUserId)
+                );
+                if (isPending) setPendingInvitation(subscription);
+            } catch {
+                // The subscription may no longer be accessible.
+            }
+        }
+
+        fetchPendingInvitation();
+        return () => { ignore = true; };
+    }, [highlightedId, isLoading, loadError, subscriptions, currentUserId]);
 
 
     const openEditModal = (sub) => {
@@ -331,6 +377,26 @@ export default function SubscriptionsPage() {
 
                         <DashboardHero summary={summary} />
 
+                        {pendingInvitation && (
+                            <section
+                                aria-label="Pending subscription invitation"
+                                data-subscription-id={getNotificationTargetId(pendingInvitation)}
+                                className={`dashboard-table-card dashboard-invitation-card ${
+                                    highlightedId === getNotificationTargetId(pendingInvitation)
+                                        ? 'dashboard-invitation-highlight'
+                                        : ''
+                                }`}
+                            >
+                                <div>
+                                    <h2>{pendingInvitation.name}</h2>
+                                    <p>Pending shared subscription invitation</p>
+                                </div>
+                                <Button variant="secondary" onClick={() => openDetailsModal(pendingInvitation)}>
+                                    Review invitation
+                                </Button>
+                            </section>
+                        )}
+
                         <DashboardHighlights
                             subscriptions={subscriptions}
                             onViewDetails={openDetailsModal}
@@ -370,6 +436,7 @@ export default function SubscriptionsPage() {
                                 setIsLeaveAction(false);
                                 setSubscriptionToDelete(sub);
                             }}
+                            highlightedSubscriptionId={highlightedId}
                             isMutating={isMutating}
                         >
                             <details className="dashboard-advanced-filters">

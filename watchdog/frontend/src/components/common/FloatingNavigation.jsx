@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 export default function FloatingNavigation({
-    notificationsCount,
+    notificationsUnreadCount,
     onAddSubscription,
     onAddProduct
 }) {
@@ -96,10 +96,10 @@ export default function FloatingNavigation({
             <NavLink
                 to="/notifications"
                 className="floating-nav-link"
-                aria-label={`Notifications (${notificationsCount || 0})`}
+                aria-label={`Notifications (${notificationsUnreadCount || 0} unread)`}
             >
                 <Bell size={21} />
-                {notificationsCount > 0 && (
+                {notificationsUnreadCount > 0 && (
                     <i className="floating-notification-dot" />
                 )}
                 <span>Notifications</span>

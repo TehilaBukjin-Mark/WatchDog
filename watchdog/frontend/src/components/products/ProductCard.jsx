@@ -36,6 +36,8 @@ export default function ProductCard({
     onOpen,
     onDelete,
     disabled = false,
+    productId = product._id,
+    highlighted = false,
 }) {
     const meta = getWarrantyDisplayMeta(product);
     const chip = STATUS_CHIPS[meta.key];
@@ -45,7 +47,8 @@ export default function ProductCard({
 
     return (
         <Card
-            className={`wd-card wd-product-card${
+            data-product-id={productId}
+            className={`wd-card wd-product-card${highlighted ? " product-card--notification-highlight" : ""}${
                 chip ? ` wd-product-card--${chip.modifier}` : ''
             }`}
         >

@@ -593,3 +593,13 @@
         animation: none;
     }
 }
+
+
+/* Notification target highlight */
+.wd-products-page .wd-product-card.product-card--notification-highlight {
+    background-color: #fff0d6;
+    border-color: #9c7048;
+    outline: 2px solid #9c7048;
+    outline-offset: 2px;
+    opacity: 1;
+}

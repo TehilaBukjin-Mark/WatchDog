@@ -1,5 +1,5 @@
 const express = require('express');
-const { param, validationResult } = require('express-validator');
+const { body, param, validationResult } = require('express-validator');
 const { AppError } = require('../../utils/AppError');
 const { authMiddleware } = require('../../middlewares/auth.middleware');
 const notificationController = require('./notification.controller');
@@ -26,12 +26,9 @@ const validateRequest = (req, res, next) => {
     return next();
 };
 
-const notificationIdValidation = [
-    param('id')
-        .isMongoId()
-        .withMessage('Invalid notification ID'),
-    validateRequest
-];
+const notificationIdValidation = param('id')
+    .isMongoId()
+    .withMessage('Invalid notification ID');
 
 router.get(
     '/',
@@ -39,10 +36,29 @@ router.get(
     notificationController.listNotifications
 );
 
+router.patch(
+    '/read-all',
+    authMiddleware,
+    notificationController.markAllNotificationsRead
+);
+
+router.patch(
+    '/:id/read',
+    authMiddleware,
+    notificationIdValidation,
+    body('isRead')
+        .optional()
+        .custom((value) => typeof value === 'boolean')
+        .withMessage('isRead must be a boolean'),
+    validateRequest,
+    notificationController.markNotificationRead
+);
+
 router.delete(
     '/:id',
     authMiddleware,
     notificationIdValidation,
+    validateRequest,
     notificationController.deleteNotification
 );
 

@@ -7,6 +7,10 @@ const {
     getRegularBillingAnchor,
     getActiveBillingTerms,
 } = require('../modules/subscriptions/subscription.service');
+const {
+    buildNormalizedParticipantsWithSplit,
+} = require('../modules/shared-subscriptions/shared-subscription.service');
+const { roundAmount } = require('../utils/currency');
 const notificationService = require('../modules/notifications/notification.service');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -229,6 +233,51 @@ async function processBillingRollover(now = new Date()) {
     };
 }
 
+const formatAmount = (currency, amount) =>
+    `${currency} ${Number(amount).toFixed(2)}`;
+
+const buildBillingAlertContent = (subscription, userId, billingDate) => {
+    const billingDateLabel = formatUtcDateKey(billingDate)
+        .split('-')
+        .reverse()
+        .join('/');
+    const terms = getActiveBillingTerms(subscription, billingDate);
+    const ownerId = extractIdString(subscription.ownerUserId);
+    const participants = Array.isArray(subscription.participants)
+        ? subscription.participants
+        : [];
+    const isShared = participants.some(
+        (participant) => extractIdString(participant.userId) !== ownerId
+    );
+
+    if (!isShared) {
+        return {
+            title: 'Upcoming subscription billing',
+            message: `${subscription.name} will be billed tomorrow (${billingDateLabel}): ${formatAmount(terms.currency, terms.price)}`,
+        };
+    }
+
+    const totalActivePrice = roundAmount(terms.price);
+    const recipientEntry = buildNormalizedParticipantsWithSplit(
+        subscription,
+        totalActivePrice
+    ).find((participant) => participant.userId === userId);
+    const total = formatAmount(terms.currency, totalActivePrice);
+    const share = formatAmount(terms.currency, recipientEntry?.shareAmount ?? 0);
+
+    if (userId === ownerId) {
+        return {
+            title: 'Upcoming subscription billing',
+            message: `${subscription.name} will be billed tomorrow (${billingDateLabel}): total ${total}, your share ${share}.`,
+        };
+    }
+
+    return {
+        title: 'Shared subscription payment reminder',
+        message: `${subscription.name} will be billed tomorrow (${billingDateLabel}). Please transfer your share of ${share} to the subscription owner.`,
+    };
+};
+
 async function dispatchSubscriptionBillingAlerts(now, dateKey) {
     const { startDate, endDate } = getUtcDayRange(now, 1);
     const subscriptions =
@@ -243,16 +292,19 @@ async function dispatchSubscriptionBillingAlerts(now, dateKey) {
         const subId = extractIdString(subscription._id);
         const recipients = getEligibleSubscriptionRecipients(subscription);
         const billingDate = new Date(subscription.nextBillingDate);
-        const billingDateLabel = formatUtcDateKey(billingDate);
-        const terms = getActiveBillingTerms(subscription, billingDate);
 
         for (const userId of recipients) {
             try {
+                const { title, message } = buildBillingAlertContent(
+                    subscription,
+                    userId,
+                    billingDate
+                );
                 const created = await notificationService.dispatchNotification({
                     userId,
                     type: 'SubscriptionBilling',
-                    title: 'Upcoming subscription billing',
-                    message: `${subscription.name} will be billed tomorrow (${billingDateLabel.split('-').reverse().join('/')}): ${terms.currency} ${Number(terms.price).toFixed(2)}`,
+                    title,
+                    message,
                     relatedEntityId: subId,
                     relatedEntityType: 'Subscription',
                     dedupKey: `billing:${subId}:${userId}:${dateKey}`,

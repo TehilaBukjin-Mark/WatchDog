@@ -14,12 +14,16 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 
 const { default: apiClient } = await import('../../src/api/apiClient.js');
-const { default: mockClient } = await import('../../src/mocks/mockClient.js');
+const {
+  default: mockClient,
+  resetMockStore,
+} = await import('../../src/mocks/mockClient.js');
 const mockData = await import('../../src/mocks/mockData.js');
 
 describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
   beforeEach(() => {
     storage.clear();
+    resetMockStore();
   });
 
   it('configures apiClient with default baseURL and 60s timeout', () => {
@@ -137,6 +141,69 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
 
     const reset = await mockClient.post('/auth/reset-password', { token: 'mock-reset-token' });
     assert.equal(reset.data.message, 'Password reset successfully');
+  });
+
+  it('loads every notification type and supporting records for the notification tester', async () => {
+    await assert.rejects(
+      () => mockClient.post('/auth/login', {
+        email: mockData.MOCK_NOTIFICATION_TESTER_EMAIL,
+        password: 'incorrect-password',
+      }),
+      (error) =>
+        error.status === 401 &&
+        error.error?.code === 'INVALID_CREDENTIALS'
+    );
+
+    const login = await mockClient.post('/auth/login', {
+      email: mockData.MOCK_NOTIFICATION_TESTER_EMAIL,
+      password: mockData.MOCK_NOTIFICATION_TESTER_PASSWORD,
+    });
+    assert.equal(login.data.user._id, mockData.MOCK_NOTIFICATION_TESTER_ID);
+
+    localStorage.setItem('watchdog_token', login.data.token);
+
+    const profile = await mockClient.get('/users/me');
+    assert.equal(profile.data.user.email, mockData.MOCK_NOTIFICATION_TESTER_EMAIL);
+
+    const subscriptions = await mockClient.get('/subscriptions');
+    assert.equal(subscriptions.data.subscriptions.length, 4);
+
+    const pending = await mockClient.get(
+      `/subscriptions/${mockData.mockNotificationTesterPendingSubscription._id}`
+    );
+    const testerParticipant = pending.data.participants.find(
+      (participant) =>
+        participant.userId === mockData.MOCK_NOTIFICATION_TESTER_ID
+    );
+    assert.equal(testerParticipant.invitationStatus, 'Pending');
+
+    const products = await mockClient.get('/products');
+    assert.deepEqual(
+      products.data.products.map((product) => product.daysUntilExpiration),
+      [1, 30]
+    );
+
+    const notifications = await mockClient.get('/notifications');
+    assert.deepEqual(
+      new Set(notifications.data.notifications.map(({ type }) => type)),
+      new Set([
+        'SubscriptionBilling',
+        'OfferEnding',
+        'WarrantyExpiring',
+        'SharedInvite',
+        'SharedUpdate',
+      ])
+    );
+    assert.ok(notifications.data.notifications.some(({ emailSent }) => emailSent));
+    assert.ok(notifications.data.notifications.some(({ emailSent }) => !emailSent));
+    assert.ok(notifications.data.notifications.some(({ canNavigate }) => canNavigate));
+    assert.ok(notifications.data.notifications.some(({ canNavigate }) => !canNavigate));
+    assert.ok(notifications.data.notifications.some(({ isRead }) => isRead));
+    assert.ok(notifications.data.notifications.some(({ isRead }) => !isRead));
+    assert.equal(
+      notifications.meta.unreadCount,
+      notifications.data.notifications.filter(({ isRead }) => !isRead).length
+    );
   });
 
   it('switches client.js between mockClient and apiClient based on DEV and VITE_USE_MOCK_API', async () => {

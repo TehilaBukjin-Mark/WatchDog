@@ -76,6 +76,7 @@ beforeEach(() => {
     for (const key of Object.keys(mockNotificationRepository)) {
         delete mockNotificationRepository[key];
     }
+    mockNotificationRepository.countUnreadNotifications = async () => 0;
 });
 
 after(async () => {
@@ -131,6 +132,7 @@ test('GET /notifications returns user notifications', async (t) => {
     assert.equal(status, 200);
     assert.equal(body.success, true);
     assert.equal(body.meta.totalCount, 1);
+    assert.equal(body.meta.unreadCount, 1);
 
     assert.deepEqual(body.data.notifications, [{
         _id: NOTIFICATION_ID,
@@ -140,6 +142,7 @@ test('GET /notifications returns user notifications', async (t) => {
         relatedEntityId: null,
         relatedEntityType: null,
         emailSent: false,
+        isRead: false,
         canNavigate: false,
         createdAt: NOTIFICATION.createdAt
     }]);
@@ -147,6 +150,105 @@ test('GET /notifications returns user notifications', async (t) => {
     assert.deepEqual(
         mockNotificationRepository.findUserNotifications.mock.calls[0].arguments,
         [USER_ID]
+    );
+});
+
+test('PATCH /notifications/:id/read marks a notification as read', async (t) => {
+    mockNotificationRepository.markNotificationRead =
+        t.mock.fn(async () => ({
+            ...NOTIFICATION,
+            isRead: true
+        }));
+
+    const { status, body } = await request(
+        'PATCH',
+        `/${NOTIFICATION_ID}/read`
+    );
+
+    assert.equal(status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.message, 'Notification marked as read');
+    assert.equal(body.data.notification._id, NOTIFICATION_ID);
+    assert.equal(body.data.notification.isRead, true);
+    assert.deepEqual(body.meta, { unreadCount: 0 });
+    assert.deepEqual(
+        mockNotificationRepository.markNotificationRead.mock.calls[0].arguments,
+        [NOTIFICATION_ID, USER_ID, true]
+    );
+});
+
+test('PATCH /notifications/:id/read is idempotent', async (t) => {
+    mockNotificationRepository.markNotificationRead =
+        t.mock.fn(async () => ({
+            ...NOTIFICATION,
+            isRead: true
+        }));
+
+    const first = await request(
+        'PATCH',
+        `/${NOTIFICATION_ID}/read`
+    );
+    const second = await request(
+        'PATCH',
+        `/${NOTIFICATION_ID}/read`
+    );
+
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+    assert.equal(first.body.data.notification.isRead, true);
+    assert.equal(second.body.data.notification.isRead, true);
+    assert.equal(
+        mockNotificationRepository.markNotificationRead.mock.callCount(),
+        2
+    );
+});
+
+test('PATCH /notifications/:id/read returns 403 for another user', async (t) => {
+    mockNotificationRepository.markNotificationRead =
+        t.mock.fn(async () => null);
+    mockNotificationRepository.findNotificationById =
+        t.mock.fn(async () => ({
+            _id: NOTIFICATION_ID,
+            userId: '507f1f77bcf86cd799439099',
+        }));
+
+    const { status, body } = await request(
+        'PATCH',
+        `/${NOTIFICATION_ID}/read`
+    );
+
+    assert.equal(status, 403);
+    assert.equal(body.error.code, 'FORBIDDEN');
+});
+
+test('PATCH /notifications/:id/read returns 404 for a missing notification', async (t) => {
+    mockNotificationRepository.markNotificationRead =
+        t.mock.fn(async () => null);
+    mockNotificationRepository.findNotificationById =
+        t.mock.fn(async () => null);
+
+    const { status, body } = await request(
+        'PATCH',
+        `/${NOTIFICATION_ID}/read`
+    );
+
+    assert.equal(status, 404);
+    assert.equal(body.error.code, 'RESOURCE_NOT_FOUND');
+});
+
+test('PATCH /notifications/:id/read rejects unauthenticated requests', async (t) => {
+    mockNotificationRepository.markNotificationRead = t.mock.fn();
+
+    const { status } = await request(
+        'PATCH',
+        `/${NOTIFICATION_ID}/read`,
+        false
+    );
+
+    assert.equal(status, 401);
+    assert.equal(
+        mockNotificationRepository.markNotificationRead.mock.callCount(),
+        0
     );
 });
 
@@ -294,4 +396,5 @@ test('GET /notifications returns empty list and totalCount 0 when user has no no
     assert.equal(body.success, true);
     assert.deepEqual(body.data.notifications, []);
     assert.equal(body.meta.totalCount, 0);
+    assert.equal(body.meta.unreadCount, 0);
 });
