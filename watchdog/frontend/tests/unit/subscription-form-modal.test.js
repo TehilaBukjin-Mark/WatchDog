@@ -78,6 +78,12 @@ describe('SubscriptionFormModal', () => {
         assert.doesNotMatch(html, /sub-participants/);
     });
 
+    it('ignores an icon that is not a Brandfetch brand', () => {
+        const html = render({ subscriptionToEdit: { name: 'Netflix', icon: 'netflix' } });
+
+        assert.doesNotMatch(html, /Remove logo/);
+    });
+
     it('shows API errors as an alert and locks the form while saving', () => {
         const html = render({ apiError: 'Could not save.', isSubmitting: true });
 
