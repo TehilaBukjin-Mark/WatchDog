@@ -81,7 +81,7 @@ export default function DashboardHeader({ user, onLogout }) {
                             </span>
                             <div className="dashboard-account-name">
                                 <strong>{user?.name?.trim() || 'User'}</strong>
-                                <small>My account</small>
+                                <small title={user?.email}>{user?.email || "My account"}</small>
                             </div>
                         </div>
                         <Link to="/profile" onClick={closeAccountMenu}>

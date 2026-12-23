@@ -97,6 +97,21 @@ export function AuthProvider({ children }) {
         return response;
     }, []);
 
+    const googleLogin = useCallback(async (credential) => {
+        const response = await authApi.googleLogin({ credential });
+        const token = response?.data?.token;
+        const loggedInUser = response?.data?.user;
+
+        if (!token || !loggedInUser) {
+            throw new Error('Invalid authentication response');
+        }
+
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        setUser(loggedInUser);
+
+        return response;
+    }, []);
+
     const register = useCallback(async (registrationData) => {
         const response = await authApi.register(registrationData);
         const token = response?.data?.token;
@@ -120,6 +135,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user),
         isInitializing,
         login,
+        googleLogin,
         register,
         logout,
         refreshUser,

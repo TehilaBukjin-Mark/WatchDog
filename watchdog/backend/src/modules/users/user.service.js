@@ -67,6 +67,14 @@ const userService = {
       );
     }
 
+    if (user.googleId) {
+      throw new AppError(
+        403,
+        'GOOGLE_MANAGED_ACCOUNT',
+        'This action is not available for Google accounts'
+      );
+    }
+
     const isCurrentPasswordValid = await bcrypt.compare(
       currentPassword,
       user.passwordHash
@@ -106,6 +114,14 @@ const userService = {
         404,
         'RESOURCE_NOT_FOUND',
         'User not found'
+      );
+    }
+
+    if (user.googleId) {
+      throw new AppError(
+        403,
+        'GOOGLE_MANAGED_ACCOUNT',
+        'This action is not available for Google accounts'
       );
     }
 
@@ -190,7 +206,7 @@ const userService = {
         tokenHash
       );
 
-    if (!user || !user.pendingEmail) {
+    if (!user || user.googleId || !user.pendingEmail) {
       throw new AppError(
         400,
         'INVALID_OR_EXPIRED_TOKEN',

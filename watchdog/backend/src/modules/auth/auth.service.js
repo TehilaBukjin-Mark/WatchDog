@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
 const { AppError } = require('../../utils/AppError');
+const { verifyGoogleCredential } = require('../../services-shared/google-auth.service');
 const rawUserRepo = require('../../repositories/user.repository');
 const rawSubRepo = require('../../repositories/subscription.repository');
 
@@ -18,6 +19,7 @@ const sanitizeUser = (user) => ({
   email: user.email,
   emailNotificationsEnabled: user.emailNotificationsEnabled,
   pendingEmail: user.pendingEmail ?? null,
+  authProvider: user.googleId ? 'google' : 'local',
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
 });
@@ -45,6 +47,46 @@ const sendEmailIfAvailable = async (payload) => {
   }
 };
 
+const processPendingInvitations = async (newUser, normalizedEmail) => {
+    // Link pending shared subscription invitations without changing their status.
+    try {
+      const userId = newUser._id.toString();
+
+      await subscriptionRepository.linkPendingInvitationsByEmail(
+        normalizedEmail,
+        userId
+      );
+
+      const pendingSubscriptions =
+        await subscriptionRepository.findPendingInvitationsByUserId(userId);
+
+      const { notifyParticipantsSafely } =
+        require('../../services-shared/shared-notification.service');
+
+      for (const subscription of pendingSubscriptions) {
+        const participants = subscription.participants.filter(
+          (participant) =>
+            String(participant.userId) === userId &&
+            participant.invitationStatus === 'Pending'
+        );
+
+        await notifyParticipantsSafely({
+          subscriptionId: String(subscription._id),
+          participants,
+          invitationStatuses: ['Pending'],
+          type: 'SharedInvite',
+          title: 'Shared subscription invitation',
+          message: `You have been invited to join the shared subscription ${subscription.name}.`,
+          eventTimestamp: `registration:${userId}`,
+        });
+      }
+    } catch (invitationError) {
+      // Invitation processing failures should not prevent registration.
+      console.error('Failed to process pending invitations', invitationError);
+    }
+
+
+};
 const authService = {
   async register({ name, email, password }) {
     const normalizedEmail = email.toLowerCase().trim();
@@ -82,42 +124,7 @@ const authService = {
       throw err;
     }
 
-    // Link pending shared subscription invitations without changing their status.
-    try {
-      const userId = newUser._id.toString();
-
-      await subscriptionRepository.linkPendingInvitationsByEmail(
-        normalizedEmail,
-        userId
-      );
-
-      const pendingSubscriptions =
-        await subscriptionRepository.findPendingInvitationsByUserId(userId);
-
-      const { notifyParticipantsSafely } =
-        require('../../services-shared/shared-notification.service');
-
-      for (const subscription of pendingSubscriptions) {
-        const participants = subscription.participants.filter(
-          (participant) =>
-            String(participant.userId) === userId &&
-            participant.invitationStatus === 'Pending'
-        );
-
-        await notifyParticipantsSafely({
-          subscriptionId: String(subscription._id),
-          participants,
-          invitationStatuses: ['Pending'],
-          type: 'SharedInvite',
-          title: 'Shared subscription invitation',
-          message: `You have been invited to join the shared subscription ${subscription.name}.`,
-          eventTimestamp: `registration:${userId}`,
-        });
-      }
-    } catch (invitationError) {
-      // Invitation processing failures should not prevent registration.
-      console.error('Failed to process pending invitations', invitationError);
-    }
+    await processPendingInvitations(newUser, normalizedEmail);
 
     const token = generateAccessToken(newUser._id);
 
@@ -160,11 +167,84 @@ const authService = {
     };
   },
 
+  async googleLogin({ credential }) {
+    const identity = await verifyGoogleCredential(credential);
+
+    const emailConflict = () =>
+      new AppError(
+        409,
+        'EMAIL_ALREADY_EXISTS',
+        'This email is already registered. Please use your original sign-in method.'
+      );
+
+    let user = await userRepository.findUserByGoogleId(
+      identity.googleId
+    );
+
+    if (!user) {
+      const existingUser = await userRepository.findUserByEmail(
+        identity.email
+      );
+
+      if (existingUser) {
+        // Handle a concurrent Google registration.
+        user = await userRepository.findUserByGoogleId(
+          identity.googleId
+        );
+
+        if (!user) {
+          throw emailConflict();
+        }
+      }
+    }
+
+    if (!user) {
+      try {
+        user = await userRepository.createUser({
+          name: identity.name,
+          email: identity.email,
+          googleId: identity.googleId,
+        });
+
+        await processPendingInvitations(user, identity.email);
+      } catch (err) {
+        if (err?.code !== 11000) {
+          throw err;
+        }
+
+        // A concurrent request may have created this account.
+        user = await userRepository.findUserByGoogleId(
+          identity.googleId
+        );
+
+        if (!user) {
+          throw emailConflict();
+        }
+      }
+    }
+
+    if (user.email !== identity.email) {
+      throw new AppError(
+        409,
+        'GOOGLE_EMAIL_CHANGED',
+        'Your Google email has changed. Please contact support.'
+      );
+    }
+
+    return {
+      token: generateAccessToken(user._id),
+      user: {
+        ...sanitizeUser(user),
+        authProvider: 'google',
+      },
+    };
+  },
+
   async forgotPassword({ email }) {
     const normalizedEmail = email.toLowerCase().trim();
     const user = await userRepository.findUserByEmail(normalizedEmail);
 
-    if (user) {
+    if (user && !user.googleId) {
       const rawToken = crypto.randomBytes(32).toString('hex');
 
       const tokenHash = crypto
@@ -210,7 +290,7 @@ const authService = {
     // Reject invalid or expired tokens before performing expensive hashing.
     const user = await userRepository.findUserByResetTokenHash(tokenHash);
 
-    if (!user) {
+    if (!user || user.googleId) {
       throw new AppError(
         400,
         'INVALID_OR_EXPIRED_TOKEN',

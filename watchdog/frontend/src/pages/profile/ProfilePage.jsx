@@ -121,10 +121,13 @@ export default function ProfilePage() {
         }
     };
 
+    const isGoogleAccount = user?.authProvider === 'google';
+
     // Change password
 
     const handlePasswordSubmit = async (event) => {
         event.preventDefault();
+        if (isGoogleAccount) return;
 
         setPasswordError('');
         setPasswordSuccess('');
@@ -187,6 +190,7 @@ export default function ProfilePage() {
 
     const handleEmailChangeSubmit = async (event) => {
         event.preventDefault();
+        if (isGoogleAccount) return;
 
         setEmailError('');
         setEmailSuccess('');
@@ -392,7 +396,12 @@ export default function ProfilePage() {
 
                             </div>
 
-                            <Button
+                            {isGoogleAccount ? (
+                                <p className="wd-form-hint">
+                                    Your email address is managed by Google.
+                                </p>
+                            ) : (
+                                <Button
                                 variant="outline"
                                 className="profile-email-button"
                                 disabled={
@@ -406,6 +415,7 @@ export default function ProfilePage() {
                             >
                                 Change email address
                             </Button>
+                            )}
 
                             {emailSuccess && (
                                 <div
@@ -416,7 +426,7 @@ export default function ProfilePage() {
                                 </div>
                             )}
 
-                            {user?.pendingEmail && (
+                            {!isGoogleAccount && user?.pendingEmail && (
                                 <div
                                     className="status-banner status-banner--info"
                                     role="status"
@@ -478,7 +488,18 @@ export default function ProfilePage() {
 
                     {/* Password */}
 
-                    <Card className="wd-card">
+                    {isGoogleAccount ? (
+                        <Card className="wd-card">
+                            <CardHeading
+                                title="Account security"
+                                description="Connected with Google"
+                            />
+                            <p className="wd-form-hint">
+                                Your password is managed by your Google account.
+                            </p>
+                        </Card>
+                    ) : (
+                        <Card className="wd-card">
 
                         <CardHeading
                             title="Password"
@@ -507,6 +528,7 @@ export default function ProfilePage() {
                         )}
 
                     </Card>
+                    )}
 
                 </div>
 
@@ -515,7 +537,7 @@ export default function ProfilePage() {
             {/* Password modal */}
 
             <Modal
-                isOpen={isPasswordOpen}
+                isOpen={!isGoogleAccount && isPasswordOpen}
                 onClose={closePasswordModal}
                 title="Change password"
             >
@@ -601,7 +623,7 @@ export default function ProfilePage() {
             {/* Email modal */}
 
             <Modal
-                isOpen={isEmailOpen}
+                isOpen={!isGoogleAccount && isEmailOpen}
                 onClose={closeEmailModal}
                 title="Change email address"
             >
