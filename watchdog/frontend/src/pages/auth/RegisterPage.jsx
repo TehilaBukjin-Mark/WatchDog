@@ -1,3 +1,4 @@
+import AuthLayout from '../../components/auth/AuthLayout.jsx';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Button from '../../components/common/Button.jsx';
@@ -65,10 +66,8 @@ export default function RegisterPage() {
     };
 
     return (
-        <main className="auth-page">
-            <section className="auth-card">
-                <h1>Create Account</h1>
-                <p className="auth-subtitle">Start tracking your subscriptions and warranties.</p>
+        <AuthLayout mode="register">
+
 
                 {errorMessage && <Error message={errorMessage} />}
                 {isSubmitting && <Loading message="Creating account..." />}
@@ -118,7 +117,7 @@ export default function RegisterPage() {
                         required
                     />
 
-                    <Button type="submit" disabled={isSubmitting}>
+                    <Button type="submit" disabled={isSubmitting} aria-label={isSubmitting ? 'Creating account...' : 'Register'}>
                         {isSubmitting ? 'Creating account...' : 'Register'}
                     </Button>
                 </form>
@@ -128,7 +127,6 @@ export default function RegisterPage() {
                         Already have an account? <Link to="/login">Sign In</Link>
                     </span>
                 </div>
-            </section>
-        </main>
+            </AuthLayout>
     );
 }

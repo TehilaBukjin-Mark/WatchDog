@@ -1,3 +1,4 @@
+import AuthLayout from '../../components/auth/AuthLayout.jsx';
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Button from '../../components/common/Button.jsx';
@@ -49,10 +50,8 @@ export default function LoginPage() {
     };
 
     return (
-        <main className="auth-page">
-            <section className="auth-card">
-                <h1>Sign In</h1>
-                <p className="auth-subtitle">Welcome back to WatchDog.</p>
+        <AuthLayout mode="login">
+
 
                 {errorMessage && <Error message={errorMessage} />}
                 {isSubmitting && <Loading message="Signing in..." />}
@@ -80,7 +79,7 @@ export default function LoginPage() {
                         required
                     />
 
-                    <Button type="submit" disabled={isSubmitting}>
+                    <Button type="submit" disabled={isSubmitting} aria-label={isSubmitting ? 'Signing in...' : 'Sign In'}>
                         {isSubmitting ? 'Signing in...' : 'Sign In'}
                     </Button>
                 </form>
@@ -91,7 +90,6 @@ export default function LoginPage() {
                         Don&apos;t have an account? <Link to="/register">Register</Link>
                     </span>
                 </div>
-            </section>
-        </main>
+            </AuthLayout>
     );
 }
