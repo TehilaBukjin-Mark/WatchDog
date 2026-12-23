@@ -3,6 +3,9 @@ import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
 import Error from '../common/Error.jsx';
 import { Input, Select } from '../common/FormControls.jsx';
+import BrandAutocomplete from './BrandAutocomplete.jsx';
+import BrandLogo from './BrandLogo.jsx';
+import { createBrandIcon } from '../../api/brandfetch.api.js';
 import { isValidEmail } from '../../utils/auth.utils.js';
 import {
     SUBSCRIPTION_CATEGORIES,
@@ -44,6 +47,7 @@ export default function SubscriptionFormModal({
     const isEditMode = Boolean(subscriptionToEdit);
 
     const [name, setName] = useState('');
+    const [icon, setIcon] = useState(null);
     const [category, setCategory] = useState('Other');
     const [price, setPrice] = useState('');
     const [currency, setCurrency] = useState('ILS');
@@ -72,6 +76,7 @@ export default function SubscriptionFormModal({
 
         if (subscriptionToEdit) {
             setName(subscriptionToEdit.name || '');
+            setIcon(subscriptionToEdit.icon ?? null);
             setCategory(subscriptionToEdit.category || 'Other');
             setPrice(
                 subscriptionToEdit.price !== undefined ? String(subscriptionToEdit.price) : ''
@@ -107,6 +112,7 @@ export default function SubscriptionFormModal({
                 today.getTime() - today.getTimezoneOffset() * 60000
             ).toISOString().slice(0, 10);
             setName('');
+            setIcon(null);
             setCategory('Other');
             setPrice('');
             setCurrency('ILS');
@@ -206,6 +212,7 @@ export default function SubscriptionFormModal({
         const payload = {
             name: name.trim(),
             category,
+            icon,
             price: numericPrice,
             currency,
             frequency,
@@ -246,16 +253,43 @@ export default function SubscriptionFormModal({
 
             <form onSubmit={handleFormSubmit} noValidate>
                 <div className="sub-form-grid">
-                    <Input
-                        id="sub-name"
-                        label="Service / Subscription Name"
-                        type="text"
-                        placeholder="e.g. Netflix, Spotify, iCloud+"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        disabled={isSubmitting}
-                        required
-                    />
+                    <div>
+                        <BrandAutocomplete
+                            id="sub-name"
+                            label="Service / Subscription Name"
+                            type="text"
+                            placeholder="e.g. Netflix, Spotify, iCloud+"
+                            value={name}
+                            onChange={(nextName) => {
+                                setName(nextName);
+                                setIcon(null);
+                            }}
+                            onSelect={(brand) => {
+                                setName(brand.name);
+                                setIcon(createBrandIcon(brand.domain));
+                            }}
+                            disabled={isSubmitting}
+                            required
+                        />
+
+                        {icon && (
+                            <div className="sub-brand-preview">
+                                <BrandLogo
+                                    icon={icon}
+                                    category={category}
+                                    size={32}
+                                />
+                                <span>Selected brand</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setIcon(null)}
+                                    disabled={isSubmitting}
+                                >
+                                    Remove logo
+                                </button>
+                            </div>
+                        )}
+                    </div>
 
                     <Select
                         id="sub-category"

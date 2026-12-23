@@ -1,4 +1,4 @@
-﻿import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 const dbName = process.env.WATCHDOG_E2E_RUN_DB ??=
@@ -64,7 +64,8 @@ export default defineConfig({
             timeout: 60000,
             env: {
                 VITE_API_BASE_URL: 'http://localhost:5002/api/v1',
-                VITE_USE_MOCK_API: 'false'
+                VITE_USE_MOCK_API: 'false',
+                VITE_BRANDFETCH_CLIENT_ID: 'test-client-id'
             }
         }
     ]

@@ -923,3 +923,132 @@
 }
 
 /* End Personal Subscription Details */
+
+
+/* Brand autocomplete */
+
+.brand-autocomplete {
+    position: relative;
+    width: 100%;
+}
+
+.brand-autocomplete-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    margin-top: 4px;
+    max-height: 280px;
+    overflow-y: auto;
+    background: var(--brand-dropdown-bg, Canvas);
+    color: var(--brand-dropdown-text, CanvasText);
+    border: 1px solid var(--brand-dropdown-border, #d1d5db);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.brand-autocomplete-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.brand-autocomplete-option:hover,
+.brand-autocomplete-option.is-active {
+    background: rgba(128, 128, 128, 0.12);
+}
+
+.brand-autocomplete-logo {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.brand-autocomplete-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.brand-autocomplete-info strong {
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.brand-autocomplete-info span {
+    font-size: 12px;
+    opacity: 0.7;
+    overflow-wrap: anywhere;
+}
+
+.brand-autocomplete-message {
+    padding: 14px 12px;
+    font-size: 13px;
+    opacity: 0.8;
+}
+
+.brand-autocomplete-custom {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    border: 0;
+    border-top: 1px solid var(--brand-dropdown-border, #d1d5db);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.brand-autocomplete-custom:hover {
+    background: rgba(128, 128, 128, 0.12);
+}
+
+/* Subscription card brand */
+
+.sub-card-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.sub-card-brand > svg,
+.sub-card-brand > img {
+    flex-shrink: 0;
+}
+
+/* Selected brand preview */
+
+.sub-brand-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+.sub-brand-preview button {
+    margin-left: auto;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.sub-brand-preview button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

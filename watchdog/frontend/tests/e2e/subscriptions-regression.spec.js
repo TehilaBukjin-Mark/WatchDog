@@ -22,6 +22,22 @@ async function protect(page) {
     await page.route('**/*', async route => {
         const request = route.request();
 
+        const origin = new URL(request.url()).origin;
+
+        if (origin === 'https://api.brandfetch.io') {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: '[]'
+            });
+            return;
+        }
+
+        if (origin === 'https://cdn.brandfetch.io') {
+            await route.abort();
+            return;
+        }
+
         if (
             ['xhr', 'fetch'].includes(request.resourceType()) &&
             new URL(request.url()).origin !== apiOrigin
@@ -158,6 +174,52 @@ async function invite(page, dialog, email) {
 }
 
 test.describe('WatchDog UI regression', () => {
+
+    test('Brandfetch: select and persist subscription logo', async ({ page }) => {
+        await page.route('https://api.brandfetch.io/**', async route => {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify([
+                    { name: 'Netflix', domain: 'netflix.com' }
+                ])
+            });
+        });
+
+        await page.route('https://cdn.brandfetch.io/**', async route => {
+            await route.fulfill({
+                status: 200,
+                contentType: 'image/svg+xml',
+                body: '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="red"/></svg>'
+            });
+        });
+
+        const dialog = await openAdd(page);
+        await fillForm(page, dialog, 'Netf');
+        await dialog.locator('#sub-name').click();
+
+        await dialog.getByRole('option', {
+            name: /Netflix/i
+        }).click();
+
+        await expect(dialog.locator('#sub-name')).toHaveValue('Netflix');
+        await expect(dialog.getByText('Selected brand')).toBeVisible();
+
+        await submitCreate(page, dialog, 'Netflix');
+
+        const logo = row(page, 'Netflix').locator(
+            'img[src*="netflix.com"]'
+        );
+
+        await expect(logo).toBeVisible();
+
+        await page.reload();
+
+        await expect(logo).toBeVisible();
+        await expect(logo).toHaveJSProperty('complete', true);
+        await expect(logo).not.toHaveJSProperty('naturalWidth', 0);
+    });
+
     test.beforeEach(async ({ page }) => {
         await protect(page);
         await register(page, account());
