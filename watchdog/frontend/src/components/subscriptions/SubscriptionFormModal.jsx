@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
@@ -41,6 +42,7 @@ export default function SubscriptionFormModal({
     isSubmitting = false,
     apiError = ''
 }) {
+    const { t } = useTranslation();
     const isEditMode = Boolean(subscriptionToEdit);
 
     const [name, setName] = useState('');
@@ -135,18 +137,18 @@ export default function SubscriptionFormModal({
         setValidationError('');
 
         if (!name.trim()) {
-            setValidationError('Subscription name is required.');
+            setValidationError({ key: "subscriptions.nameRequired" });
             return;
         }
 
         const numericPrice = Number(price);
         if (!isValidPrice(price)) {
-            setValidationError('Price must be non-negative with up to two decimal places.');
+            setValidationError({ key: "subscriptions.invalidPrice" });
             return;
         }
 
         if (!originalBillingDate) {
-            setValidationError('Original billing date is required.');
+            setValidationError({ key: "subscriptions.billingDateRequired" });
             return;
         }
 
@@ -156,7 +158,7 @@ export default function SubscriptionFormModal({
             parsedInstallments < 1 ||
             parsedInstallments > 12
         ) {
-            setValidationError('Installments count must be a whole number between 1 and 12.');
+            setValidationError({ key: "subscriptions.invalidInstallments" });
             return;
         }
 
@@ -173,17 +175,17 @@ export default function SubscriptionFormModal({
             if (offerDurationMode === 'durationDays') {
                 const days = Number(offerDurationDays);
                 if (!Number.isInteger(days) || days < 1) {
-                    setValidationError('Offer duration in days must be at least 1.');
+                    setValidationError({ key: "subscriptions.invalidDuration" });
                     return;
                 }
                 offerPayload.durationDays = days;
             } else {
                 if (!offerEndDate) {
-                    setValidationError('Offer end date is required.');
+                    setValidationError({ key: "subscriptions.endDateRequired" });
                     return;
                 }
                 if (offerEndDate < effectiveStart) {
-                    setValidationError('Offer end date must be on or after the start date.');
+                    setValidationError({ key: "subscriptions.invalidEndDate" });
                     return;
                 }
                 offerPayload.endDate = new Date(`${offerEndDate}T00:00:00.000Z`).toISOString();
@@ -196,7 +198,7 @@ export default function SubscriptionFormModal({
                 if (
                     !isValidPrice(offerPrice)
                 ) {
-                    setValidationError('Introductory price must be non-negative with up to two decimal places.');
+                    setValidationError({ key: "subscriptions.invalidIntroPrice" });
                     return;
                 }
                 offerPayload.price = introNumericPrice;
@@ -222,7 +224,7 @@ export default function SubscriptionFormModal({
 
             const invalidEmail = parsedEmails.find((email) => !isValidEmail(email));
             if (invalidEmail) {
-                setValidationError(`Invalid participant email: ${invalidEmail}`);
+                setValidationError({ key: "subscriptions.invalidParticipantEmail", params: { email: invalidEmail } });
                 return;
             }
 
@@ -238,19 +240,19 @@ export default function SubscriptionFormModal({
         <Modal size="lg" showPaw
             isOpen={isOpen}
             onClose={onClose}
-            title={isEditMode ? `Edit Subscription — ${subscriptionToEdit.name}` : 'Add New Subscription'}
+            title={isEditMode ? t("subscriptions.editTitle", { name: subscriptionToEdit.name }) : t("subscriptions.addNew")}
         >
             {(validationError || apiError) && (
-                <Error message={validationError || apiError} />
+                <Error message={validationError ? t(validationError.key, validationError.params) : apiError} />
             )}
 
             <form onSubmit={handleFormSubmit} noValidate>
                 <div className="sub-form-grid">
                     <Input
                         id="sub-name"
-                        label="Service / Subscription Name"
+                        label={t("subscriptions.serviceName")}
                         type="text"
-                        placeholder="e.g. Netflix, Spotify, iCloud+"
+                        placeholder={t("subscriptions.namePlaceholder")}
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         disabled={isSubmitting}
@@ -259,16 +261,16 @@ export default function SubscriptionFormModal({
 
                     <Select
                         id="sub-category"
-                        label="Category"
+                        label={t("subscriptions.category")}
                         value={category}
                         onChange={(e) => setCategory(e.target.value)}
-                        options={CATEGORY_OPTIONS}
+                        options={CATEGORY_OPTIONS.map(option => ({ ...option, label: t(`categories.${option.value}`, { defaultValue: option.label }) }))}
                         disabled={isSubmitting}
                     />
 
                     <Input
                         id="sub-price"
-                        label="Regular Price"
+                        label={t("subscriptions.regularPrice")}
                         type="text" inputMode="decimal"
                         placeholder="0.00"
                         value={price}
@@ -279,7 +281,7 @@ export default function SubscriptionFormModal({
 
                     <Select
                         id="sub-currency"
-                        label="Currency"
+                        label={t("subscriptions.currency")}
                         value={currency}
                         onChange={(e) => setCurrency(e.target.value)}
                         options={SUBSCRIPTION_CURRENCIES}
@@ -288,16 +290,16 @@ export default function SubscriptionFormModal({
 
                     <Select
                         id="sub-frequency"
-                        label="Billing Frequency"
+                        label={t("subscriptions.frequency")}
                         value={frequency}
                         onChange={(e) => handleFrequencyChange(e.target.value)}
-                        options={SUBSCRIPTION_FREQUENCIES}
+                        options={SUBSCRIPTION_FREQUENCIES.map(option => ({ ...option, label: t(`frequencies.${option.value}`, { defaultValue: option.label }) }))}
                         disabled={isSubmitting}
                     />
 
                     <Input
                         id="sub-billing-date"
-                        label="Original Billing Date"
+                        label={t("subscriptions.originalBillingDate")}
                         type="date"
                         value={originalBillingDate}
                         onChange={(e) => setOriginalBillingDate(e.target.value)}
@@ -310,7 +312,7 @@ export default function SubscriptionFormModal({
                     <div className="sub-form-callout">
                         <Input
                             id="sub-installments"
-                            label="Number of Installments"
+                            label={t("subscriptions.numberOfInstallments")}
                             type="number"
                             min="1"
                             max="12"
@@ -320,7 +322,7 @@ export default function SubscriptionFormModal({
                             disabled={isSubmitting}
                         />
                         <small>
-                            Choose one annual payment or up to 12 monthly installments.
+                            {t("subscriptions.installmentHelp")}
                         </small>
                         {isValidPrice(price) &&
                             Number.isInteger(Number(installmentsCount)) &&
@@ -329,8 +331,8 @@ export default function SubscriptionFormModal({
                                 <p>
                                     <strong>
                                         {Number(installmentsCount) === 1
-                                            ? `${formatCurrency(Number(price), currency)} in one annual payment`
-                                            : `${installmentsCount} monthly installments of approximately ${formatCurrency(Number(price) / Number(installmentsCount), currency)}`}
+                                            ? t("subscriptions.annualPayment", { amount: formatCurrency(Number(price), currency) })
+                                            : t("subscriptions.monthlyInstallments", { count: Number(installmentsCount), amount: formatCurrency(Number(price) / Number(installmentsCount), currency) })}
                                     </strong>
                                 </p>
                             )}
@@ -339,7 +341,7 @@ export default function SubscriptionFormModal({
 
                 <div className="sub-form-section">
                     <fieldset className="form-control">
-                        <legend>Special Offer</legend>
+                        <legend>{t("subscriptions.specialOffer")}</legend>
                         {OFFER_TYPE_OPTIONS.map((option) => (
                             <label key={option.value} className="sub-radio-option">
                                 <input
@@ -362,7 +364,7 @@ export default function SubscriptionFormModal({
                                     }}
                                     disabled={isSubmitting}
                                 />
-                                {option.label}
+                                {t(({ none: "subscriptions.offerNone", freeTrial: "subscriptions.offerTrial", introductoryPrice: "subscriptions.offerIntro", durationDays: "subscriptions.numberOfDays", endDate: "subscriptions.endDate" })[option.value], { defaultValue: option.label })}
                             </label>
                         ))}
                     </fieldset>
@@ -371,7 +373,7 @@ export default function SubscriptionFormModal({
                         <div className="sub-form-grid">
                             <Input
                                 id="sub-offer-start"
-                                label="Start Date"
+                                label={t("subscriptions.startDate")}
                                 type="date"
                                 value={offerStartDate}
                                 onChange={(e) => setOfferStartDate(e.target.value)}
@@ -379,7 +381,7 @@ export default function SubscriptionFormModal({
                             />
 
                             <fieldset className="form-control">
-                                <legend>Offer Duration</legend>
+                                <legend>{t("subscriptions.offerDuration")}</legend>
                                 {OFFER_DURATION_MODE_OPTIONS.map((option) => (
                                     <label key={option.value} className="sub-radio-option">
                                         <input
@@ -390,7 +392,7 @@ export default function SubscriptionFormModal({
                                             onChange={(e) => setOfferDurationMode(e.target.value)}
                                             disabled={isSubmitting}
                                         />
-                                        {option.label}
+                                        {t(({ none: "subscriptions.offerNone", freeTrial: "subscriptions.offerTrial", introductoryPrice: "subscriptions.offerIntro", durationDays: "subscriptions.numberOfDays", endDate: "subscriptions.endDate" })[option.value], { defaultValue: option.label })}
                                     </label>
                                 ))}
                             </fieldset>
@@ -398,7 +400,7 @@ export default function SubscriptionFormModal({
                             {offerDurationMode === 'durationDays' ? (
                                 <Input
                                     id="sub-offer-days"
-                                    label="Number of Days"
+                                    label={t("subscriptions.numberOfDays")}
                                     type="number"
                                     min="1"
                                     step="1"
@@ -409,7 +411,7 @@ export default function SubscriptionFormModal({
                             ) : (
                                 <Input
                                     id="sub-offer-end"
-                                    label="Offer End Date"
+                                    label={t("subscriptions.offerEndDate")}
                                     type="date"
                                     value={offerEndDate}
                                     onChange={(e) => setOfferEndDate(e.target.value)}
@@ -420,7 +422,7 @@ export default function SubscriptionFormModal({
                             {offerType === 'introductoryPrice' && (
                                 <Input
                                     id="sub-offer-price"
-                                    label={`Introductory Price (${currency})`}
+                                    label={t("subscriptions.introPriceCurrency", { currency })}
                                     type="text" inputMode="decimal"
                                     placeholder="0.00"
                                     value={offerPrice}
@@ -446,16 +448,16 @@ export default function SubscriptionFormModal({
                          Number(installmentsCount) >= 1 &&
                          Number(installmentsCount) <= 12)) && (
                     <div className="sub-form-callout">
-                        <strong>Offer Summary</strong>
+                        <strong>{t("subscriptions.offerSummary")}</strong>
                         <p>
-                            Offer price: {offerType === 'freeTrial'
+                            {t("subscriptions.offerPrice")} {offerType === 'freeTrial'
                                 ? formatCurrency(0, currency)
                                 : isValidPrice(offerPrice)
                                     ? formatCurrency(Number(offerPrice), currency)
-                                    : 'Not entered'}
+                                    : t("subscriptions.notEntered")}
                         </p>
                         <p>
-                            Offer ends: {formatDate(getOfferEndDate(
+                            {t("subscriptions.offerEnds")} {formatDate(getOfferEndDate(
                                 offerStartDate || originalBillingDate,
                                 offerDurationMode,
                                 offerDurationDays,
@@ -464,7 +466,7 @@ export default function SubscriptionFormModal({
                         </p>
                         {offerType === 'freeTrial' && (
                             <p>
-                                First paid charge: {isValidPrice(price) &&
+                                {t("subscriptions.firstPaidCharge")} {isValidPrice(price) &&
                                     getOfferEndDate(
                                         offerStartDate || originalBillingDate,
                                         offerDurationMode,
@@ -486,13 +488,13 @@ export default function SubscriptionFormModal({
                                         offerDurationDays,
                                         offerEndDate
                                     ))}`
-                                    : 'Not available yet'}
+                                    : t("subscriptions.notAvailable")}
                             </p>
                         )}
                         <p>
-                            Regular price after offer: {isValidPrice(price)
-                                ? `${formatCurrency(Number(price), currency)} / ${getFrequencyLabel(frequency)}`
-                                : 'Not entered'}
+                            {t("subscriptions.regularAfterOffer")} {isValidPrice(price)
+                                ? `${formatCurrency(Number(price), currency)} / ${t(`frequencies.${frequency}`, { defaultValue: getFrequencyLabel(frequency) })}`
+                                : t("subscriptions.notEntered")}
                         </p>
                     </div>
                 )}
@@ -501,7 +503,7 @@ export default function SubscriptionFormModal({
                     <div className="sub-form-section">
                         <Input
                             id="sub-participants"
-                            label="Invite People (Optional)"
+                            label={t("subscriptions.invitePeople")}
                             type="text"
                             placeholder="friend@example.com, another@example.com"
                             value={participantEmailsInput}
@@ -518,14 +520,14 @@ export default function SubscriptionFormModal({
                         onClick={onClose}
                         disabled={isSubmitting}
                     >
-                        Cancel
+                        {t("common.cancel")}
                     </Button>
                     <Button type="submit" disabled={isSubmitting}>
                         {isSubmitting
-                            ? 'Saving...'
+                            ? t("subscriptions.saving")
                             : isEditMode
-                            ? 'Save Changes'
-                            : 'Create Subscription'}
+                            ? t("subscriptions.saveChanges")
+                            : t("subscriptions.createSubscription")}
                     </Button>
                 </div>
             </form>

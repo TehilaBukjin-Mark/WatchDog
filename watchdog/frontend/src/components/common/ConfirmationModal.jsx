@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import Modal from './Modal.jsx';
 import Button from './Button.jsx';
@@ -8,12 +9,13 @@ export default function ConfirmationModal({
     onConfirm,
     title,
     children,
-    confirmLabel = 'Confirm',
-    cancelLabel = 'Cancel',
-    pendingLabel = 'Processing...',
+    confirmLabel,
+    cancelLabel,
+    pendingLabel,
     confirmVariant = 'danger',
     isPending = false
 }) {
+    const { t } = useTranslation();
     const handleClose = () => {
         if (!isPending) {
             onClose();
@@ -34,7 +36,7 @@ export default function ConfirmationModal({
                     disabled={isPending}
                     onClick={handleClose}
                 >
-                    {cancelLabel}
+                    {cancelLabel ?? t("common.cancel")}
                 </Button>
 
                 <Button
@@ -42,7 +44,7 @@ export default function ConfirmationModal({
                     disabled={isPending}
                     onClick={onConfirm}
                 >
-                    {isPending ? pendingLabel : confirmLabel}
+                    {isPending ? (pendingLabel ?? t("common.processing")) : (confirmLabel ?? t("common.confirm"))}
                 </Button>
             </div>
         </Modal>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 
 import React from 'react';
 import { CreditCard, Sparkles } from 'lucide-react';
@@ -5,6 +6,7 @@ import { formatCurrency } from '../../utils/subscriptions.utils.js';
 import detectiveDog from '../../assets/watchdog/detective-dog.png';
 
 export default function DashboardHero({ summary }) {
+    const { t } = useTranslation();
     const counts = summary?.counts ?? {};
     const total = summary?.totalExpectedILS;
 
@@ -13,14 +15,14 @@ export default function DashboardHero({ summary }) {
             <div className="dashboard-hero-visual">
                 <img
                     src={detectiveDog}
-                    alt="WatchDog detective mascot"
+                    alt={t("dashboard.mascot")}
                     className="dashboard-mascot"
                 />
             </div>
 
             <div className="dashboard-hero-content">
                 <p className="dashboard-hero-label">
-                    Expected this month
+                    {t("dashboard.expectedThisMonth")}
                 </p>
 
                 <h1 className="dashboard-hero-amount">
@@ -31,13 +33,13 @@ export default function DashboardHero({ summary }) {
                     <span className="dashboard-pill">
                         <CreditCard size={16} />
                         <strong>{counts.active ?? 0}</strong>
-                        active subscriptions
+                        {t("dashboard.activeSubscriptions")}
                     </span>
 
                     <span className="dashboard-pill">
                         <Sparkles size={16} />
                         <strong>{counts.introductory ?? 0}</strong>
-                        introductory offers
+                        {t("dashboard.introductoryOffers")}
                     </span>
                 </div>
             </div>

@@ -1,3 +1,5 @@
+import i18n from '../i18n/index.js';
+
 export const SUBSCRIPTION_CATEGORIES = [
     'Streaming',
     'Music',
@@ -42,7 +44,7 @@ export const STATUS_COLORS = {
     Canceled: '#b33a3a'
 };
 
-export const formatCurrency = (amount, currency = 'ILS') => {
+export const formatCurrency = (amount, currency = 'ILS', language = i18n.resolvedLanguage) => {
     if (
         amount === null ||
         amount === undefined ||
@@ -58,10 +60,19 @@ export const formatCurrency = (amount, currency = 'ILS') => {
 
     const safeAmount = Object.is(numeric, -0) ? 0 : numeric;
     const symbol = currency === 'USD' ? '$' : '₪';
+    if (language === 'he') {
+        const formatted = new Intl.NumberFormat('he-IL', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(safeAmount);
+
+        return `\u2066${formatted} ${symbol}\u2069`;
+    }
+
     return `${symbol}${safeAmount.toFixed(2)}`;
 };
 
-export const formatDate = (isoString) => {
+export const formatDate = (isoString, language = i18n.resolvedLanguage, includeYear = true) => {
     if (!isoString) {
         return '—';
     }
@@ -69,10 +80,10 @@ export const formatDate = (isoString) => {
     if (Number.isNaN(date.getTime())) {
         return '—';
     }
-    return new Intl.DateTimeFormat('en-GB', {
+    return new Intl.DateTimeFormat(language === 'he' ? 'he-IL' : 'en-GB', {
         day: '2-digit',
-        month: 'short',
-        year: 'numeric',
+        month: language === 'he' ? 'long' : 'short',
+        year: includeYear ? 'numeric' : undefined,
         timeZone: 'UTC'
     }).format(date);
 };

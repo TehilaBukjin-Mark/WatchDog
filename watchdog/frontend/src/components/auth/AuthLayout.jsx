@@ -1,4 +1,5 @@
-﻿import React from 'react';
+import LanguageSwitcher from '../common/LanguageSwitcher.jsx';
+import React from 'react';
 import { PawPrint } from 'lucide-react';
 import Button from '../common/Button.jsx';
 import detectiveDog from '../../assets/watchdog/detective-dog.png';
@@ -30,11 +31,15 @@ export default function AuthLayout({ mode = 'login', children }) {
 
     return (
         <main className={`wd-auth-page wd-auth-page--${mode}`}>
+            <div className="wd-auth-topbar">
             <div className="wd-auth-brand">
                 <span className="wd-auth-brand-icon">
                     <PawPrint size={18} />
                 </span>
                 <span>WatchDog</span>
+            </div>
+
+            <LanguageSwitcher />
             </div>
 
             <div className="wd-auth-grid">

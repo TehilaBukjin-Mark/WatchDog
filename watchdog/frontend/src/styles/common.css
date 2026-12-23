@@ -714,3 +714,52 @@ textarea {
 }
 
 /* End Small Modal Typography */
+/* Internationalization - language selector */
+
+.wd-language-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border: 1px solid var(--wd-ui-border);
+    border-radius: 999px;
+    background: var(--wd-ui-surface);
+    color: var(--wd-brand-forest);
+    flex-shrink: 0;
+}
+
+.wd-language-switcher select {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.wd-language-switcher select:focus-visible {
+    outline: 2px solid var(--wd-ui-focus);
+    outline-offset: 3px;
+}
+
+.wd-auth-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+
+/* RTL form controls */
+html[dir="rtl"] .form-control select {
+    background-position: left 12px center;
+    padding-right: 12px;
+    padding-left: 36px;
+}
+
+html[dir="rtl"] input[type="email"] {
+    direction: ltr;
+    text-align: left;
+}

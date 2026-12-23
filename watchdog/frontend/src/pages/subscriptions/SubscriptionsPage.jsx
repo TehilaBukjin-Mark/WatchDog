@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
@@ -25,6 +26,7 @@ import '../../styles/dashboard.css';
 import DashboardHighlights from '../../components/subscriptions/DashboardHighlights.jsx';
 
 export default function SubscriptionsPage() {
+    const { t } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
     const { user } = useAuth();
     const detailsId = searchParams.get('subscriptionId');
@@ -211,10 +213,10 @@ export default function SubscriptionsPage() {
         try {
             if (editingSubscription) {
                 await subscriptionsApi.updateSubscription(editingSubscription._id, payload);
-                setActionBanner(`Updated "${payload.name}" successfully.`);
+                setActionBanner(t("subscriptions.updatedSuccessfully", { name: payload.name }));
             } else {
                 await subscriptionsApi.createSubscription(payload);
-                setActionBanner(`Added "${payload.name}" to your subscriptions.`);
+                setActionBanner(t("subscriptions.addedSuccessfully", { name: payload.name }));
             }
             setIsFormOpen(false);
             setEditingSubscription(null);
@@ -373,32 +375,32 @@ export default function SubscriptionsPage() {
                             isMutating={isMutating}
                         >
                             <details className="dashboard-advanced-filters">
-                                <summary>More filters</summary>
+                                <summary>{t("subscriptions.moreFilters")}</summary>
 
                                 <div className="dashboard-advanced-controls">
 
                                     <select
-                                        aria-label="Filter by category"
+                                        aria-label={t("subscriptions.filterCategory")}
                                         value={categoryFilter}
                                         onChange={e => setCategoryFilter(e.target.value)}
                                     >
-                                        <option value="ALL">All categories</option>
+                                        <option value="ALL">{t("subscriptions.allCategories")}</option>
 
                                         {SUBSCRIPTION_CATEGORIES.map(category => (
                                             <option key={category} value={category}>
-                                                {category}
+                                                {t(`categories.${category}`, { defaultValue: category })}
                                             </option>
                                         ))}
                                     </select>
 
                                     <select
-                                        aria-label="Filter by ownership"
+                                        aria-label={t("subscriptions.filterOwnership")}
                                         value={ownershipFilter}
                                         onChange={e => setOwnershipFilter(e.target.value)}
                                     >
-                                        <option value="ALL">Personal & Shared</option>
-                                        <option value="PERSONAL">Personal only</option>
-                                        <option value="SHARED">Shared only</option>
+                                        <option value="ALL">{t("subscriptions.allOwnership")}</option>
+                                        <option value="PERSONAL">{t("subscriptions.personalOnly")}</option>
+                                        <option value="SHARED">{t("subscriptions.sharedOnly")}</option>
                                     </select>
 
                                     {hasActiveFilters && (
@@ -407,7 +409,7 @@ export default function SubscriptionsPage() {
                                             className="dashboard-filter-tab"
                                             onClick={resetFilters}
                                         >
-                                            Reset
+                                            {t("subscriptions.reset")}
                                         </button>
                                     )}
                                 </div>

@@ -1,3 +1,4 @@
+import './i18n/index.js';
 import './styles/notifications.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
