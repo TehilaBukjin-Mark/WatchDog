@@ -1,6 +1,7 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const { AppError } = require('../../utils/AppError');
+const { isSupportedLanguage } = require('../../utils/localization');
 const { authMiddleware } = require('../../middlewares/auth.middleware');
 const { userController } = require('./user.controller');
 
@@ -30,9 +31,13 @@ const updateMeValidation = [
     .optional()
     .isBoolean({ strict: true })
     .withMessage('Email notification preference must be a boolean'),
+  body('preferredLanguage')
+    .optional()
+    .custom(isSupportedLanguage)
+    .withMessage('Preferred language must be en or he'),
   body().custom((value, { req }) => {
-    if (req.body.name === undefined && req.body.emailNotificationsEnabled === undefined) {
-      throw new Error('At least one field must be provided (name or emailNotificationsEnabled)');
+    if (req.body.name === undefined && req.body.emailNotificationsEnabled === undefined && req.body.preferredLanguage === undefined) {
+      throw new Error('At least one field must be provided (name or emailNotificationsEnabled or preferredLanguage)');
     }
     return true;
   }),

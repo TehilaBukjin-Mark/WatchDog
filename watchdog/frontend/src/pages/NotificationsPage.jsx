@@ -51,7 +51,8 @@ function getNotificationMeta(notification) {
 }
 
 export default function NotificationsPage() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const language = i18n.resolvedLanguage;
     const navigate = useNavigate();
     const notificationsRequestRef = useRef(0);
     const isMountedRef = useRef(false);
@@ -114,7 +115,7 @@ export default function NotificationsPage() {
             isMountedRef.current = false;
             notificationsRequestRef.current += 1;
         };
-    }, [fetchNotifications]);
+    }, [fetchNotifications, language]);
 
     const visibleNotifications = useMemo(() => {
         if (filter === 'ALL') return notifications;

@@ -1,129 +1,190 @@
-import React, { createContext, useCallback, useEffect, useState, useContext } from 'react';
+import React, { createContext, useCallback, useEffect, useRef, useState, useContext } from 'react';
 import { TOKEN_STORAGE_KEY, AUTH_SESSION_EXPIRED_EVENT } from '../constants/auth.constants.js';
 import * as authApi from '../api/auth.api.js';
 import * as userApi from '../api/user.api.js';
+import i18n from '../i18n/index.js';
+import {
+    createLanguageSyncGuard, getProfileUser, getRequestLanguage,
+    isSupportedLanguage, normalizeLanguage, preserveAccountLanguage, saveAccountLanguage
+} from '../i18n/languagePreference.js';
 
 export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [isInitializing, setIsInitializing] = useState(true);
+    const [isSavingLanguage, setIsSavingLanguage] = useState(false);
+    const languageGuardRef = useRef(null);
+    if (languageGuardRef.current === null) {
+        languageGuardRef.current = createLanguageSyncGuard();
+    }
+    const languageGuard = languageGuardRef.current;
 
-    // clear session state and remove jwt using the shared storage key
+    const clearSessionState = useCallback(() => {
+        languageGuard.resetSession();
+        setIsSavingLanguage(false);
+        setUser(null);
+    }, [languageGuard]);
+
+    // Keep the last UI language for signed-out screens, not the session.
     const logout = useCallback(() => {
         localStorage.removeItem(TOKEN_STORAGE_KEY);
-        setUser(null);
-    }, []);
+        clearSessionState();
+    }, [clearSessionState]);
 
-    // Synchronize authentication state when the API rejects the current token.
     useEffect(() => {
-        const handleSessionExpired = () => {
-            setUser(null);
-        };
-
-        window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
-
+        window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, clearSessionState);
         return () => {
-            window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
+            window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, clearSessionState);
         };
-    }, []);
+    }, [clearSessionState]);
 
-    // fetch current user profile from server to verify an existing session
+    // Verify a stored token and restore the account's authoritative preference.
     const refreshUser = useCallback(async () => {
         const token = localStorage.getItem(TOKEN_STORAGE_KEY);
         if (!token) {
             setUser(null);
             return null;
         }
+        const snapshot = languageGuard.snapshot();
+        const isCurrentSession = () =>
+            localStorage.getItem(TOKEN_STORAGE_KEY) === token &&
+            languageGuard.sameSession(snapshot);
 
         try {
             const response = await userApi.getMe();
-            const fetchedUser = response?.data?.user ?? response?.data ?? null;
+            const fetchedUser = getProfileUser(response);
+            if (!isCurrentSession()) return null;
 
-            // Ignore profile responses from a previous session.
-            if (localStorage.getItem(TOKEN_STORAGE_KEY) !== token) {
+            if (!fetchedUser) {
+                setUser(null);
                 return null;
             }
 
-            setUser(fetchedUser);
+            const preferredLanguage = normalizeLanguage(fetchedUser.preferredLanguage);
+            if (languageGuard.canHydrate(snapshot)) {
+                await i18n.changeLanguage(preferredLanguage);
+            }
+            if (!isCurrentSession()) return null;
+
+            if (languageGuard.canHydrate(snapshot)) {
+                const nextUser = { ...fetchedUser, preferredLanguage };
+                setUser(nextUser);
+                return nextUser;
+            }
+
+            // A language save started or completed while GET /me was in flight.
+            setUser((prev) => prev ? {
+                ...fetchedUser,
+                preferredLanguage: prev.preferredLanguage
+            } : prev);
             return fetchedUser;
         } catch (err) {
-            // Do not invalidate a newer session or reject valid credentials.
             const isSessionError =
                 err?.status === 401 &&
                 ['TOKEN_EXPIRED', 'UNAUTHORIZED'].includes(err?.error?.code);
-
-            if (isSessionError && localStorage.getItem(TOKEN_STORAGE_KEY) === token) {
-                logout();
-            }
+            if (isSessionError && isCurrentSession()) logout();
             throw err;
         }
-    }, [logout]);
+    }, [languageGuard, logout]);
 
-    // hydrate auth session once on app startup
     useEffect(() => {
         let isMounted = true;
-
         const initAuth = async () => {
             try {
                 await refreshUser();
             } catch {
-                // ignore startup failure; unauthenticated users can log in manually
+                // Allow manual login if restoring a session fails.
             } finally {
-                if (isMounted) {
-                    setIsInitializing(false);
-                }
+                if (isMounted) setIsInitializing(false);
             }
         };
-
-        initAuth();
-
-        return () => {
-            isMounted = false;
-        };
+        void initAuth();
+        return () => { isMounted = false; };
     }, [refreshUser]);
 
-    // store token and user only after a verified server response
-    const login = useCallback(async (credentials) => {
-        const response = await authApi.login(credentials);
+    const installSession = useCallback(async (response) => {
         const token = response?.data?.token;
-        const loggedInUser = response?.data?.user;
+        const account = response?.data?.user;
 
-        if (token) {
-            localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        languageGuard.resetSession();
+        setIsSavingLanguage(false);
+        const snapshot = languageGuard.snapshot();
+
+        if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        if (account) {
+            const preferredLanguage = normalizeLanguage(account.preferredLanguage);
+            await i18n.changeLanguage(preferredLanguage);
+            if (languageGuard.sameSession(snapshot) &&
+                localStorage.getItem(TOKEN_STORAGE_KEY) === token) {
+                setUser({ ...account, preferredLanguage });
+            }
+        } else {
+            setUser(null);
         }
-        setUser(loggedInUser || null);
-
         return response;
-    }, []);
+    }, [languageGuard]);
+
+    const login = useCallback(async (credentials) =>
+        installSession(await authApi.login(credentials)), [installSession]);
 
     const register = useCallback(async (registrationData) => {
-        const response = await authApi.register(registrationData);
-        const token = response?.data?.token;
-        const registeredUser = response?.data?.user;
+        const response = await authApi.register({
+            ...registrationData,
+            preferredLanguage: getRequestLanguage()
+        });
+        return installSession(response);
+    }, [installSession]);
 
-        if (token) {
-            localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    const changePreferredLanguage = useCallback(async (language) => {
+        if (!isSupportedLanguage(language)) throw new Error('Unsupported language');
+
+        const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+        if (!user || !token) {
+            await i18n.changeLanguage(language);
+            return;
         }
-        setUser(registeredUser || null);
+        const operation = languageGuard.beginSave();
+        if (!operation) return;
 
-        return response;
-    }, []);
+        setIsSavingLanguage(true);
+        const isCurrent = () => languageGuard.isCurrentSave(operation) &&
+            localStorage.getItem(TOKEN_STORAGE_KEY) === token;
 
-    // allows profile screens to sync local user state after confirmed server updates
+        try {
+            // Pessimistic update: leave the UI in its previous language on failure.
+            await saveAccountLanguage(language, userApi.updateProfile);
+            if (!isCurrent()) return;
+
+            await i18n.changeLanguage(language);
+            if (isCurrent()) {
+                setUser((prev) => prev ? { ...prev, preferredLanguage: language } : prev);
+            }
+        } catch (err) {
+            if (isCurrent()) throw err;
+        } finally {
+            if (languageGuard.finishSave(operation)) setIsSavingLanguage(false);
+        }
+    }, [user, languageGuard]);
+
+    // Other profile operations may return stale preferredLanguage values.
+    // Only hydration and the dedicated language update own this field.
     const updateUserState = useCallback((partialUser) => {
-        setUser((prev) => (prev ? { ...prev, ...partialUser } : prev));
+        const otherFields = preserveAccountLanguage(partialUser);
+        setUser((prev) => (prev ? { ...prev, ...otherFields } : prev));
     }, []);
 
     const value = {
         user,
         isAuthenticated: Boolean(user),
         isInitializing,
+        isSavingLanguage,
         login,
         register,
         logout,
         refreshUser,
-        updateUserState
+        updateUserState,
+        changePreferredLanguage
     };
 
     return (

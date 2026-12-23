@@ -348,6 +348,7 @@ export const mockUserResponse = {
             email: 'ayala@example.com',
             pendingEmail: null,
             emailNotificationsEnabled: true,
+            preferredLanguage: 'en',
             createdAt: '2026-01-10T08:00:00.000Z',
             updatedAt: '2026-12-01T12:00:00.000Z',
         },

@@ -1,3 +1,4 @@
+const { requestLanguage, translateMessage } = require('../../utils/localization');
 const { asyncHandler } = require('../../utils/asyncHandler');
 const { userService } = require('./user.service');
 
@@ -13,15 +14,16 @@ const userController = {
   }),
 
   updateMe: asyncHandler(async (req, res) => {
-    const { name, emailNotificationsEnabled } = req.body;
+    const { name, emailNotificationsEnabled, preferredLanguage } = req.body;
     const updatedUser = await userService.updateMe(req.user._id, {
       name,
       emailNotificationsEnabled,
+      preferredLanguage,
     });
 
     return res.status(200).json({
       success: true,
-      message: 'Profile updated successfully',
+      message: translateMessage('Profile updated successfully', requestLanguage(req)),
       data: updatedUser,
       meta: {},
     });
@@ -36,7 +38,7 @@ const userController = {
 
     return res.status(200).json({
       success: true,
-      message: result.message,
+      message: translateMessage(result.message, requestLanguage(req)),
       data: {},
       meta: {},
     });
@@ -51,7 +53,7 @@ const userController = {
 
     return res.status(200).json({
       success: true,
-      message: 'Verification email sent to the new address',
+      message: translateMessage('Verification email sent to the new address', requestLanguage(req)),
       data: result,
       meta: {},
     });
@@ -63,7 +65,7 @@ const userController = {
 
     return res.status(200).json({
       success: true,
-      message: 'Email verified and updated successfully',
+      message: translateMessage('Email verified and updated successfully', requestLanguage(req)),
       data: result,
       meta: {},
     });

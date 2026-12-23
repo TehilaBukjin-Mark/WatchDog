@@ -1,3 +1,4 @@
+const { requestLanguage, translateMessage } = require('../../utils/localization');
 const { asyncHandler } = require('../../utils/asyncHandler');
 const sharedSubscriptionService = require('./shared-subscription.service');
 
@@ -12,7 +13,7 @@ const addParticipants = asyncHandler(async (req, res) => {
 
   return res.status(201).json({
     success: true,
-    message: 'Invitations sent successfully',
+    message: translateMessage('Invitations sent successfully', requestLanguage(req)),
     data,
   });
 });

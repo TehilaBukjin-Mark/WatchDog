@@ -75,7 +75,7 @@ export default function ProfilePage() {
                 user.emailNotificationsEnabled ?? true
             );
         }
-    }, [user]);
+    }, [user?._id, user?.name, user?.emailNotificationsEnabled]);
 
     // Update profile
 

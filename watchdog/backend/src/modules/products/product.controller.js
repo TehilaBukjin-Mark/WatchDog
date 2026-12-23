@@ -1,3 +1,4 @@
+const { requestLanguage, translateMessage } = require('../../utils/localization');
 const productService = require('./product.service');
 
 async function createProduct(req, res) {
@@ -84,7 +85,7 @@ async function deleteProduct(req, res) {
 
     return res.status(200).json({
         success: true,
-        message: 'Product deleted successfully',
+        message: translateMessage('Product deleted successfully', requestLanguage(req)),
     });
 }
 

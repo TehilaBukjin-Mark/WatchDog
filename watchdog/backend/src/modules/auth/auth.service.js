@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
 const { AppError } = require('../../utils/AppError');
+const { normalizeLanguage, isSupportedLanguage, accountEmail } = require('../../utils/localization');
 const rawUserRepo = require('../../repositories/user.repository');
 const rawSubRepo = require('../../repositories/subscription.repository');
 
@@ -18,6 +19,7 @@ const sanitizeUser = (user) => ({
   email: user.email,
   emailNotificationsEnabled: user.emailNotificationsEnabled,
   pendingEmail: user.pendingEmail ?? null,
+  preferredLanguage: normalizeLanguage(user.preferredLanguage),
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
 });
@@ -46,7 +48,10 @@ const sendEmailIfAvailable = async (payload) => {
 };
 
 const authService = {
-  async register({ name, email, password }) {
+  async register({ name, email, password, preferredLanguage }) {
+    if (preferredLanguage !== undefined && !isSupportedLanguage(preferredLanguage)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Preferred language must be en or he');
+    }
     const normalizedEmail = email.toLowerCase().trim();
     const trimmedName = name.trim();
 
@@ -69,6 +74,7 @@ const authService = {
         name: trimmedName,
         email: normalizedEmail,
         passwordHash,
+        ...(preferredLanguage !== undefined && { preferredLanguage }),
       });
     } catch (err) {
       if (err && err.code === 11000) {
@@ -186,8 +192,7 @@ const authService = {
       try {
           await sendEmailIfAvailable({
             to: user.email,
-            subject: 'Password Reset - WatchDog',
-            text: `To reset your password, please follow this link: ${resetUrl}`,
+            ...accountEmail('passwordReset', resetUrl, normalizeLanguage(user.preferredLanguage)),
           });
         } catch (_err) {
           // Preserve the generic response without exposing sensitive data.

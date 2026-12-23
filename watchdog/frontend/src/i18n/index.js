@@ -4,39 +4,18 @@ import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json' with { type: 'json' };
 import he from './locales/he.json' with { type: 'json' };
 
-export const SUPPORTED_LANGUAGES = ['en', 'he'];
-export const DEFAULT_LANGUAGE = 'en';
-export const LANGUAGE_STORAGE_KEY = 'watchdog.language';
+import {
+  SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY,
+  normalizeLanguage, getStoredLanguage, rememberLanguage,
+} from './languagePreference.js';
 
-export function normalizeLanguage(language) {
-  return SUPPORTED_LANGUAGES.includes(language)
-    ? language
-    : DEFAULT_LANGUAGE;
-}
-
-function getStoredLanguage() {
-  try {
-    return normalizeLanguage(
-      localStorage.getItem(LANGUAGE_STORAGE_KEY)
-    );
-  } catch {
-    return DEFAULT_LANGUAGE;
-  }
-}
+export { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY, normalizeLanguage };
 
 function applyLanguage(language) {
-  const normalized = normalizeLanguage(language);
-
+  const normalized = rememberLanguage(language);
   if (typeof document !== 'undefined') {
     document.documentElement.lang = normalized;
-    document.documentElement.dir =
-      normalized === 'he' ? 'rtl' : 'ltr';
-  }
-
-  try {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, normalized);
-  } catch {
-    // Storage may be unavailable.
+    document.documentElement.dir = normalized === 'he' ? 'rtl' : 'ltr';
   }
 }
 

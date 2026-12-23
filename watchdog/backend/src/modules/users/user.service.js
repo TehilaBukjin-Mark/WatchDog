@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const env = require('../../config/env');
 const { AppError } = require('../../utils/AppError');
+const { isSupportedLanguage, normalizeLanguage, accountEmail } = require('../../utils/localization');
 const rawUserRepo = require('../../repositories/user.repository');
 const { sanitizeUser, sendEmailIfAvailable } = require('../auth/auth.service');
 
@@ -25,7 +26,7 @@ const userService = {
     return sanitizeUser(user);
   },
 
-  async updateMe(userId, { name, emailNotificationsEnabled }) {
+  async updateMe(userId, { name, emailNotificationsEnabled, preferredLanguage }) {
     const updateFields = {};
 
     if (name !== undefined) {
@@ -36,6 +37,13 @@ const userService = {
       updateFields.emailNotificationsEnabled = Boolean(
         emailNotificationsEnabled
       );
+    }
+
+    if (preferredLanguage !== undefined) {
+      if (!isSupportedLanguage(preferredLanguage)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Preferred language must be en or he');
+      }
+      updateFields.preferredLanguage = preferredLanguage;
     }
 
     const updatedUser = await userRepository.updateUserById(
@@ -170,8 +178,7 @@ const userService = {
 
     await sendEmailIfAvailable({
       to: normalizedNewEmail,
-      subject: 'Verify Your New Email Address - WatchDog',
-      text: `To verify your new email address, please follow this link: ${verifyUrl}`,
+      ...accountEmail('verifyEmail', verifyUrl, normalizeLanguage(user.preferredLanguage)),
     });
 
     return {

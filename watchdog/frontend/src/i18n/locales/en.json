@@ -38,7 +38,8 @@
   "language": {
     "label": "Language",
     "english": "English",
-    "hebrew": "Hebrew"
+    "hebrew": "Hebrew",
+    "saveFailed": "Could not save your language preference. Please try again."
   },
   "dashboard": {
     "yourShareOf": "Your share of {{amount}}",

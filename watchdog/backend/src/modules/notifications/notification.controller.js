@@ -1,5 +1,7 @@
+const { requestLanguage, translateMessage } = require('../../utils/localization');
 const { asyncHandler } = require('../../utils/asyncHandler');
 const notificationService = require('./notification.service');
+const { localizeNotification } = require('../../utils/notification-localization');
 
 const listNotifications = asyncHandler(async (req, res) => {
     const notifications = await notificationService.listNotifications(
@@ -9,8 +11,7 @@ const listNotifications = asyncHandler(async (req, res) => {
     const formattedNotifications = notifications.map((notification) => ({
         _id: notification._id,
         type: notification.type,
-        title: notification.title,
-        message: notification.message,
+        ...localizeNotification(notification, requestLanguage(req)),
         relatedEntityId: notification.relatedEntityId,
         relatedEntityType: notification.relatedEntityType,
         canNavigate: notification.canNavigate,
@@ -40,7 +41,7 @@ const deleteNotification = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
         success: true,
-        message: 'Notification deleted'
+        message: translateMessage('Notification deleted', requestLanguage(req))
     });
 });
 
@@ -53,7 +54,7 @@ const deleteAllNotifications = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
         success: true,
-        message: 'All notifications deleted',
+        message: translateMessage('All notifications deleted', requestLanguage(req)),
         data: {
             deletedCount
         }
