@@ -7,6 +7,7 @@ import { Input } from '../../components/common/FormControls.jsx';
 import Toggle from '../../components/common/Toggle.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import Error from '../../components/common/Error.jsx';
+import ChangePasswordModal from '../../components/profile/ChangePasswordModal.jsx';
 import useAuth from '../../hooks/useAuth.js';
 import * as userApi from '../../api/user.api.js';
 
@@ -19,7 +20,7 @@ import {
     MIN_PASSWORD_LENGTH
 } from '../../utils/auth.utils.js';
 
-import detectiveDog from '../../assets/watchdog/detective-dog.png';
+import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
 import '../../styles/profile.css';
 
 export default function ProfilePage() {
@@ -303,7 +304,7 @@ export default function ProfilePage() {
 
                         <div className="profile-avatar">
                             <img
-                                src={detectiveDog}
+                                src={greenCapDog}
                                 alt="WatchDog mascot"
                             />
                         </div>
@@ -536,89 +537,19 @@ export default function ProfilePage() {
 
             {/* Password modal */}
 
-            <Modal
+            <ChangePasswordModal
                 isOpen={!isGoogleAccount && isPasswordOpen}
                 onClose={closePasswordModal}
-                title="Change password"
-            >
-
-                <form
-                    className="wd-form"
-                    onSubmit={handlePasswordSubmit}
-                    noValidate
-                >
-
-                    <p className="wd-form-hint">
-                        Use at least {MIN_PASSWORD_LENGTH} characters.
-                    </p>
-
-                    {passwordError && (
-                        <Error message={passwordError} />
-                    )}
-
-                    <Input
-                        id="current-password"
-                        label="Current password"
-                        type="password"
-                        value={currentPassword}
-                        onChange={e =>
-                            setCurrentPassword(e.target.value)
-                        }
-                        autoComplete="current-password"
-                        disabled={passwordLoading}
-                        required
-                    />
-
-                    <Input
-                        id="new-password"
-                        label="New password"
-                        type="password"
-                        value={newPassword}
-                        onChange={e =>
-                            setNewPassword(e.target.value)
-                        }
-                        autoComplete="new-password"
-                        disabled={passwordLoading}
-                        required
-                    />
-
-                    <Input
-                        id="confirm-new-password"
-                        label="Repeat new password"
-                        type="password"
-                        value={confirmNewPassword}
-                        onChange={e =>
-                            setConfirmNewPassword(e.target.value)
-                        }
-                        autoComplete="new-password"
-                        disabled={passwordLoading}
-                        required
-                    />
-
-                    <div className="wd-form-actions">
-
-                        <Button
-                            variant="outline"
-                            onClick={closePasswordModal}
-                            disabled={passwordLoading}
-                        >
-                            Cancel
-                        </Button>
-
-                        <Button
-                            type="submit"
-                            disabled={passwordLoading}
-                        >
-                            {passwordLoading
-                                ? 'Updating...'
-                                : 'Update password'}
-                        </Button>
-
-                    </div>
-
-                </form>
-
-            </Modal>
+                onSubmit={handlePasswordSubmit}
+                error={passwordError}
+                loading={passwordLoading}
+                currentPassword={currentPassword}
+                onCurrentPasswordChange={setCurrentPassword}
+                newPassword={newPassword}
+                onNewPasswordChange={setNewPassword}
+                confirmPassword={confirmNewPassword}
+                onConfirmPasswordChange={setConfirmNewPassword}
+            />
 
             {/* Email modal */}
 
