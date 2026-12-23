@@ -35,6 +35,18 @@ export function formatDate(isoValue) {
     }).format(date);
 }
 
+export function formatShortMonthDate(isoValue) {
+    if (!isoValue) return '—';
+    const date = new Date(isoValue);
+    if (Number.isNaN(date.getTime())) return '—';
+    return new Intl.DateTimeFormat('en-US', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+    }).format(date);
+}
+
 export function formatRelativeNotificationTime(isoValue) {
     if (!isoValue) return '';
     const date = new Date(isoValue);
@@ -188,6 +200,14 @@ export function filterAndSortProducts(
     const direction = sortOrder === 'desc' ? -1 : 1;
 
     return [...filtered].sort((a, b) => {
+        const aExpired = getWarrantyDisplayMeta(a).key === 'expired';
+        const bExpired = getWarrantyDisplayMeta(b).key === 'expired';
+
+        // Expired products stay last regardless of sort field or direction.
+        if (aExpired !== bExpired) {
+            return aExpired ? 1 : -1;
+        }
+
         if (sortBy === 'name') {
             return (a.name || '').localeCompare(b.name || '', 'en', { sensitivity: 'base' }) * direction;
         }

@@ -218,7 +218,7 @@ export default function ProductDetailDrawer({
                                     <ProductThumbnail product={product} size="lg" />
                                     <div className="wd-drawer-product-info">
                                         <div className="wd-drawer-between">
-                                            <h3 className="text-lg font-bold text-slate-900 truncate">
+                                            <h3 dir="auto" className="text-lg font-bold text-slate-900 truncate">
                                                 {product.name}
                                             </h3>
                                             <StatusBadge variant={warrantyMeta.variant}>
@@ -231,7 +231,7 @@ export default function ProductDetailDrawer({
                                         {product.storeName && (
                                             <p className="text-xs text-slate-500 wd-document-actions">
                                                 <Store className="h-3.5 w-3.5 text-slate-400" />
-                                                Purchased at {product.storeName}
+                                                Purchased at <bdi>{product.storeName}</bdi>
                                             </p>
                                         )}
                                     </div>
