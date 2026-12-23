@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { fetchDocumentBlob } from '../../api/products.api';
 
@@ -8,6 +9,7 @@ function extractDocIdFromUrl(thumbnailUrl) {
 }
 
 export default function ProductThumbnail({ product, size = 'md' }) {
+    const { t } = useTranslation();
     const [objectUrl, setObjectUrl] = useState(null);
     const [hasError, setHasError] = useState(false);
 
@@ -63,7 +65,7 @@ export default function ProductThumbnail({ product, size = 'md' }) {
         return (
             <img
                 src={objectUrl}
-                alt={product?.name || 'Product Image'}
+                alt={product?.name || t("products.productImage", { defaultValue: "Product Image" })}
                 onError={() => setHasError(true)}
                 className={`${sizeClasses} wd-thumbnail-image`}
             />

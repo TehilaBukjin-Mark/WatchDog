@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ChevronDown, Search } from 'lucide-react';
 
 const STATUS_OPTIONS = [
@@ -17,7 +18,12 @@ const SORT_OPTIONS = [
     { value: 'name:desc', label: 'Name Z–A' },
 ];
 
-export default function ProductFilters({
+export default function ProductFilters(props) {
+    const { t } = useTranslation();
+    return <ProductFiltersView {...props} t={t} />;
+}
+
+export function ProductFiltersView({
     search,
     onSearchChange,
     status,
@@ -26,6 +32,7 @@ export default function ProductFilters({
     onSortByChange,
     sortOrder,
     onSortOrderChange,
+    t = (key, options) => options?.defaultValue ?? key,
 }) {
     const handleSortChange = (event) => {
         const [field, direction] = event.target.value.split(':');
@@ -38,7 +45,7 @@ export default function ProductFilters({
             <div
                 className="wd-product-tabs"
                 role="group"
-                aria-label="Filter products by warranty status"
+                aria-label={t("products.filter", { defaultValue: "Filter products by warranty status" })}
             >
                 {STATUS_OPTIONS.map((option) => (
                     <button
@@ -50,7 +57,7 @@ export default function ProductFilters({
                         aria-pressed={status === option.key}
                         onClick={() => onStatusChange(option.key)}
                     >
-                        {option.label}
+                        {t(`productStatus.${option.key}`, { defaultValue: option.label })}
                     </button>
                 ))}
             </div>
@@ -63,8 +70,8 @@ export default function ProductFilters({
                         type="search"
                         value={search}
                         onChange={(event) => onSearchChange(event.target.value)}
-                        placeholder="Search products"
-                        aria-label="Search products"
+                        placeholder={t("products.search", { defaultValue: "Search products" })}
+                        aria-label={t("products.search", { defaultValue: "Search products" })}
                     />
                 </div>
 
@@ -72,11 +79,11 @@ export default function ProductFilters({
                     <select
                         value={`${sortBy}:${sortOrder}`}
                         onChange={handleSortChange}
-                        aria-label="Sort products"
+                        aria-label={t("products.sort", { defaultValue: "Sort products" })}
                     >
                         {SORT_OPTIONS.map((option) => (
                             <option key={option.value} value={option.value}>
-                                {option.label}
+                                {t(`productSort.${option.value.replace(":", "_")}`, { defaultValue: option.label })}
                             </option>
                         ))}
                     </select>

@@ -1,3 +1,4 @@
+import { localizeMessage } from '../../i18n/messages.js';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -213,10 +214,10 @@ export default function SubscriptionsPage() {
         try {
             if (editingSubscription) {
                 await subscriptionsApi.updateSubscription(editingSubscription._id, payload);
-                setActionBanner(t("subscriptions.updatedSuccessfully", { name: payload.name }));
+                setActionBanner(`Updated "${payload.name}" successfully.`);
             } else {
                 await subscriptionsApi.createSubscription(payload);
-                setActionBanner(t("subscriptions.addedSuccessfully", { name: payload.name }));
+                setActionBanner(`Added "${payload.name}" to your subscriptions.`);
             }
             setIsFormOpen(false);
             setEditingSubscription(null);
@@ -317,7 +318,7 @@ export default function SubscriptionsPage() {
 
                 {actionBanner && (
                     <div className="status-banner status-banner--success" role="status">
-                        {actionBanner}
+                        {localizeMessage(actionBanner, t)}
                     </div>
                 )}
 
@@ -441,7 +442,7 @@ export default function SubscriptionsPage() {
                     <Modal
                         isOpen
                         onClose={requestClose}
-                        title="Subscription Details"
+                        title={t("subscriptionActions.detailsTitle", { defaultValue: "Subscription Details" })}
                     >
                         {detailsError ? (
                             <Error
@@ -480,17 +481,17 @@ export default function SubscriptionsPage() {
                     }
                 }}
                 onConfirm={handleConfirmCancel}
-                title="Cancel Subscription"
-                cancelLabel="Keep Active"
-                confirmLabel="Confirm Cancellation"
-                pendingLabel="Canceling..."
+                title={t("subscriptionActions.cancelTitle", { defaultValue: "Cancel Subscription" })}
+                cancelLabel={t("subscriptionActions.keepActive", { defaultValue: "Keep Active" })}
+                confirmLabel={t("subscriptionActions.confirmCancel", { defaultValue: "Confirm Cancellation" })}
+                pendingLabel={t("subscriptionActions.canceling", { defaultValue: "Canceling..." })}
                 isPending={isMutating}
             >
                 {actionError && <Error message={actionError} />}
                 <p>
-                    Are you sure you want to mark{' '}
-                    <strong>{subscriptionToCancel?.name}</strong> as <strong>Canceled</strong>?
-                    Remember to also cancel directly with the service provider. The record will be kept for 30 days.
+                    {t("subscriptionActions.cancelPrefix", { defaultValue: "Are you sure you want to mark" })}{' '}
+                    <strong><bdi>{subscriptionToCancel?.name}</bdi></strong>{' '}{t("subscriptionActions.asCanceled", { defaultValue: "as" })}{' '}<strong>{t("statuses.Canceled")}</strong>?{" "}
+                    {t("subscriptionActions.cancelHint", { defaultValue: "Remember to also cancel directly with the service provider. The record will be kept for 30 days." })}
                 </p>
             </ConfirmationModal>
 
@@ -504,27 +505,27 @@ export default function SubscriptionsPage() {
                     }
                 }}
                 onConfirm={handleConfirmDelete}
-                title={isLeaveAction ? "Leave & Delete Subscription" : "Delete Subscription"}
-                cancelLabel="Keep Subscription"
-                confirmLabel={isLeaveAction ? "Leave & Delete" : "Delete"}
-                pendingLabel={isLeaveAction ? "Leaving..." : "Deleting..."}
+                title={isLeaveAction ? t("subscriptionActions.leaveTitle", { defaultValue: "Leave & Delete Subscription" }) : t("subscriptionActions.deleteTitle", { defaultValue: "Delete Subscription" })}
+                cancelLabel={t("subscriptionActions.keepSubscription", { defaultValue: "Keep Subscription" })}
+                confirmLabel={isLeaveAction ? t("subscriptionActions.leaveDelete", { defaultValue: "Leave & Delete" }) : t("subscriptionActions.delete", { defaultValue: "Delete" })}
+                pendingLabel={isLeaveAction ? t("subscriptionActions.leaving", { defaultValue: "Leaving..." }) : t("subscriptionActions.deleting", { defaultValue: "Deleting..." })}
                 isPending={isMutating}
             >
                 {actionError && <Error message={actionError} />}
                 <p>
-                    {isLeaveAction ? "Leave and remove" : "Remove"}{' '}
-                    <strong>{subscriptionToDelete?.name}</strong>{' '}
-                    from your subscriptions?
+                    {isLeaveAction ? t("subscriptionActions.leaveRemove", { defaultValue: "Leave and remove" }) : t("subscriptionActions.remove", { defaultValue: "Remove" })}{' '}
+                    <strong><bdi>{subscriptionToDelete?.name}</bdi></strong>{' '}
+                    {t("subscriptionActions.removeSuffix", { defaultValue: "from your subscriptions?" })}
                     {isLeaveAction && (
-                        <> Your membership will end and the remaining participants' shares will be recalculated.</>
+                        <>{" "}{t("subscriptionActions.leaveHint", { defaultValue: "Your membership will end and the remaining participants' shares will be recalculated." })}</>
                     )}
                     {subscriptionToDelete?.status === 'Canceled' && (
-                        <> This will only remove the subscription from your list.</>
+                        <>{" "}{t("subscriptionActions.canceledHint", { defaultValue: "This will only remove the subscription from your list." })}</>
                     )}
                     {subscriptionToDelete?.isOwner &&
                         subscriptionToDelete?.isShared &&
                         subscriptionToDelete?.status !== 'Canceled' && (
-                            <> The subscription will be canceled for all participants and removed from your list. Other participants will be notified.</>
+                            <>{" "}{t("subscriptionActions.sharedHint", { defaultValue: "The subscription will be canceled for all participants and removed from your list. Other participants will be notified." })}</>
                         )}
                 </p>
             </ConfirmationModal>

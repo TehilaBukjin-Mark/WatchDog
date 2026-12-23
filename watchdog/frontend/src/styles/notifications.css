@@ -349,3 +349,5 @@
         padding: 9px;
     }
 }
+
+html[dir="rtl"] .wd-notification-actions .lucide-arrow-left { transform: scaleX(-1); }

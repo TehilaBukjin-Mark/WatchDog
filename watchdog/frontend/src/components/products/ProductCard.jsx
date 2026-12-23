@@ -1,3 +1,6 @@
+import { formatLocalizedDate } from '../../i18n/formatters.js';
+import { localizeMessage } from '../../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import { ArrowRight, File, Trash2 } from 'lucide-react';
 import Card from '../common/Card.jsx';
 import Button from '../common/Button.jsx';
@@ -31,11 +34,18 @@ function getCountdown(product, isExpired) {
     };
 }
 
-export default function ProductCard({
+export default function ProductCard(props) {
+    const { t, i18n } = useTranslation();
+    return <ProductCardView {...props} t={t} language={i18n.resolvedLanguage} />;
+}
+
+export function ProductCardView({
     product,
     onOpen,
     onDelete,
     disabled = false,
+    t = (key, options) => options?.defaultValue ?? key,
+    language = "en",
 }) {
     const meta = getWarrantyDisplayMeta(product);
     const chip = STATUS_CHIPS[meta.key];
@@ -55,23 +65,23 @@ export default function ProductCard({
                     {product.storeName && <p dir="auto">{product.storeName}</p>}
                 </div>
 
-                {chip && <span className="wd-product-chip">{chip.label}</span>}
+                {chip && <span className="wd-product-chip">{chip.modifier === "expiring" ? t("products.expiringChip", { defaultValue: "Expiring soon" }) : localizeMessage(chip.label, t)}</span>}
             </div>
 
             <div className="wd-product-countdown">
                 {countdown ? (
                     <>
                         <strong>{countdown.days}</strong>
-                        <span>{countdown.label}</span>
+                        <span>{localizeMessage(countdown.label, t)}</span>
                     </>
                 ) : (
-                    <span>{meta.subLabel}</span>
+                    <span>{localizeMessage(meta.subLabel, t)}</span>
                 )}
             </div>
 
             <p className="wd-product-end-date">
-                {isExpired ? 'Ended' : 'Ends'}{' '}
-                {formatShortMonthDate(product.warrantyEndDate)}
+                {isExpired ? t("products.ended", { defaultValue: "Ended" }) : t("products.ends", { defaultValue: "Ends" })}{' '}
+                {language === "he" ? formatLocalizedDate(product.warrantyEndDate, language) : formatShortMonthDate(product.warrantyEndDate)}
             </p>
 
             <div className="wd-product-card-footer">
@@ -80,12 +90,10 @@ export default function ProductCard({
                     className="wd-product-details-button"
                     disabled={disabled}
                     onClick={() => onOpen(product._id)}
-                    aria-label={`Receipts & details for ${product.name}, ${documentsCount} ${
-                        documentsCount === 1 ? 'document' : 'documents'
-                    }`}
+                    aria-label={documentsCount === 1 ? t("products.detailsForOne", { defaultValue: "Receipts & details for {{name}}, {{n}} document", name: product.name, n: documentsCount }) : t("products.detailsForMany", { defaultValue: "Receipts & details for {{name}}, {{n}} documents", name: product.name, n: documentsCount })}
                 >
                     <File size={13} />
-                    <span>Receipts &amp; details</span>
+                    <span>{t("products.receiptsDetails", { defaultValue: "Receipts & details" })}</span>
                     {documentsCount > 0 && (
                         <span className="wd-document-count">{documentsCount}</span>
                     )}
@@ -99,8 +107,8 @@ export default function ProductCard({
                     className="wd-product-delete-button"
                     disabled={disabled}
                     onClick={() => onDelete(product)}
-                    aria-label={`Delete ${product.name}`}
-                    title="Delete"
+                    aria-label={t("products.deleteName", { defaultValue: "Delete {{name}}", name: product.name })}
+                    title={t("products.delete", { defaultValue: "Delete" })}
                 >
                     <Trash2 size={15} strokeWidth={1.75} />
                 </button>

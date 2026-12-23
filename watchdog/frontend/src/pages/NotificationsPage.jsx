@@ -1,3 +1,5 @@
+import { localizeMessage } from '../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/api-error.utils.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -49,6 +51,7 @@ function getNotificationMeta(notification) {
 }
 
 export default function NotificationsPage() {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const notificationsRequestRef = useRef(0);
     const isMountedRef = useRef(false);
@@ -223,8 +226,8 @@ export default function NotificationsPage() {
 
             <div className="wd-notifications-page">
                 <PageHeader
-                    title="Notifications"
-                    subtitle="Stay updated on subscription renewals, trial endings, and warranty expirations."
+                    title={t("notifications.title", { defaultValue: "Notifications" })}
+                    subtitle={t("notifications.subtitle", { defaultValue: "Stay updated on subscription renewals, trial endings, and warranty expirations." })}
                     actions={
                         notifications.length > 0 && (
                             <Button
@@ -238,7 +241,7 @@ export default function NotificationsPage() {
                                 disabled={isMutating || loading || Boolean(error)}
                             >
                                 <Trash2 className="h-4 w-4 ml-1.5 text-red-500" />
-                                Clear All ({notifications.length})
+                                {t("notifications.clearCount", { defaultValue: "Clear All ({{n}})", n: notifications.length })}
                             </Button>
                         )
                     }
@@ -249,9 +252,9 @@ export default function NotificationsPage() {
                     <div className="flex items-center justify-between">
                         <div className="wd-notification-tabs">
                             {[
-                                { key: 'ALL', label: `All (${notifications.length})` },
-                                { key: 'Subscription', label: 'Subscriptions & Billing' },
-                                { key: 'Product', label: 'Products & Warranties' },
+                                { key: 'ALL', label: t("notifications.allCount", { defaultValue: "All ({{n}})", n: notifications.length }) },
+                                { key: 'Subscription', label: t("notifications.subscriptions", { defaultValue: "Subscriptions & Billing" }) },
+                                { key: 'Product', label: t("notifications.products", { defaultValue: "Products & Warranties" }) },
                             ].map((tab) => (
                                 <button
                                     key={tab.key}
@@ -289,12 +292,12 @@ export default function NotificationsPage() {
                             <AlertTriangle className="h-6 w-6" />
                         </div>
                         <div className="space-y-1">
-                            <h3 className="text-base font-bold text-slate-900">Failed to load notifications</h3>
-                            <p className="text-sm text-slate-500">{error}</p>
+                            <h3 className="text-base font-bold text-slate-900">{t("notifications.loadFailed", { defaultValue: "Failed to load notifications" })}</h3>
+                            <p className="text-sm text-slate-500">{localizeMessage(error, t)}</p>
                         </div>
                         <Button variant="secondary" onClick={fetchNotifications}>
                             <RefreshCw className="h-4 w-4 ml-1.5" />
-                            Try Again
+                            {t("notifications.retry", { defaultValue: "Try Again" })}
                         </Button>
                     </Card>
                 ) : notifications.length === 0 ? (
@@ -303,10 +306,9 @@ export default function NotificationsPage() {
                             <CheckCircle2 className="h-7 w-7" />
                         </div>
                         <div className="max-w-md mx-auto space-y-1.5">
-                            <h3 className="text-lg font-bold text-slate-900">No new notifications</h3>
+                            <h3 className="text-lg font-bold text-slate-900">{t("notifications.empty", { defaultValue: "No new notifications" })}</h3>
                             <p className="text-sm text-slate-500">
-                                You are all caught up! We will notify you about upcoming subscription charges and warranty expirations
-                                right here (and by email if enabled).
+                                {t("notifications.emptyHint", { defaultValue: "You are all caught up! We will notify you about upcoming subscription charges and warranty expirations right here (and by email if enabled)." })}
                             </p>
                         </div>
                     </Card>
@@ -314,10 +316,10 @@ export default function NotificationsPage() {
                     <Card className="wd-notification-empty">
                         <Bell className="mx-auto h-8 w-8 text-slate-300" />
                         <p className="text-sm font-medium text-slate-600">
-                            No notifications in this category.
+                            {t("notifications.emptyCategory", { defaultValue: "No notifications in this category." })}
                         </p>
                         <Button variant="secondary" size="sm" onClick={() => setFilter('ALL')}>
-                            View All Notifications
+                            {t("notifications.viewAll", { defaultValue: "View All Notifications" })}
                         </Button>
                     </Card>
                 ) : (
@@ -340,29 +342,29 @@ export default function NotificationsPage() {
 
                                         <div className="wd-notification-info">
                                             <div className="wd-notification-title">
-                                                <h3 className="text-sm font-bold text-slate-900">
-                                                    {notification.title}
+                                                <h3 dir="auto" className="text-sm font-bold text-slate-900">
+                                                    {localizeMessage(notification.title, t)}
                                                 </h3>
                                                 <StatusBadge variant={meta.badgeVariant}>
-                                                    {meta.badgeLabel}
+                                                    {meta.category === "Product" ? t("notifications.products", { defaultValue: "Products & Warranties" }) : t("notifications.subscriptions", { defaultValue: "Subscriptions & Billing" })}
                                                 </StatusBadge>
                                                 {notification.emailSent && (
                                                     <span
                                                         className="wd-notification-email"
-                                                        title="This notification was also sent to your email"
+                                                        title={t("notifications.emailHint", { defaultValue: "This notification was also sent to your email" })}
                                                     >
                                                         <Mail className="h-3 w-3 text-slate-500" />
-                                                        Sent by Email
+                                                        {t("notifications.sentEmail", { defaultValue: "Sent by Email" })}
                                                     </span>
                                                 )}
                                             </div>
 
-                                            <p className="wd-notification-message">
-                                                {notification.message}
+                                            <p dir="auto" className="wd-notification-message">
+                                                {localizeMessage(notification.message, t)}
                                             </p>
 
                                             <p className="wd-notification-time">
-                                                {formatRelativeNotificationTime(notification.createdAt)}
+                                                {localizeMessage(formatRelativeNotificationTime(notification.createdAt), t)}
                                             </p>
                                         </div>
                                     </div>
@@ -377,8 +379,8 @@ export default function NotificationsPage() {
                                             >
                                                 <span>
                                                     {meta.category === 'Product'
-                                                        ? 'View Product'
-                                                        : notification.relatedEntityId ? 'View Subscription' : 'View Subscriptions'}
+                                                        ? t("notifications.viewProduct", { defaultValue: "View Product" })
+                                                        : notification.relatedEntityId ? t("notifications.viewSubscription", { defaultValue: "View Subscription" }) : t("notifications.viewSubscriptions", { defaultValue: "View Subscriptions" })}
                                                 </span>
                                                 <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
                                             </Button>
@@ -389,8 +391,8 @@ export default function NotificationsPage() {
                                             onClick={() => handleDeleteOne(notification._id)}
                                             disabled={isMutating || confirmClearAll}
                                             className="wd-notification-delete"
-                                            title="Delete Notification"
-                                            aria-label={`Delete Notification: ${notification.title}`}
+                                            title={t("notifications.delete", { defaultValue: "Delete Notification" })}
+                                            aria-label={t("notifications.deleteNamed", { defaultValue: "Delete Notification: {{title}}", title: localizeMessage(notification.title, t) })}
                                         >
                                             <Trash2 className="h-4 w-4" />
                                         </button>
@@ -411,14 +413,14 @@ export default function NotificationsPage() {
                     }
                 }}
                 onConfirm={handleClearAll}
-                title="Clear All Notifications"
-                confirmLabel="Yes, Clear All"
-                pendingLabel="Clearing..."
+                title={t("notifications.clearTitle", { defaultValue: "Clear All Notifications" })}
+                confirmLabel={t("notifications.clearConfirm", { defaultValue: "Yes, Clear All" })}
+                pendingLabel={t("notifications.clearing", { defaultValue: "Clearing..." })}
                 confirmVariant="danger"
                 isPending={isMutating}
             >
                 <p className="text-sm text-slate-600">
-                    Are you sure you want to permanently delete all {notifications.length} notifications?
+                    {t("notifications.clearQuestion", { defaultValue: "Are you sure you want to permanently delete all {{n}} notifications?", n: notifications.length })}
                 </p>
             </ConfirmationModal>
         </>

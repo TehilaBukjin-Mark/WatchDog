@@ -1,3 +1,6 @@
+import { formatLocalizedDate } from '../../i18n/formatters.js';
+import { localizeMessage } from '../../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/api-error.utils.js';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -42,6 +45,7 @@ export default function ProductDetailDrawer({
     onNotify,
 }) {
     const fileInputRef = useRef(null);
+    const { t, i18n } = useTranslation();
     const previewRequestRef = useRef(0);
     const [selectedUploadType, setSelectedUploadType] = useState('Receipt');
     const [uploadingDocs, setUploadingDocs] = useState(false);
@@ -186,18 +190,18 @@ export default function ProductDetailDrawer({
                 className="wd-drawer-overlay"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Product Details & Documents"
+                aria-label={t("products.drawerAria", { defaultValue: "Product Details & Documents" })}
             >
                 <div className="wd-drawer">
                     {/* Top Bar */}
                     <div className="wd-drawer-header">
-                        <h2 className="text-lg font-bold text-slate-900">Product Details & Warranty</h2>
+                        <h2 className="text-lg font-bold text-slate-900">{t("products.drawerTitle", { defaultValue: "Product Details & Warranty" })}</h2>
                         <button
                             type="button"
                             onClick={onClose}
                             disabled={isMutating}
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
-                            aria-label="Close product details"
+                            aria-label={t("products.closeDetails", { defaultValue: "Close product details" })}
                         >
                             <X className="h-5 w-5" />
                         </button>
@@ -222,16 +226,16 @@ export default function ProductDetailDrawer({
                                                 {product.name}
                                             </h3>
                                             <StatusBadge variant={warrantyMeta.variant}>
-                                                {warrantyMeta.label}
+                                                {localizeMessage(warrantyMeta.label, t)}
                                             </StatusBadge>
                                         </div>
                                         <p className="text-sm font-medium text-slate-600">
-                                            {warrantyMeta.subLabel}
+                                            {localizeMessage(warrantyMeta.subLabel, t)}
                                         </p>
                                         {product.storeName && (
                                             <p className="text-xs text-slate-500 wd-document-actions">
                                                 <Store className="h-3.5 w-3.5 text-slate-400" />
-                                                Purchased at <bdi>{product.storeName}</bdi>
+                                                {t("products.purchasedAt", { defaultValue: "Purchased at" })}{' '}<bdi>{product.storeName}</bdi>
                                             </p>
                                         )}
                                     </div>
@@ -242,20 +246,20 @@ export default function ProductDetailDrawer({
                                     <div className="wd-drawer-date">
                                         <span className="text-xs text-slate-500 wd-document-actions">
                                             <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                                            Purchase Date
+                                            {t("products.purchaseDateLabel", { defaultValue: "Purchase Date" })}
                                         </span>
                                         <p className="mt-1 text-sm font-semibold text-slate-900">
-                                            {formatDate(product.purchaseDate)}
+                                            {i18n.language === "he" ? formatLocalizedDate(product.purchaseDate, "he") : formatDate(product.purchaseDate)}
                                         </p>
                                     </div>
 
                                     <div className="wd-drawer-date">
                                         <span className="text-xs text-slate-500 wd-document-actions">
                                             <ShieldCheck className="h-3.5 w-3.5 text-blue-500" />
-                                            Warranty Expiration Date
+                                            {t("products.warrantyExpiration", { defaultValue: "Warranty Expiration Date" })}
                                         </span>
                                         <p className="mt-1 text-sm font-semibold text-slate-900">
-                                            {formatDate(product.warrantyEndDate)}
+                                            {i18n.language === "he" ? formatLocalizedDate(product.warrantyEndDate, "he") : formatDate(product.warrantyEndDate)}
                                         </p>
                                     </div>
                                 </div>
@@ -263,7 +267,7 @@ export default function ProductDetailDrawer({
                                 {product.notes && (
                                     <div className="wd-drawer-notes">
                                         <span className="block text-xs font-semibold text-slate-500 mb-1">
-                                            Notes & Serial Number
+                                            {t("products.serialNotes", { defaultValue: "Notes & Serial Number" })}
                                         </span>
                                         <p className="text-sm text-slate-700 whitespace-pre-line">
                                             {product.notes}
@@ -275,13 +279,13 @@ export default function ProductDetailDrawer({
                                 <div className="wd-drawer-documents">
                                     <div className="wd-drawer-between">
                                         <h4 className="text-sm font-bold text-slate-900">
-                                            Documents & Receipts ({documents.length}/{MAX_PRODUCT_DOCUMENTS})
+                                            {t("products.docsCount", { defaultValue: "Documents & Receipts ({{n}}/{{max}})", n: documents.length, max: MAX_PRODUCT_DOCUMENTS })}
                                         </h4>
                                     </div>
 
                                     {documents.length === 0 ? (
                                         <div className="wd-drawer-empty">
-                                            No documents or receipts attached yet.
+                                            {t("products.noDocuments", { defaultValue: "No documents or receipts attached yet." })}
                                         </div>
                                     ) : (
                                         <ul className="wd-document-list">
@@ -312,12 +316,11 @@ export default function ProductDetailDrawer({
                                                                 </p>
                                                                 <div className="wd-document-meta">
                                                                     <span className="font-medium text-slate-600">
-                                                                        {DOCUMENT_TYPE_LABELS[doc.type] ||
-                                                                            doc.type}
+                                                                        {t(`documentTypes.${doc.type}`, { defaultValue: DOCUMENT_TYPE_LABELS[doc.type] || doc.type })}
                                                                     </span>
                                                                     <span>•</span>
                                                                     <span>
-                                                                        {formatDate(doc.uploadedAt)}
+                                                                        {i18n.language === "he" ? formatLocalizedDate(doc.uploadedAt, "he") : formatDate(doc.uploadedAt)}
                                                                     </span>
                                                                 </div>
                                                             </div>
@@ -329,8 +332,8 @@ export default function ProductDetailDrawer({
                                                                 onClick={() => handlePreviewDocument(doc)}
                                                                 disabled={loadingPreview}
                                                                 className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition-colors"
-                                                                title="Preview"
-                                                                aria-label={`Preview ${doc.fileName}`}
+                                                                title={t("products.preview", { defaultValue: "Preview" })}
+                                                                aria-label={t("products.previewName", { defaultValue: "Preview {{name}}", name: doc.fileName })}
                                                             >
                                                                 <Eye className="h-4 w-4" />
                                                             </button>
@@ -338,8 +341,8 @@ export default function ProductDetailDrawer({
                                                                 type="button"
                                                                 onClick={() => handleDownloadDocument(doc)}
                                                                 className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
-                                                                title="Download File"
-                                                                aria-label={`Download ${doc.fileName}`}
+                                                                title={t("products.downloadFile", { defaultValue: "Download File" })}
+                                                                aria-label={t("products.downloadName", { defaultValue: "Download {{name}}", name: doc.fileName })}
                                                             >
                                                                 <Download className="h-4 w-4" />
                                                             </button>
@@ -348,8 +351,8 @@ export default function ProductDetailDrawer({
                                                                 onClick={() => handleRemoveDocument(doc._id)}
                                                                 disabled={isMutating || deletingDocId !== null}
                                                                 className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
-                                                                title="Delete Document"
-                                                                aria-label={`Delete ${doc.fileName}`}
+                                                                title={t("products.deleteDocument", { defaultValue: "Delete Document" })}
+                                                                aria-label={t("products.deleteName", { defaultValue: "Delete {{name}}", name: doc.fileName })}
                                                             >
                                                                 <Trash2 className="h-4 w-4" />
                                                             </button>
@@ -365,7 +368,7 @@ export default function ProductDetailDrawer({
                                         <div className="wd-drawer-upload">
                                             <div className="wd-drawer-between">
                                                 <span className="text-xs font-medium text-slate-700">
-                                                    Add Document ({remainingSlots} slots remaining, up to {MAX_FILE_SIZE_MB}MB):
+                                                    {t("products.uploadSlots", { defaultValue: "Add Document ({{n}} slots remaining, up to {{size}}MB):", n: remainingSlots, size: MAX_FILE_SIZE_MB })}
                                                 </span>
                                                 <div className="wd-form-inline">
                                                     <select
@@ -374,12 +377,12 @@ export default function ProductDetailDrawer({
                                                         onChange={(e) =>
                                                             setSelectedUploadType(e.target.value)
                                                         }
-                                                        aria-label="Document Type"
+                                                        aria-label={t("products.documentType", { defaultValue: "Document Type" })}
                                                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
                                                     >
                                                         {DOCUMENT_TYPE_OPTIONS.map((opt) => (
                                                             <option key={opt.value} value={opt.value}>
-                                                                {opt.label}
+                                                                {t(`documentTypes.${opt.value}`, { defaultValue: opt.label })}
                                                             </option>
                                                         ))}
                                                     </select>
@@ -404,7 +407,7 @@ export default function ProductDetailDrawer({
                                                         onClick={() => fileInputRef.current?.click()}
                                                     >
                                                         <Upload className="h-3.5 w-3.5 ml-1.5" />
-                                                        {uploadingDocs ? 'Uploading...' : 'Upload File'}
+                                                        {uploadingDocs ? t("products.uploading", { defaultValue: "Uploading..." }) : t("products.uploadFile", { defaultValue: "Upload File" })}
                                                     </Button>
                                                 </div>
                                             </div>
@@ -412,7 +415,7 @@ export default function ProductDetailDrawer({
                                             {uploadError && (
                                                 <div className="wd-file-error">
                                                     <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                                    <span>{uploadError}</span>
+                                                    <span>{localizeMessage(uploadError, t)}</span>
                                                 </div>
                                             )}
                                         </div>
@@ -433,7 +436,7 @@ export default function ProductDetailDrawer({
                                 disabled={isMutating}
                             >
                                 <Trash2 className="h-4 w-4 ml-1.5" />
-                                Delete Product
+                                {t("products.deleteProduct", { defaultValue: "Delete Product" })}
                             </Button>
 
                             <Button
@@ -444,7 +447,7 @@ export default function ProductDetailDrawer({
                                 disabled={isMutating}
                             >
                                 <Pencil className="h-4 w-4 ml-1.5" />
-                                Edit Details
+                                {t("products.editDetails", { defaultValue: "Edit Details" })}
                             </Button>
                         </div>
                     )}
@@ -457,7 +460,7 @@ export default function ProductDetailDrawer({
                     className="wd-preview-overlay"
                     role="dialog"
                     aria-modal="true"
-                    aria-label={`Preview: ${previewDoc.fileName}`}
+                    aria-label={t("products.previewTitle", { defaultValue: "Preview: {{name}}", name: previewDoc.fileName })}
                 >
                     <div className="wd-preview-modal">
                         <div className="wd-preview-header">
@@ -466,7 +469,7 @@ export default function ProductDetailDrawer({
                                     {previewDoc.fileName}
                                 </p>
                                 <p className="text-xs text-slate-500">
-                                    {DOCUMENT_TYPE_LABELS[previewDoc.type] || previewDoc.type}
+                                    {t(`documentTypes.${previewDoc.type}`, { defaultValue: DOCUMENT_TYPE_LABELS[previewDoc.type] || previewDoc.type })}
                                 </p>
                             </div>
                             <div className="wd-form-inline">
@@ -477,13 +480,13 @@ export default function ProductDetailDrawer({
                                     onClick={() => handleDownloadDocument(previewDoc)}
                                 >
                                     <Download className="h-4 w-4 ml-1.5" />
-                                    Download
+                                    {t("products.download", { defaultValue: "Download" })}
                                 </Button>
                                 <button
                                     type="button"
                                     onClick={closePreview}
                                     className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                                    aria-label="Close preview"
+                                    aria-label={t("products.closePreview", { defaultValue: "Close preview" })}
                                 >
                                     <X className="h-5 w-5" />
                                 </button>

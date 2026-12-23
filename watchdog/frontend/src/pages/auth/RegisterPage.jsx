@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import AuthLayout from '../../components/auth/AuthLayout.jsx';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -16,6 +17,7 @@ import {
 } from '../../utils/auth.utils.js';
 
 export default function RegisterPage() {
+    const { t } = useTranslation();
     const { register } = useAuth();
     const navigate = useNavigate();
 
@@ -75,7 +77,7 @@ export default function RegisterPage() {
                 <form className="auth-form" onSubmit={handleSubmit} noValidate>
                     <Input
                         id="register-name"
-                        label="Full Name"
+                        label={t("auth.fullName", { defaultValue: "Full Name" })}
                         type="text"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
@@ -86,7 +88,7 @@ export default function RegisterPage() {
 
                     <Input
                         id="register-email"
-                        label="Email"
+                        label={t("auth.email", { defaultValue: "Email" })}
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -97,7 +99,7 @@ export default function RegisterPage() {
 
                     <Input
                         id="register-password"
-                        label="Password"
+                        label={t("auth.password", { defaultValue: "Password" })}
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -108,7 +110,7 @@ export default function RegisterPage() {
 
                     <Input
                         id="register-confirm-password"
-                        label="Confirm Password"
+                        label={t("auth.confirmPassword", { defaultValue: "Confirm Password" })}
                         type="password"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
@@ -117,14 +119,14 @@ export default function RegisterPage() {
                         required
                     />
 
-                    <Button type="submit" disabled={isSubmitting} aria-label={isSubmitting ? 'Creating account...' : 'Register'}>
-                        {isSubmitting ? 'Creating account...' : 'Register'}
+                    <Button type="submit" disabled={isSubmitting} aria-label={isSubmitting ? t("auth.creating", { defaultValue: "Creating account..." }) : t("auth.register", { defaultValue: "Register" })}>
+                        {isSubmitting ? t("auth.creating", { defaultValue: "Creating account..." }) : t("auth.register", { defaultValue: "Register" })}
                     </Button>
                 </form>
 
                 <div className="auth-links">
                     <span>
-                        Already have an account? <Link to="/login">Sign In</Link>
+                        {t("auth.hasAccount", { defaultValue: "Already have an account?" })}{' '}<Link to="/login">{t("auth.signIn", { defaultValue: "Sign In" })}</Link>
                     </span>
                 </div>
             </AuthLayout>

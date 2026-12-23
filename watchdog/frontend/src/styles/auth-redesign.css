@@ -1,4 +1,4 @@
-﻿/* Shared authentication layout */
+/* Shared authentication layout */
 
 .wd-auth-page {
     min-height: 100vh;
@@ -82,7 +82,7 @@
 }
 
 .wd-auth-notice + .wd-auth-notice {
-    margin-left: 32px;
+    margin-inline-start: 32px;
 }
 
 .wd-auth-notice strong,
@@ -235,13 +235,14 @@
     position: relative;
     min-height: 49px;
     width: 100%;
-    padding: 12px 56px 12px 20px;
+    padding-block: 12px;
+    padding-inline: 20px 56px;
     margin-top: 5px;
     border-radius: var(--wd-radius-pill);
     background: var(--wd-ui-primary);
     color: white;
     font-weight: 700;
-    text-align: left;
+    text-align: start;
 }
 
 .wd-auth-card .auth-form .button--primary:hover:not(:disabled) {
@@ -251,7 +252,7 @@
 .wd-auth-card .auth-form .button--primary::after {
     content: '\2192';
     position: absolute;
-    right: 7px;
+    inset-inline-end: 7px;
     top: 50%;
     transform: translateY(-50%);
     width: 35px;
@@ -344,3 +345,5 @@
         padding: 20px;
     }
 }
+
+html[dir="rtl"] .wd-auth-card .auth-form .button--primary::after { content: "\2190"; }

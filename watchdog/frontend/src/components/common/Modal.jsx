@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect } from 'react';
 import { X, PawPrint } from 'lucide-react';
 
@@ -10,8 +11,9 @@ export default function Modal({
     showPaw = false,
     className = '',
     header = null,
-    closeLabel = 'Close'
+    closeLabel
 }) {
+    const { t } = useTranslation();
     useEffect(() => {
         if (!isOpen) return;
 
@@ -60,7 +62,7 @@ export default function Modal({
                     <button
                         type="button"
                         className="modal-close"
-                        aria-label={closeLabel}
+                        aria-label={closeLabel ?? t("feedback.close", { defaultValue: "Close" })}
                         onClick={onClose}
                     >
                         <X size={18} />

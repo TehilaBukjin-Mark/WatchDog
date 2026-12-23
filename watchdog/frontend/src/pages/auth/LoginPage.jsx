@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import AuthLayout from '../../components/auth/AuthLayout.jsx';
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -9,6 +10,7 @@ import useAuth from '../../hooks/useAuth.js';
 import { getApiErrorMessage, isValidEmail, getSafeRedirectPath } from '../../utils/auth.utils.js';
 
 export default function LoginPage() {
+    const { t } = useTranslation();
     const { login } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -59,7 +61,7 @@ export default function LoginPage() {
                 <form className="auth-form" onSubmit={handleSubmit} noValidate>
                     <Input
                         id="login-email"
-                        label="Email"
+                        label={t("auth.email", { defaultValue: "Email" })}
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -70,7 +72,7 @@ export default function LoginPage() {
 
                     <Input
                         id="login-password"
-                        label="Password"
+                        label={t("auth.password", { defaultValue: "Password" })}
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -79,15 +81,15 @@ export default function LoginPage() {
                         required
                     />
 
-                    <Button type="submit" disabled={isSubmitting} aria-label={isSubmitting ? 'Signing in...' : 'Sign In'}>
-                        {isSubmitting ? 'Signing in...' : 'Sign In'}
+                    <Button type="submit" disabled={isSubmitting} aria-label={isSubmitting ? t("auth.signingIn", { defaultValue: "Signing in..." }) : t("auth.signIn", { defaultValue: "Sign In" })}>
+                        {isSubmitting ? t("auth.signingIn", { defaultValue: "Signing in..." }) : t("auth.signIn", { defaultValue: "Sign In" })}
                     </Button>
                 </form>
 
                 <div className="auth-links">
-                    <Link to="/forgot-password">Forgot password?</Link>
+                    <Link to="/forgot-password">{t("auth.forgot", { defaultValue: "Forgot password?" })}</Link>
                     <span>
-                        Don&apos;t have an account? <Link to="/register">Register</Link>
+                        {t("auth.noAccount", { defaultValue: "Don't have an account?" })}{' '}<Link to="/register">{t("auth.register", { defaultValue: "Register" })}</Link>
                     </span>
                 </div>
             </AuthLayout>

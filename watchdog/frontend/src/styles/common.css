@@ -763,3 +763,4 @@ html[dir="rtl"] input[type="email"] {
     direction: ltr;
     text-align: left;
 }
+html[dir="rtl"] input[type="password"] { direction: ltr; text-align: left; }
