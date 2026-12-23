@@ -1,0 +1,758 @@
+import { test, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+
+const password = 'WatchDogTest!2026';
+const apiOrigin = 'http://localhost:5002';
+const productsPattern = `${apiOrigin}/**/products`;
+const browserErrors = new WeakMap();
+
+// Small but real files: the server checks the content, not only the extension.
+const pdfContent = Buffer.from('%PDF-1.7 test document');
+const pngContent = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+    'base64'
+);
+
+const pdf = (name = 'receipt.pdf', buffer = pdfContent) => ({
+    name,
+    mimeType: 'application/pdf',
+    buffer
+});
+
+const png = (name = 'photo.png') => ({
+    name,
+    mimeType: 'image/png',
+    buffer: pngContent
+});
+
+// Products use UTC calendar days, in the form and on the server.
+function utcDate(offset = 0) {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+}
+
+function shortDate(value) {
+    return new Intl.DateTimeFormat('en-US', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC'
+    }).format(new Date(value));
+}
+
+async function protect(page) {
+    const errors = [];
+    browserErrors.set(page, errors);
+
+    page.on('pageerror', error => errors.push(error.message));
+
+    await page.route('**/*', async route => {
+        const request = route.request();
+
+        if (
+            ['xhr', 'fetch'].includes(request.resourceType()) &&
+            new URL(request.url()).origin !== apiOrigin
+        ) {
+            errors.push(`Unexpected API destination: ${request.url()}`);
+            await route.abort();
+            return;
+        }
+
+        await route.continue();
+    });
+}
+
+async function register(page, name = 'QA Owner') {
+    await page.goto('/register');
+
+    await page.locator('#register-name').fill(name);
+    await page.locator('#register-email').fill(`qa-${randomUUID()}@example.com`);
+    await page.locator('#register-password').fill(password);
+    await page.locator('#register-confirm-password').fill(password);
+    await page.getByRole('button', { name: 'Register', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/subscriptions/);
+}
+
+function card(page, name) {
+    return page.locator('.wd-product-card').filter({
+        has: page.getByRole('heading', { name, exact: true })
+    });
+}
+
+function formDialog(page, mode = 'Add') {
+    return page.getByRole('dialog', {
+        name: `${mode} Product & Warranty`,
+        exact: true
+    });
+}
+
+function submitButton(dialog) {
+    return dialog.getByRole('button', { name: 'Create product', exact: true });
+}
+
+function fileInput(dialog) {
+    return dialog.locator('input[type="file"]');
+}
+
+async function openAdd(page) {
+    await page.goto('/products?add=1');
+
+    const dialog = formDialog(page);
+    await expect(dialog).toBeVisible();
+
+    return dialog;
+}
+
+async function submitCreate(page, dialog, name) {
+    await submitButton(dialog).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(card(page, name)).toHaveCount(1);
+}
+
+async function createProduct(page, name, { purchased, ends, store, files } = {}) {
+    const dialog = await openAdd(page);
+
+    await dialog.locator('#product-name').fill(name);
+
+    if (purchased) {
+        await dialog.locator('#product-purchase-date').fill(purchased);
+    }
+
+    if (ends) {
+        await dialog.locator('input[value="endDate"]').check();
+        await dialog.locator('#product-warranty-end').fill(ends);
+    }
+
+    if (store) {
+        await dialog.locator('#product-store').fill(store);
+    }
+
+    if (files) {
+        await fileInput(dialog).setInputFiles(files);
+    }
+
+    await submitCreate(page, dialog, name);
+}
+
+async function openDetails(page, name) {
+    await card(page, name)
+        .getByRole('button', { name: /^Receipts & details/ })
+        .click();
+
+    const drawer = page.getByRole('dialog', {
+        name: 'Product Details & Documents',
+        exact: true
+    });
+
+    await expect(drawer.getByRole('heading', { name, exact: true })).toBeVisible();
+
+    return drawer;
+}
+
+function cardNames(page) {
+    return page.locator('.wd-product-card h3');
+}
+
+test.beforeEach(async ({ page }) => {
+    await protect(page);
+    await register(page);
+});
+
+test.afterEach(async ({ page }) => {
+    expect(browserErrors.get(page) || []).toEqual([]);
+});
+
+test.describe('Product form - create', () => {
+    test('Empty state opens the form, and cancelling creates nothing', async ({ page }) => {
+        await page.goto('/products');
+        await expect(page.getByRole('heading', { name: 'No products yet' })).toBeVisible();
+
+        await page.getByRole('button', { name: 'Add your first product' }).click();
+
+        const dialog = formDialog(page);
+        await dialog.locator('#product-name').fill('Not Saved');
+        await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await expect(dialog).toBeHidden();
+
+        // Reopening starts from a clean form.
+        await page.getByRole('button', { name: 'Add your first product' }).click();
+        await expect(dialog.locator('#product-name')).toHaveValue('');
+
+        await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(dialog).toBeHidden();
+
+        await page.reload();
+        await expect(page.getByRole('heading', { name: 'No products yet' })).toBeVisible();
+    });
+
+    test('Defaults: purchased today with a 12 month warranty', async ({ page }) => {
+        const dialog = await openAdd(page);
+
+        await expect(dialog.locator('#product-purchase-date')).toHaveValue(utcDate());
+        await expect(dialog.locator('#product-warranty-duration')).toHaveValue('12');
+        await expect(dialog.getByLabel('Warranty length unit')).toHaveValue('months');
+        await expect(dialog.locator('input[value="duration"]')).toBeChecked();
+        await expect(dialog.getByText(/^Warranty · until /)).toBeVisible();
+    });
+
+    test('Create with every field and keep it after refresh', async ({ page }) => {
+        const dialog = await openAdd(page);
+
+        await dialog.locator('#product-name').fill('Bosch Dishwasher');
+        await dialog.locator('#product-store').fill('Electra');
+        await dialog.locator('#product-purchase-date').fill('2026-01-15');
+        await dialog.locator('#product-warranty-duration').fill('3');
+        await dialog.getByLabel('Warranty length unit').selectOption('years');
+        await dialog.locator('#product-notes').fill('SN-12345\nImporter warranty');
+
+        await expect(dialog.getByText('Warranty · until Jan 15, 2029')).toBeVisible();
+
+        await submitCreate(page, dialog, 'Bosch Dishwasher');
+        await expect(page.getByText('Product added successfully')).toBeVisible();
+
+        await page.reload();
+
+        const saved = card(page, 'Bosch Dishwasher');
+        await expect(saved.getByText('Electra')).toBeVisible();
+        await expect(saved.getByText('Ends Jan 15, 2029')).toBeVisible();
+
+        const drawer = await openDetails(page, 'Bosch Dishwasher');
+        await expect(drawer.getByText(/SN-12345\s+Importer warranty/)).toBeVisible();
+        await expect(drawer.getByText('No documents or receipts attached yet.')).toBeVisible();
+    });
+
+    test('Warranty length handles short months', async ({ page }) => {
+        const dialog = await openAdd(page);
+
+        await dialog.locator('#product-name').fill('Month End');
+        await dialog.locator('#product-purchase-date').fill('2026-01-31');
+        await dialog.locator('#product-warranty-duration').fill('1');
+        await expect(dialog.getByText('Warranty · until Feb 28, 2026')).toBeVisible();
+
+        // The server must agree with the date the form showed.
+        await submitCreate(page, dialog, 'Month End');
+        await expect(card(page, 'Month End').getByText('Ended Feb 28, 2026')).toBeVisible();
+    });
+
+    test('Create with an exact warranty end date', async ({ page }) => {
+        const ends = utcDate(200);
+
+        await createProduct(page, 'Exact Date', { ends });
+
+        await expect(
+            card(page, 'Exact Date').getByText(`Ends ${shortDate(ends)}`)
+        ).toBeVisible();
+        await expect(card(page, 'Exact Date').getByText('200', { exact: true })).toBeVisible();
+    });
+
+    test('Hebrew names are saved as typed', async ({ page }) => {
+        await createProduct(page, 'מכונת כביסה', { store: 'מחסני חשמל' });
+
+        await page.reload();
+        await expect(card(page, 'מכונת כביסה').getByText('מחסני חשמל')).toBeVisible();
+    });
+});
+
+test.describe('Product form - validation', () => {
+    test('Name is required, and the error clears while typing', async ({ page }) => {
+        const dialog = await openAdd(page);
+        const error = dialog.getByText('Please enter a product name');
+
+        await submitButton(dialog).click();
+        await expect(error).toBeVisible();
+        await expect(dialog.locator('#product-name')).toHaveAttribute('aria-invalid', 'true');
+
+        await dialog.locator('#product-name').fill('   ');
+        await submitButton(dialog).click();
+        await expect(error).toBeVisible();
+
+        await dialog.locator('#product-name').fill('Kettle');
+        await expect(error).toBeHidden();
+
+        await submitCreate(page, dialog, 'Kettle');
+    });
+
+    test('Purchase date is required and cannot be in the future', async ({ page }) => {
+        const dialog = await openAdd(page);
+        const purchased = dialog.locator('#product-purchase-date');
+
+        await dialog.locator('#product-name').fill('Date Check');
+
+        await purchased.fill('');
+        await submitButton(dialog).click();
+        await expect(dialog.getByText('Please select a purchase date')).toBeVisible();
+
+        await purchased.fill(utcDate(2));
+        await submitButton(dialog).click();
+        await expect(dialog.getByText('Purchase date cannot be in the future')).toBeVisible();
+
+        await purchased.fill(utcDate());
+        await submitCreate(page, dialog, 'Date Check');
+    });
+
+    test('Warranty length must be a positive whole number', async ({ page }) => {
+        const dialog = await openAdd(page);
+        await dialog.locator('#product-name').fill('Length Check');
+
+        for (const value of ['', '0', '-3', '1.5']) {
+            await dialog.locator('#product-warranty-duration').fill(value);
+            await submitButton(dialog).click();
+            await expect(
+                dialog.getByText('Warranty duration must be a positive integer'),
+                `length "${value}" is rejected`
+            ).toBeVisible();
+        }
+
+        await dialog.locator('#product-warranty-duration').fill('6');
+        await submitCreate(page, dialog, 'Length Check');
+    });
+
+    test('Warranty end date is required and cannot precede the purchase', async ({ page }) => {
+        const dialog = await openAdd(page);
+
+        await dialog.locator('#product-name').fill('End Check');
+        await dialog.locator('input[value="endDate"]').check();
+
+        await submitButton(dialog).click();
+        await expect(
+            dialog.getByText('Please select a warranty expiration date')
+        ).toBeVisible();
+
+        await dialog.locator('#product-warranty-end').fill(utcDate(-1));
+        await submitButton(dialog).click();
+        await expect(
+            dialog.getByText('Warranty expiration cannot be before the purchase date')
+        ).toBeVisible();
+
+        // The purchase day itself is allowed.
+        await dialog.locator('#product-warranty-end').fill(utcDate());
+        await submitCreate(page, dialog, 'End Check');
+    });
+});
+
+test.describe('Product form - receipts', () => {
+    test('Attach a receipt and an image, choose their types and save', async ({ page }) => {
+        const dialog = await openAdd(page);
+
+        await dialog.locator('#product-name').fill('With Files');
+        await fileInput(dialog).setInputFiles([pdf(), png(), pdf('extra.pdf')]);
+        await expect(dialog.getByText('3 of 5 added')).toBeVisible();
+
+        // A PDF cannot be used as a product image.
+        await expect(
+            dialog.getByLabel('File type for receipt.pdf').locator('option[value="ProductImage"]')
+        ).toBeDisabled();
+
+        await dialog.getByLabel('File type for receipt.pdf').selectOption('WarrantyCertificate');
+        await dialog.getByLabel('File type for photo.png').selectOption('ProductImage');
+        await dialog.getByRole('button', { name: 'Remove extra.pdf' }).click();
+        await expect(dialog.getByText('2 of 5 added')).toBeVisible();
+
+        await submitCreate(page, dialog, 'With Files');
+        await page.reload();
+
+        await expect(card(page, 'With Files').locator('.wd-document-count')).toHaveText('2');
+
+        const drawer = await openDetails(page, 'With Files');
+        const documents = drawer.locator('.wd-document-row');
+
+        await expect(documents).toHaveCount(2);
+        await expect(
+            documents.filter({ hasText: 'receipt.pdf' }).getByText('Warranty Certificate')
+        ).toBeVisible();
+        await expect(
+            documents.filter({ hasText: 'photo.png' }).getByText('Product Image')
+        ).toBeVisible();
+    });
+
+    test('Files can be dropped on the receipts field', async ({ page }) => {
+        const dialog = await openAdd(page);
+
+        const dataTransfer = await page.evaluateHandle(() => {
+            const transfer = new DataTransfer();
+            transfer.items.add(
+                new File(['%PDF-1.7 dropped'], 'dropped.pdf', { type: 'application/pdf' })
+            );
+            return transfer;
+        });
+
+        const receipts = dialog.locator('.form-dialog-upload');
+        await receipts.dispatchEvent('dragover', { dataTransfer });
+        await receipts.dispatchEvent('drop', { dataTransfer });
+
+        await expect(dialog.getByText('dropped.pdf')).toBeVisible();
+        await expect(dialog.getByText('1 of 5 added')).toBeVisible();
+    });
+
+    test('Unsupported, empty and oversized files are rejected', async ({ page }) => {
+        const dialog = await openAdd(page);
+        const input = fileInput(dialog);
+
+        await input.setInputFiles({
+            name: 'notes.txt',
+            mimeType: 'text/plain',
+            buffer: Buffer.from('text')
+        });
+        await expect(dialog.getByText(/Unsupported file type for "notes\.txt"/)).toBeVisible();
+
+        await input.setInputFiles(pdf('empty.pdf', Buffer.alloc(0)));
+        await expect(dialog.getByText('File "empty.pdf" is empty (0 bytes)')).toBeVisible();
+
+        await input.setInputFiles(pdf('huge.pdf', Buffer.alloc(5 * 1024 * 1024 + 1)));
+        await expect(dialog.getByText('File "huge.pdf" exceeds the 5MB limit')).toBeVisible();
+
+        await expect(dialog.locator('.form-dialog-file')).toHaveCount(0);
+
+        // A valid file clears the message.
+        await input.setInputFiles(pdf());
+        await expect(dialog.getByText('1 of 5 added')).toBeVisible();
+        await expect(dialog.getByRole('alert')).toHaveCount(0);
+    });
+
+    test('No more than five files can be attached', async ({ page }) => {
+        const dialog = await openAdd(page);
+        const files = Array.from({ length: 6 }, (_, index) => pdf(`file-${index + 1}.pdf`));
+
+        await fileInput(dialog).setInputFiles(files);
+        await expect(dialog.locator('.form-dialog-file')).toHaveCount(5);
+        await expect(dialog.getByText(/The limit is 5 files per product/)).toBeVisible();
+
+        await fileInput(dialog).setInputFiles(pdf('one-more.pdf'));
+        await expect(
+            dialog.getByText('You can attach up to 5 documents per product')
+        ).toBeVisible();
+        await expect(dialog.locator('.form-dialog-file')).toHaveCount(5);
+    });
+
+    test('The server rejects a file whose content is not what it claims', async ({ page }) => {
+        const dialog = await openAdd(page);
+
+        await dialog.locator('#product-name').fill('Fake File');
+        await fileInput(dialog).setInputFiles(pdf('fake.pdf', Buffer.from('not a pdf')));
+        await submitButton(dialog).click();
+
+        await expect(page.locator('.toast--error')).toBeVisible();
+        await expect(dialog).toBeVisible();
+        await expect(dialog.locator('#product-name')).toHaveValue('Fake File');
+
+        await dialog.getByRole('button', { name: 'Remove fake.pdf' }).click();
+        await submitCreate(page, dialog, 'Fake File');
+    });
+});
+
+test.describe('Product form - saving', () => {
+    test('Slow request: one product is created and the form stays locked', async ({ page }) => {
+        let requests = 0;
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+
+        await page.route(productsPattern, async route => {
+            if (route.request().method() === 'POST') {
+                requests++;
+                await gate;
+            }
+
+            await route.continue();
+        });
+
+        try {
+            const dialog = await openAdd(page);
+            await dialog.locator('#product-name').fill('Slow Product');
+            await submitButton(dialog).dblclick();
+
+            await expect(dialog.getByRole('button', { name: 'Saving...' })).toBeDisabled();
+            await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled();
+            await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeDisabled();
+
+            release();
+
+            await expect(dialog).toBeHidden();
+            await expect(card(page, 'Slow Product')).toHaveCount(1);
+            expect(requests).toBe(1);
+        } finally {
+            release();
+        }
+    });
+
+    test('Network failure: keep the form and its files, then retry', async ({ page }) => {
+        await page.route(productsPattern, async route => {
+            if (route.request().method() === 'POST') {
+                await route.abort('failed');
+            } else {
+                await route.continue();
+            }
+        });
+
+        const dialog = await openAdd(page);
+        await dialog.locator('#product-name').fill('Network Recovery');
+        await fileInput(dialog).setInputFiles(pdf());
+        await submitButton(dialog).click();
+
+        await expect(page.locator('.toast--error')).toBeVisible();
+        await expect(submitButton(dialog)).toBeEnabled();
+        await expect(dialog.locator('#product-name')).toHaveValue('Network Recovery');
+        await expect(dialog.getByText('receipt.pdf')).toBeVisible();
+
+        await page.unroute(productsPattern);
+        await submitCreate(page, dialog, 'Network Recovery');
+        await expect(
+            card(page, 'Network Recovery').locator('.wd-document-count')
+        ).toHaveText('1');
+    });
+
+    test('An outside click or Escape does not lose what was typed', async ({ page }) => {
+        const dialog = await openAdd(page);
+        await dialog.locator('#product-name').fill('Still Here');
+
+        await page.locator('.modal-overlay').click({ position: { x: 5, y: 5 } });
+        await page.keyboard.press('Escape');
+
+        await expect(dialog).toBeVisible();
+        await expect(dialog.locator('#product-name')).toHaveValue('Still Here');
+    });
+});
+
+test.describe('Products - edit, documents and delete', () => {
+    test('Edit a product and keep the changes after refresh', async ({ page }) => {
+        const ends = utcDate(300);
+        await createProduct(page, 'Before Edit', { ends, store: 'KSP', files: [pdf()] });
+
+        const drawer = await openDetails(page, 'Before Edit');
+        await drawer.getByRole('button', { name: 'Edit Details' }).click();
+
+        const dialog = formDialog(page, 'Edit');
+        await expect(dialog.locator('#product-name')).toHaveValue('Before Edit');
+        await expect(dialog.locator('#product-store')).toHaveValue('KSP');
+        await expect(dialog.locator('#product-warranty-end')).toHaveValue(ends);
+        await expect(fileInput(dialog)).toHaveCount(0);
+
+        await dialog.locator('#product-name').fill('After Edit');
+        await dialog.locator('#product-store').fill('');
+        await dialog.locator('#product-notes').fill('Updated note');
+        await dialog.locator('input[value="duration"]').check();
+        await dialog.locator('#product-warranty-duration').fill('2');
+        await dialog.getByLabel('Warranty length unit').selectOption('years');
+        await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
+
+        await expect(dialog).toBeHidden();
+        await expect(page.getByText('Product updated successfully')).toBeVisible();
+
+        // The open details update as well.
+        await expect(drawer.getByRole('heading', { name: 'After Edit' })).toBeVisible();
+        await expect(drawer.getByText('Updated note')).toBeVisible();
+
+        await page.reload();
+        await expect(card(page, 'Before Edit')).toHaveCount(0);
+
+        const updated = card(page, 'After Edit');
+        await expect(updated).toHaveCount(1);
+        await expect(updated.getByText('KSP')).toHaveCount(0);
+        await expect(updated.locator('.wd-document-count')).toHaveText('1');
+    });
+
+    test('Cancelling an edit changes nothing', async ({ page }) => {
+        await createProduct(page, 'Keep Me');
+
+        const drawer = await openDetails(page, 'Keep Me');
+        await drawer.getByRole('button', { name: 'Edit Details' }).click();
+
+        const dialog = formDialog(page, 'Edit');
+        await dialog.locator('#product-name').fill('Changed');
+        await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await expect(dialog).toBeHidden();
+
+        await page.reload();
+        await expect(card(page, 'Keep Me')).toHaveCount(1);
+        await expect(card(page, 'Changed')).toHaveCount(0);
+    });
+
+    test('Upload, preview, download and delete a document', async ({ page }) => {
+        await createProduct(page, 'Documents');
+
+        const drawer = await openDetails(page, 'Documents');
+
+        await drawer.getByLabel('Document Type').selectOption('ProductImage');
+        await drawer.locator('input[type="file"]').setInputFiles(pdf('wrong.pdf'));
+        await expect(
+            drawer.getByText('Product image ("wrong.pdf") must be an image file (JPG, PNG, WEBP)')
+        ).toBeVisible();
+
+        await drawer.locator('input[type="file"]').setInputFiles(png());
+        await expect(page.getByText('Documents uploaded successfully')).toBeVisible();
+        await expect(drawer.locator('.wd-document-row')).toHaveCount(1);
+
+        await drawer.getByRole('button', { name: 'Preview photo.png' }).click();
+        const preview = page.getByRole('dialog', { name: 'Preview: photo.png' });
+        await expect(preview.getByRole('img', { name: 'photo.png' })).toBeVisible();
+        await preview.getByRole('button', { name: 'Close preview' }).click();
+        await expect(preview).toBeHidden();
+
+        const downloading = page.waitForEvent('download');
+        await drawer.getByRole('button', { name: 'Download photo.png' }).click();
+        const download = await downloading;
+        expect(download.suggestedFilename()).toBe('photo.png');
+        expect((await readFile(await download.path())).equals(pngContent)).toBe(true);
+
+        await drawer.getByRole('button', { name: 'Delete photo.png' }).click();
+        await expect(drawer.locator('.wd-document-row')).toHaveCount(0);
+
+        await page.reload();
+        await expect(card(page, 'Documents').locator('.wd-document-count')).toHaveCount(0);
+    });
+
+    test('Delete asks first, and removes the product for good', async ({ page }) => {
+        await createProduct(page, 'Delete Me');
+
+        const confirmation = page.getByRole('dialog', { name: 'Delete this product?' });
+        const remove = card(page, 'Delete Me').getByRole('button', { name: 'Delete Delete Me' });
+
+        await remove.click();
+        await expect(confirmation.getByText('"Delete Me"')).toBeVisible();
+        await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await expect(confirmation).toBeHidden();
+        await expect(card(page, 'Delete Me')).toHaveCount(1);
+
+        await remove.click();
+        await confirmation.getByRole('button', { name: 'Yes, Delete Product' }).click();
+        await expect(page.getByText('Product "Delete Me" deleted')).toBeVisible();
+        await expect(card(page, 'Delete Me')).toHaveCount(0);
+
+        await page.reload();
+        await expect(page.getByRole('heading', { name: 'No products yet' })).toBeVisible();
+    });
+});
+
+test.describe('Products - list, privacy and layout', () => {
+    test('Status, search and sort', async ({ page }) => {
+        await createProduct(page, 'Camera', { purchased: utcDate(-20), ends: utcDate(400) });
+        await createProduct(page, 'Blender', {
+            purchased: utcDate(-10),
+            ends: utcDate(12),
+            store: 'Home Shop'
+        });
+        await createProduct(page, 'Amplifier', { purchased: utcDate(-400), ends: utcDate(-10) });
+
+        await expect(page.getByText('3 products · 1 warranty ending soon')).toBeVisible();
+        await expect(card(page, 'Blender').getByText('Expiring soon')).toBeVisible();
+        await expect(card(page, 'Amplifier').getByText('Expired', { exact: true })).toBeVisible();
+
+        // Expired products stay last in every order.
+        await expect(cardNames(page)).toHaveText(['Blender', 'Camera', 'Amplifier']);
+
+        const sort = page.getByLabel('Sort products');
+        await sort.selectOption('warrantyEndDate:desc');
+        await expect(cardNames(page)).toHaveText(['Camera', 'Blender', 'Amplifier']);
+        await sort.selectOption('name:asc');
+        await expect(cardNames(page)).toHaveText(['Blender', 'Camera', 'Amplifier']);
+        await sort.selectOption('purchaseDate:asc');
+        await expect(cardNames(page)).toHaveText(['Camera', 'Blender', 'Amplifier']);
+
+        const status = page.getByRole('group', { name: 'Filter products by warranty status' });
+        await status.getByRole('button', { name: 'Active', exact: true }).click();
+        await expect(cardNames(page)).toHaveText(['Camera', 'Blender']);
+        await status.getByRole('button', { name: 'Expiring soon' }).click();
+        await expect(cardNames(page)).toHaveText(['Blender']);
+        await status.getByRole('button', { name: 'Expired' }).click();
+        await expect(cardNames(page)).toHaveText(['Amplifier']);
+        await status.getByRole('button', { name: 'All', exact: true }).click();
+
+        const search = page.getByLabel('Search products');
+        await search.fill('home shop');
+        await expect(cardNames(page)).toHaveText(['Blender']);
+
+        await search.fill('nothing like this');
+        await expect(page.getByRole('heading', { name: 'No matching products' })).toBeVisible();
+        await page.getByRole('button', { name: 'Reset filters' }).click();
+        await expect(cardNames(page)).toHaveCount(3);
+    });
+
+    test('Another user cannot see or open the product', async ({ page, browser }) => {
+        await createProduct(page, 'Private Laptop');
+
+        const detailResponse = page.waitForResponse(response =>
+            /\/products\/[0-9a-f]{24}$/.test(new URL(response.url()).pathname) &&
+            response.request().method() === 'GET'
+        );
+        await openDetails(page, 'Private Laptop');
+        const productId = new URL((await detailResponse).url()).pathname.split('/').pop();
+
+        const context = await browser.newContext({
+            baseURL: 'http://localhost:5174',
+            timezoneId: 'Asia/Jerusalem'
+        });
+
+        try {
+            const stranger = await context.newPage();
+            await protect(stranger);
+            await register(stranger, 'QA Stranger');
+
+            await stranger.goto(`/products?productId=${productId}`);
+            await expect(stranger.locator('.toast--error')).toBeVisible();
+            await expect(
+                stranger.getByRole('heading', { name: 'No products yet' })
+            ).toBeVisible();
+            await expect(stranger.getByText('Private Laptop')).toHaveCount(0);
+
+            expect(browserErrors.get(stranger)).toEqual([]);
+        } finally {
+            await context.close();
+        }
+    });
+
+    for (const [label, viewport] of [
+        ['Desktop', { width: 1280, height: 720 }],
+        ['Mobile', { width: 390, height: 844 }]
+    ]) {
+        test(`${label} form fits the screen without scrolling`, async ({ page }) => {
+            await page.setViewportSize(viewport);
+
+            const dialog = await openAdd(page);
+            const bounds = await dialog.boundingBox();
+
+            expect(bounds.x).toBeGreaterThanOrEqual(0);
+            expect(bounds.y).toBeGreaterThanOrEqual(0);
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+            expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+
+            const overflow = await dialog.evaluate(element => ({
+                x: element.scrollWidth - element.clientWidth,
+                y: element.scrollHeight - element.clientHeight
+            }));
+
+            expect(overflow.x).toBeLessThanOrEqual(1);
+            expect(overflow.y).toBeLessThanOrEqual(1);
+        });
+    }
+
+    test('Every form field can be reached with the keyboard', async ({ page }) => {
+        const dialog = await openAdd(page);
+        await dialog.locator('#product-name').focus();
+
+        const reached = new Set();
+
+        for (let step = 0; step < 25; step++) {
+            reached.add(await page.evaluate(() =>
+                document.activeElement.id ||
+                document.activeElement.getAttribute('aria-label') ||
+                document.activeElement.type
+            ));
+            await page.keyboard.press('Tab');
+        }
+
+        expect([...reached]).toEqual(expect.arrayContaining([
+            'product-name',
+            'product-store',
+            'product-purchase-date',
+            'product-warranty-duration',
+            'Warranty length unit',
+            'product-notes',
+            'file',
+            'radio',
+            'submit'
+        ]));
+    });
+});
