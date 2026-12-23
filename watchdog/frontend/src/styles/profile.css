@@ -72,8 +72,9 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 55% center;
-    transform: scale(1.7);
+    object-position: 78% top;
+    transform: translateY(6%) scale(1.15);
+    transform-origin: center top;
 }
 
 .profile-identity {
@@ -451,4 +452,292 @@
     margin: var(--wd-space-xs) 0 0;
     color: var(--wd-ui-muted);
     font-size: var(--wd-font-sm);
+}
+
+/* Change password dialog */
+
+.password-dialog {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    width: 100%;
+    max-width: 800px;
+    min-height: 480px;
+    max-height: calc(100dvh - 48px);
+    overflow: auto;
+    border-radius: 30px;
+    background: #faf7f2;
+    box-shadow: 0 24px 60px rgba(40, 45, 38, 0.25);
+    color: var(--wd-products-text);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.password-dialog h2,
+.password-dialog h3,
+.password-dialog p {
+    margin: 0;
+}
+
+.password-dialog p {
+    color: var(--wd-products-muted);
+}
+
+.password-dialog-aside {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--wd-space-lg);
+    padding: 28px;
+    background: linear-gradient(170deg, #e4eedf, #eff0e3 50%, #f4eadc);
+}
+
+.password-dialog-aside h3 {
+    max-width: 200px;
+    margin-bottom: 6px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1.25;
+}
+
+.password-dialog-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+
+.password-dialog-brand span {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--wd-products-forest);
+    color: var(--wd-products-yellow);
+}
+
+.password-dialog-brand svg {
+    width: 17px;
+    height: 17px;
+}
+
+.password-dialog-mascot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    align-self: center;
+    width: 224px;
+    height: 224px;
+    border: 1px solid rgba(30, 59, 47, 0.14);
+    border-radius: 50%;
+    background: radial-gradient(
+        circle closest-side,
+        rgba(255, 255, 255, 0.85) 0 76%,
+        transparent 76.5%
+    );
+}
+
+.password-dialog-mascot img {
+    width: 178px;
+    margin: -7px 12px 0 0;
+    filter: drop-shadow(0 6px 6px rgba(87, 61, 38, 0.12));
+}
+
+.password-dialog-mascot svg {
+    position: absolute;
+    inset: 0;
+}
+
+.password-dialog-key {
+    fill: #e9b04a;
+    filter: drop-shadow(0 2px 2px rgba(87, 61, 38, 0.25));
+}
+
+.password-dialog-form {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 32px 36px 28px;
+}
+
+.password-dialog-form h2 {
+    margin-bottom: 4px;
+    padding-right: 40px;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.9px;
+    line-height: 1.25;
+}
+
+.password-dialog-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(30, 59, 47, 0.07);
+    color: inherit;
+    cursor: pointer;
+}
+
+.password-dialog-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 20px 0 28px;
+}
+
+.password-dialog-fields .error {
+    margin: 0;
+    padding: 9px 16px;
+    border: 1px solid var(--wd-error-border);
+    border-radius: 14px;
+    background: var(--wd-error-surface);
+    text-align: start;
+}
+
+.password-dialog-fields .error p {
+    margin: 0;
+    color: var(--wd-products-danger);
+    font-size: 13px;
+}
+
+.password-field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 16px 8px;
+    border: 1px solid var(--wd-products-border);
+    border-radius: 18px;
+    background: #fffefc;
+}
+
+.password-field:focus-within {
+    border-color: var(--wd-products-forest);
+    box-shadow: 0 0 0 4px rgba(46, 93, 69, 0.12);
+}
+
+.password-field > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.password-field label {
+    display: block;
+    color: var(--wd-products-muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.password-field input {
+    display: block;
+    width: 100%;
+    height: 22px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--wd-products-text);
+    font: inherit;
+    font-size: 14px;
+}
+
+.password-field input[type='password'] {
+    letter-spacing: 3px;
+}
+
+/* The field has its own show/hide button. */
+.password-field input::-ms-reveal {
+    display: none;
+}
+
+.password-field button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-right: -7px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--wd-products-muted);
+    cursor: pointer;
+}
+
+.password-dialog-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: auto;
+}
+
+.password-dialog .button.password-dialog-submit {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 46px;
+    padding: 0 8px 0 20px;
+    background: var(--wd-products-green);
+    font-size: 14px;
+}
+
+.password-dialog .button.password-dialog-submit:not(:disabled):hover {
+    background: var(--wd-products-forest);
+}
+
+.password-dialog-submit span {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.password-dialog-cancel {
+    padding: 10px 12px;
+    border: none;
+    background: transparent;
+    color: var(--wd-products-muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.password-dialog button:focus-visible {
+    outline: 2px solid var(--wd-ui-focus);
+    outline-offset: 2px;
+}
+
+.password-dialog button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+@media (max-width: 720px) {
+    .password-dialog {
+        grid-template-columns: 1fr;
+        max-width: 440px;
+        min-height: 0;
+    }
+
+    .password-dialog-aside {
+        display: none;
+    }
+
+    .password-dialog-form {
+        padding: 26px 22px 22px;
+    }
 }
