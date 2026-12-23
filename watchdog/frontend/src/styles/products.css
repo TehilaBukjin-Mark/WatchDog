@@ -228,235 +228,16 @@
 
 /* WatchDog product form styling */
 
-.wd-form-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: rgba(40, 30, 23, 0.48);
-    backdrop-filter: blur(3px);
-}
-
-.wd-form-modal {
-    width: 100%;
-    max-width: 680px;
-    max-height: 92vh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    background: #fff;
-    border: 1px solid #ded7ce;
-    border-radius: 18px;
-    box-shadow: 0 20px 60px rgba(0,0,0,.18);
-}
-
-.wd-form-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 20px 24px;
-    border-bottom: 1px solid #e5dfd6;
-}
-
-.wd-form-header h2 {
-    margin: 0 0 5px;
-    font-size: 20px;
-    color: #60432f;
-}
-
-.wd-form-header p {
-    margin: 0;
-    font-size: 12px;
-    color: #80766c;
-}
-
-.wd-form-header > button {
-    border: 0;
-    background: transparent;
-    color: #60432f;
-    cursor: pointer;
-    padding: 6px;
-}
-
-.wd-form-inline,
-.wd-form-between {
+.wd-form-inline {
     display: flex;
     align-items: center;
     gap: 10px;
-}
-
-.wd-form-between {
-    justify-content: space-between;
-    flex-wrap: wrap;
-}
-
-.wd-form-icon {
-    width: 42px;
-    height: 42px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #eee5da;
-    color: #60432f;
-    border-radius: 12px;
-}
-
-.wd-form-body {
-    padding: 24px;
-    overflow-y: auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
 }
 
 .wd-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
-}
-
-.wd-form-full {
-    grid-column: 1 / -1;
-}
-
-.wd-form-body label {
-    display: block;
-    margin-bottom: 7px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #60432f;
-}
-
-.wd-form-body input:not([type="file"]),
-.wd-form-body select,
-.wd-form-body textarea {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    padding: 11px 13px;
-    border: 1px solid #d8d0c5;
-    border-radius: 9px;
-    background: #faf8f3;
-    color: #362b24;
-    font: inherit;
-    font-size: 14px;
-    outline: none;
-}
-
-.wd-form-body input:focus,
-.wd-form-body select:focus,
-.wd-form-body textarea:focus {
-    border-color: #8b6a50;
-    box-shadow: 0 0 0 3px rgba(139,106,80,.12);
-}
-
-.wd-form-body textarea {
-    resize: vertical;
-    min-height: 75px;
-}
-
-.wd-form-body .text-red-500,
-.wd-form-body .text-red-600 {
-    color: #b33d3d;
-}
-
-.wd-form-body p.text-red-600 {
-    margin: 5px 0;
-    font-size: 12px;
-}
-
-.wd-form-body .border-red-300 {
-    border-color: #b33d3d !important;
-}
-
-.wd-warranty-section {
-    padding: 16px;
-    border: 1px solid #ded7ce;
-    border-radius: 12px;
-    background: #f7f4ed;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-
-.wd-warranty-section svg {
-    width: 17px;
-    height: 17px;
-    vertical-align: middle;
-    color: #60432f;
-}
-
-.wd-warranty-section p {
-    font-size: 12px;
-    margin: 10px 0 0;
-}
-
-.wd-warranty-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-    background: #fff;
-    border: 1px solid #ded7ce;
-    border-radius: 9px;
-}
-
-.wd-warranty-tabs button {
-    border: none;
-    border-radius: 6px;
-    padding: 8px 12px;
-    background: transparent;
-    color: #60432f;
-    cursor: pointer;
-    font-size: 12px;
-}
-
-.wd-warranty-tabs button.bg-blue-600 {
-    background: #60432f;
-    color: white;
-}
-
-.wd-upload-zone {
-    margin-top: 10px;
-    padding: 24px 16px;
-    border: 2px dashed #cfc0ae;
-    border-radius: 12px;
-    background: #faf8f3;
-    text-align: center;
-    cursor: pointer;
-    transition: background .2s, border-color .2s;
-}
-
-.wd-upload-zone:hover,
-.wd-upload-zone.border-blue-500 {
-    border-color: #8b6a50;
-    background: #eee5da;
-}
-
-.wd-upload-zone input[type="file"] {
-    display: none;
-}
-
-.wd-upload-zone svg {
-    width: 30px;
-    height: 30px;
-    color: #8b6a50;
-}
-
-.wd-upload-zone p {
-    margin: 8px 0 0;
-    font-size: 13px;
-}
-
-.wd-upload-zone p:last-child {
-    color: #80766c;
-    font-size: 11px;
 }
 
 .wd-file-error {
@@ -469,65 +250,6 @@
     color: #b33d3d;
     border-radius: 8px;
     font-size: 12px;
-}
-
-.wd-form-body ul {
-    list-style: none;
-    padding: 0;
-    margin: 12px 0 0;
-}
-
-.wd-attachment-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 12px;
-    margin-bottom: 8px;
-    background: #faf8f3;
-    border: 1px solid #ded7ce;
-    border-radius: 9px;
-}
-
-.wd-attachment-info {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex: 1;
-    min-width: 0;
-}
-
-.wd-attachment-info p {
-    margin: 3px 0;
-    font-size: 12px;
-    overflow-wrap: anywhere;
-}
-
-.wd-attachment-info svg {
-    flex-shrink: 0;
-    color: #8b6a50;
-}
-
-.wd-attachment-row select {
-    width: auto;
-    max-width: 100%;
-}
-
-.wd-attachment-row button {
-    padding: 5px;
-    border: none;
-    background: transparent;
-    color: #b33d3d;
-    cursor: pointer;
-}
-
-.wd-form-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding-top: 16px;
-    border-top: 1px solid #e5dfd6;
 }
 
 .wd-thumbnail {
@@ -569,26 +291,10 @@
 }
 
 @media (max-width: 600px) {
-    .wd-form-overlay {
-        padding: 10px;
-    }
-
     .wd-form-grid {
         grid-template-columns: 1fr;
     }
 
-    .wd-form-header,
-    .wd-form-body {
-        padding: 16px;
-    }
-
-    .wd-form-modal {
-        max-height: 95vh;
-    }
-
-    .wd-form-footer > button {
-        flex: 1;
-    }
 }
 
 

@@ -67,7 +67,8 @@ export default defineConfig({
             env: {
                 VITE_API_BASE_URL: 'http://localhost:5002/api/v1',
                 VITE_USE_MOCK_API: 'false',
-                VITE_GOOGLE_CLIENT_ID: ''
+                VITE_GOOGLE_CLIENT_ID: '',
+                VITE_BRANDFETCH_CLIENT_ID: 'test-client-id'
             }
         }
     ]

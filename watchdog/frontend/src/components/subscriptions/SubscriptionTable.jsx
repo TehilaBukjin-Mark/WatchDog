@@ -1,16 +1,6 @@
 import React from 'react';
-import {
-    Play,
-    Music2,
-    Cloud,
-    Layers,
-    Dumbbell,
-    Gamepad2,
-    Newspaper,
-    CreditCard,
-
-    Users
-} from 'lucide-react';
+import { Users } from 'lucide-react';
+import BrandLogo from './BrandLogo.jsx';
 
 import {
     formatCurrency,
@@ -18,19 +8,10 @@ import {
     getNextChargeDate,
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
+import { getNotificationTargetId } from '../../utils/notifications.utils.js';
 import SubscriptionFilters from './SubscriptionFilters.jsx';
 import SubscriptionActionsMenu from './SubscriptionActionsMenu.jsx';
 
-const categoryIcons = {
-    Streaming: Play,
-    Music: Music2,
-    Cloud,
-    Software: Layers,
-    Fitness: Dumbbell,
-    Gaming: Gamepad2,
-    News: Newspaper,
-    Other: CreditCard
-};
 
 export default function SubscriptionTable({
     subscriptions,
@@ -50,6 +31,7 @@ export default function SubscriptionTable({
     onRequestCancel,
     onRequestLeave,
     onRequestDelete,
+    highlightedSubscriptionId,
     isMutating
 }) {
 
@@ -116,17 +98,23 @@ export default function SubscriptionTable({
                         </tr>
                     )}
                         {subscriptions.map((sub) => {
-                            const Icon =
-                                categoryIcons[sub.category] || CreditCard;
 
                             const canceled = sub.status === 'Canceled';
+                            const subscriptionId = getNotificationTargetId(sub);
 
                             return (
                                 <tr
-                                    key={sub._id}
-                                    className={canceled
-                                        ? 'dashboard-row-canceled'
-                                        : ''}
+                                    key={subscriptionId}
+                                    data-subscription-id={subscriptionId}
+                                    className={[
+                                        canceled
+                                            ? 'dashboard-row-canceled'
+                                            : '',
+                                        highlightedSubscriptionId !== null &&
+                                        highlightedSubscriptionId === subscriptionId
+                                            ? 'dashboard-row-notification-highlight'
+                                            : '',
+                                    ].filter(Boolean).join(' ')}
                                 >
                                     <td>
                                         <button
@@ -140,7 +128,11 @@ export default function SubscriptionTable({
                                                     `dashboard-service-icon category-${(sub.category || 'Other').toLowerCase()}`
                                                 }
                                             >
-                                                <Icon size={19} />
+                                               <BrandLogo
+                                                   icon={sub.icon}
+                                                   category={sub.category}
+                                                   size={19}
+                                               />
                                             </span>
 
                                             <span className="dashboard-service-text">

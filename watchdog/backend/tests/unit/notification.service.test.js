@@ -143,8 +143,91 @@ test('listNotifications returns user notifications', async (t) => {
 
     assert.deepEqual(result, notifications.map((notification) => ({
         ...notification,
+        isRead: false,
         canNavigate: false
     })));
+});
+
+test('listNotifications preserves read state and treats legacy values as unread', async (t) => {
+    mockNotificationRepository.findUserNotifications =
+        t.mock.fn(async () => [
+            { _id: 'read', isRead: true },
+            { _id: 'unread', isRead: false },
+            { _id: 'legacy' },
+        ]);
+
+    const result = await notificationService.listNotifications(USER_ID);
+
+    assert.deepEqual(
+        result.map(({ isRead }) => isRead),
+        [true, false, false]
+    );
+});
+
+test('markNotificationRead returns an owned notification as read', async (t) => {
+    const notification = {
+        _id: NOTIFICATION_ID,
+        userId: USER_ID,
+        isRead: true,
+    };
+
+    mockNotificationRepository.markNotificationRead =
+        t.mock.fn(async () => notification);
+
+    const result = await notificationService.markNotificationRead(
+        NOTIFICATION_ID,
+        USER_ID
+    );
+
+    assert.equal(result.isRead, true);
+    assert.deepEqual(
+        mockNotificationRepository.markNotificationRead.mock.calls[0].arguments,
+        [NOTIFICATION_ID, USER_ID, true]
+    );
+});
+
+test('markNotificationRead returns 403 for a notification owned by another user', async (t) => {
+    mockNotificationRepository.markNotificationRead =
+        t.mock.fn(async () => null);
+    mockNotificationRepository.findNotificationById =
+        t.mock.fn(async () => ({
+            _id: NOTIFICATION_ID,
+            userId: '507f1f77bcf86cd799439099',
+        }));
+
+    await assert.rejects(
+        () => notificationService.markNotificationRead(
+            NOTIFICATION_ID,
+            USER_ID,
+            false
+        ),
+        {
+            statusCode: 403,
+            code: 'FORBIDDEN',
+        }
+    );
+    assert.deepEqual(
+        mockNotificationRepository.findNotificationById.mock.calls[0].arguments,
+        [NOTIFICATION_ID]
+    );
+});
+
+test('markNotificationRead returns 404 for a missing notification', async (t) => {
+    mockNotificationRepository.markNotificationRead =
+        t.mock.fn(async () => null);
+    mockNotificationRepository.findNotificationById =
+        t.mock.fn(async () => null);
+
+    await assert.rejects(
+        () => notificationService.markNotificationRead(
+            NOTIFICATION_ID,
+            USER_ID
+        ),
+        {
+            statusCode: 404,
+            code: 'RESOURCE_NOT_FOUND',
+        }
+    );
 });
 
 test('deleteNotification deletes a notification owned by the user', async (t) => {
@@ -580,6 +663,9 @@ test('listNotifications resolves entity access in batches without duplicate IDs'
     assert.deepEqual(
         result.map((notification) => notification.canNavigate),
         [true, true, false, true, false, false]
+    );
+    assert.ok(
+        result.every((notification) => notification.isRead === false)
     );
 
     assert.equal(subscriptionLookup.mock.callCount(), 1);

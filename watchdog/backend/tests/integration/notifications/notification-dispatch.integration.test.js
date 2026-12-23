@@ -194,3 +194,108 @@ test('repeated dispatch after email failure does not create duplicate notificati
     );
     assert.equal(savedAfterRetry.emailSent, false);
 });
+
+async function createRecipient(overrides = {}) {
+    return User.create({
+        name: 'Recipient',
+        email: `recipient.${randomUUID()}@example.test`,
+        passwordHash: '$2b$10$' + 'a'.repeat(53),
+        emailNotificationsEnabled: true,
+        ...overrides,
+    });
+}
+
+test('dispatch sends the English title and message unchanged and persists emailSent', async () => {
+    const recipient = await createRecipient();
+    const userEnteredName = 'Cafe Plus & Co. <Family> 2026';
+    const payload = {
+        userId: recipient._id,
+        type: 'SubscriptionBilling',
+        title: 'Upcoming subscription billing',
+        message: `${userEnteredName} will be billed tomorrow (01/02/2026): ILS 39.90`,
+        relatedEntityId: new mongoose.Types.ObjectId(),
+        relatedEntityType: 'Subscription',
+        dedupKey: `billing-content-${randomUUID()}`,
+    };
+
+    const created = await notificationService.dispatchNotification(payload);
+
+    assert.equal(created.emailSent, true);
+    assert.deepEqual(sentEmails, [
+        { to: recipient.email, subject: payload.title, text: payload.message },
+    ]);
+    const saved = await Notification.findById(created._id).lean();
+    assert.equal(saved.emailSent, true);
+    assert.equal(saved.isRead, false);
+    assert.equal(saved.message, payload.message);
+    assert.equal(saved.relatedEntityType, 'Subscription');
+});
+
+test('dispatch stores the notification without email when the user opted out', async () => {
+    const recipient = await createRecipient({ emailNotificationsEnabled: false });
+
+    const created = await notificationService.dispatchNotification(
+        notificationData({ userId: recipient._id, type: 'WarrantyExpiring' })
+    );
+
+    assert.ok(created);
+    assert.equal(created.emailSent, false);
+    assert.equal(sentEmails.length, 0);
+    const saved = await Notification.findById(created._id).lean();
+    assert.equal(saved.emailSent, false);
+    assert.equal(String(saved.userId), String(recipient._id));
+});
+
+test('dispatch logs an email provider failure without throwing to the caller', async (t) => {
+    const recipient = await createRecipient();
+    const errorLog = t.mock.method(console, 'error', () => {});
+    emailService.sendEmail = async () => {
+        throw new Error('Simulated SMTP outage');
+    };
+
+    const created = await notificationService.dispatchNotification(
+        notificationData({ userId: recipient._id, type: 'OfferEnding' })
+    );
+
+    assert.ok(created);
+    assert.equal(created.emailSent, false);
+    assert.equal((await Notification.findById(created._id).lean()).emailSent, false);
+    assert.equal(errorLog.mock.callCount(), 1);
+    assert.deepEqual(errorLog.mock.calls[0].arguments, [
+        'Failed to send notification email:',
+        'Simulated SMTP outage',
+    ]);
+});
+
+test('dispatch for a nonexistent user skips email delivery and does not throw', async () => {
+    const missingUserId = new mongoose.Types.ObjectId();
+
+    const created = await notificationService.dispatchNotification(
+        notificationData({ userId: missingUserId })
+    );
+
+    assert.ok(created);
+    assert.equal(created.emailSent, false);
+    assert.equal(sentEmails.length, 0);
+    assert.equal((await Notification.findById(created._id).lean()).emailSent, false);
+});
+
+test(
+    'dispatch for a user without an email address does not attempt delivery',
+    async () => {
+        const { insertedId } = await User.collection.insertOne({
+            name: 'Legacy Without Email',
+            passwordHash: '$2b$10$' + 'a'.repeat(53),
+            emailNotificationsEnabled: true,
+        });
+
+        const created = await notificationService.dispatchNotification(
+            notificationData({ userId: insertedId })
+        );
+
+        assert.ok(created);
+        assert.equal(sentEmails.length, 0);
+        assert.equal(created.emailSent, false);
+        assert.equal((await Notification.findById(created._id).lean()).emailSent, false);
+    }
+);

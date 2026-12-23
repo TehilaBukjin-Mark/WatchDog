@@ -58,6 +58,8 @@ describe('Issue 1.5 Backend Scaffold - Exports & Route Signatures', () => {
   it('exports all notification controller and service functions including dispatchNotification', () => {
     for (const fnName of [
       'listNotifications',
+      'markNotificationRead',
+      'markAllNotificationsRead',
       'deleteNotification',
       'deleteAllNotifications',
     ]) {
@@ -68,11 +70,13 @@ describe('Issue 1.5 Backend Scaffold - Exports & Route Signatures', () => {
     assert.equal(typeof notificationService.dispatchNotification, 'function');
   });
 
-  it('registers all 3 notification endpoints on notification.routes.js', () => {
+  it('registers all 5 notification endpoints on notification.routes.js', () => {
     const routes = extractRoutes(notificationRoutes);
 
     assert.deepEqual(routes, [
       { path: '/', methods: ['get'] },
+      { path: '/read-all', methods: ['patch'] },
+      { path: '/:id/read', methods: ['patch'] },
       { path: '/:id', methods: ['delete'] },
       { path: '/', methods: ['delete'] },
     ]);

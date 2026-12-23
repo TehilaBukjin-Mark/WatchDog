@@ -853,6 +853,7 @@ const updatePaymentStatus = async (
 
 module.exports = {
   calculateCostSplit,
+  buildNormalizedParticipantsWithSplit,
   addParticipants,
   respondToInvitation,
   updatePaymentStatus,

@@ -402,64 +402,6 @@
 
 /* Modal Form Layout */
 
-.sub-form-section fieldset.form-control {
-    border: 0;
-    padding: 0;
-    min-width: 0;
-}
-
-.sub-form-section fieldset.form-control legend {
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--color-text);
-    margin-bottom: 10px;
-    padding: 0;
-}
-
-.sub-form-section .form-control .sub-radio-option {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 15px;
-    font-weight: 400;
-    cursor: pointer;
-}
-
-.sub-form-section .sub-radio-option input[type="radio"] {
-    appearance: auto;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    margin: 0;
-    flex-shrink: 0;
-    accent-color: var(--color-primary);
-    cursor: pointer;
-}
-
-.sub-form-section .sub-radio-option input:disabled {
-    cursor: not-allowed;
-}
-
-.sub-form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 0 16px;
-}
-
-.sub-form-callout {
-    background-color: #f3f7f4;
-    border: 1px solid #d5e2da;
-    border-radius: var(--radius-sm);
-    padding: 12px 14px 2px;
-    margin-bottom: 16px;
-}
-
-.sub-form-section {
-    padding-top: 8px;
-    border-top: 1px solid var(--color-border);
-    margin-top: 4px;
-}
-
 .sub-form-actions {
     display: flex;
     justify-content: flex-end;
@@ -809,40 +751,6 @@
     border-color: var(--ui-border);
 }
 
-.sub-form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 12px;
-}
-
-.sub-form-section {
-    padding-top: 8px;
-    margin-top: 4px;
-    border-color: var(--ui-border);
-}
-
-.sub-form-section fieldset.form-control {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 8px 14px;
-}
-
-.sub-form-section fieldset.form-control legend {
-    font-size: 13px;
-    margin-bottom: 8px;
-}
-
-.sub-form-section .form-control .sub-radio-option {
-    font-size: 13px;
-    gap: 6px;
-}
-
-.sub-form-section .sub-radio-option input[type="radio"] {
-    width: 15px;
-    height: 15px;
-    accent-color: var(--ui-primary);
-}
-
 .sub-form-actions {
     margin-top: 12px;
     gap: 8px;
@@ -850,10 +758,6 @@
 }
 
 @media (max-width: 480px) {
-    .sub-form-grid {
-        grid-template-columns: 1fr;
-    }
-
     .sub-details-price {
         padding: 12px;
     }
@@ -862,41 +766,6 @@
 /* End Compact Subscription Modals */
 
 /* Compact Subscription Notes */
-
-.modal .sub-form-callout {
-    padding: 8px 12px;
-    margin: 4px 0 8px;
-    border: 1px solid #d5e2da;
-    border-radius: 10px;
-    background: #f1f5ed;
-    color: var(--ui-muted);
-    font-size: 11px;
-    line-height: 1.4;
-}
-
-.modal .sub-form-callout strong {
-    display: block;
-    margin-bottom: 4px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ui-primary);
-}
-
-.modal .sub-form-callout p {
-    font-size: 11px;
-    line-height: 1.4;
-    margin: 2px 0;
-}
-
-.modal .sub-form-section fieldset.form-control legend {
-    font-size: 12px;
-    margin-bottom: 5px;
-}
-
-.modal .sub-form-section .form-control .sub-radio-option {
-    font-size: 11px;
-    gap: 5px;
-}
 
 .modal .sub-form-actions {
     margin-top: 8px;
@@ -923,3 +792,103 @@
 }
 
 /* End Personal Subscription Details */
+
+
+/* Brand autocomplete (inside the shared form dialog) */
+
+.brand-autocomplete-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    width: max(100%, 260px);
+    max-height: 264px;
+    margin-top: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--wd-products-border);
+    border-radius: 16px;
+    background: var(--wd-products-card);
+    color: var(--wd-products-text);
+    box-shadow: 0 14px 34px rgba(27, 43, 36, 0.18);
+}
+
+.brand-autocomplete-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.brand-autocomplete-option.is-active {
+    background: var(--wd-products-count);
+}
+
+.brand-autocomplete-logo {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+.brand-autocomplete-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 13.5px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.brand-autocomplete-info strong {
+    font-weight: 600;
+}
+
+.brand-autocomplete-info span,
+.brand-autocomplete-message {
+    color: var(--wd-products-muted);
+    font-size: 12px;
+}
+
+.brand-autocomplete-message {
+    padding: 11px 12px;
+}
+
+.brand-autocomplete-custom {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    border-top: 1px solid var(--wd-products-border);
+    background: transparent;
+    color: var(--wd-products-forest);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.brand-autocomplete-custom:hover {
+    background: var(--wd-products-count);
+}
+
+.brand-autocomplete-selected {
+    margin-right: 9px;
+}
+
+/* Subscription card brand */
+
+.sub-card-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.sub-card-brand > svg,
+.sub-card-brand > img {
+    flex-shrink: 0;
+}
