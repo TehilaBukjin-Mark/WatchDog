@@ -1,6 +1,7 @@
 import React from 'react';
 import { Calendar, Users, Sparkles, Edit2, Ban, Trash2 } from 'lucide-react';
 import Button from '../common/Button.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import {
     formatCurrency,
     formatDate,
@@ -18,6 +19,7 @@ export default function SubscriptionCard({
     const {
         name,
         category,
+        icon,
         price,
         currency,
         frequency,
@@ -59,7 +61,14 @@ export default function SubscriptionCard({
                             </span>
                         )}
                     </div>
-                    <h3 className="sub-card-name">{name}</h3>
+                    <div className="sub-card-brand">
+                         <BrandLogo
+                             icon={icon}
+                             category={category}
+                             size={28}
+                         />
+                         <h3 className="sub-card-name">{name}</h3>
+                    </div>
                 </div>
 
                 <div className="sub-card-pricing">

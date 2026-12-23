@@ -1122,7 +1122,8 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
         ownerUserId: existing?.ownerUserId || getCurrentMockUserId(),
         name: trimmedName,
         category,
-        icon: payload.icon ?? existing?.icon ?? null,
+        icon: payload.icon !== undefined
+        ? payload.icon: existing?.icon ?? null,
         price: round2(price),
         currency,
         frequency,
