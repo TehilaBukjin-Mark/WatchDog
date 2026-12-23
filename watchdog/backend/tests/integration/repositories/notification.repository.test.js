@@ -3,16 +3,22 @@ const { test, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const mongoose = require('mongoose');
+const express = require('express');
+const jwt = require('jsonwebtoken');
 
 const User = require('../../../src/models/user.model');
 const Notification = require('../../../src/models/notification.model');
 const repo = require('../../../src/repositories/notification.repository');
+const env = require('../../../src/config/env');
+const notificationRoutes = require('../../../src/modules/notifications/notification.routes');
+const { errorMiddleware } = require('../../../src/middlewares/error.middleware');
 
 const dbName = `watchdog_test_${randomUUID().replaceAll('-', '')}`;
 const TTL_SECONDS = 7 * 24 * 60 * 60;
 
 let owner;
 let otherUser;
+let server;
 
 const id = () => new mongoose.Types.ObjectId();
 
@@ -63,6 +69,15 @@ before(async () => {
         email: 'other@example.test',
         passwordHash,
     });
+
+    const app = express();
+    app.use(express.json());
+    app.use('/api/v1/notifications', notificationRoutes);
+    app.use(errorMiddleware);
+    await new Promise((resolve, reject) => {
+        server = app.listen(0, '127.0.0.1', resolve);
+        server.once('error', reject);
+    });
 });
 
 beforeEach(async () => {
@@ -72,6 +87,11 @@ beforeEach(async () => {
 
 after(async () => {
     try {
+        if (server) {
+            await new Promise((resolve, reject) => {
+                server.close((error) => error ? reject(error) : resolve());
+            });
+        }
         if (
             mongoose.connection.readyState === 1 &&
             mongoose.connection.name === dbName
@@ -81,6 +101,116 @@ after(async () => {
     } finally {
         await mongoose.disconnect();
     }
+});
+
+async function requestNotifications(method, path, user, payload) {
+    const headers = {};
+    if (payload !== undefined) headers['Content-Type'] = 'application/json';
+    if (user) {
+        const token = jwt.sign({ userId: String(user._id) }, env.jwtSecret, { expiresIn: '1h' });
+        headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(
+        `http://127.0.0.1:${server.address().port}/api/v1/notifications${path}`,
+        { method, headers, body: JSON.stringify(payload) }
+    );
+    return { status: response.status, body: await response.json() };
+}
+
+test('PATCH persists single reads in MongoDB and GET returns the updated unread count', async () => {
+    const target = await create();
+    await create();
+    const beforeRead = await requestNotifications('GET', '', owner);
+    assert.equal(beforeRead.body.meta.unreadCount, 2);
+
+    const patched = await requestNotifications('PATCH', `/${target._id}/read`, owner);
+    assert.equal(patched.status, 200);
+    assert.equal(patched.body.data.notification.isRead, true);
+    assert.equal(patched.body.meta.unreadCount, 1);
+    assert.equal((await Notification.collection.findOne({ _id: target._id })).isRead, true);
+
+    const list = await requestNotifications('GET', '', owner);
+    assert.equal(list.status, 200);
+    assert.equal(list.body.meta.unreadCount, 1);
+    assert.equal(list.body.data.notifications.find((item) => item._id === String(target._id)).isRead, true);
+});
+
+test('PATCH persists false, scopes unread counts to the owner, and is idempotent', async () => {
+    const target = await create({ isRead: true });
+    await create({ userId: otherUser._id });
+    const path = `/${target._id}/read`;
+    const payload = { isRead: false };
+
+    assert.equal((await requestNotifications('GET', '', owner)).body.meta.unreadCount, 0);
+    const foreignUpdate = await requestNotifications('PATCH', path, otherUser, payload);
+    assert.equal(foreignUpdate.status, 403);
+    assert.equal(foreignUpdate.body.error.code, 'FORBIDDEN');
+    assert.equal((await Notification.collection.findOne({ _id: target._id })).isRead, true);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+        const patched = await requestNotifications('PATCH', path, owner, payload);
+        assert.equal(patched.status, 200);
+        assert.equal(patched.body.message, 'Notification marked as unread');
+        assert.equal(patched.body.data.notification.isRead, false);
+        assert.equal(patched.body.meta.unreadCount, 1);
+    }
+
+    assert.equal((await Notification.collection.findOne({ _id: target._id })).isRead, false);
+    const list = await requestNotifications('GET', '', owner);
+    assert.equal(list.body.meta.unreadCount, 1);
+    assert.equal(list.body.data.notifications[0].isRead, false);
+
+    const defaultRead = await requestNotifications('PATCH', path, owner, {});
+    assert.equal(defaultRead.body.data.notification.isRead, true);
+    assert.equal(defaultRead.body.meta.unreadCount, 0);
+});
+
+test('PATCH rejects non-boolean read states without changing the notification', async () => {
+    const target = await create({ isRead: true });
+    for (const isRead of ['false', null, 0, {}, []]) {
+        const response = await requestNotifications('PATCH', `/${target._id}/read`, owner, { isRead });
+        assert.equal(response.status, 400);
+        assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+        assert.deepEqual(response.body.error.details, [
+            { field: 'isRead', message: 'isRead must be a boolean' },
+        ]);
+    }
+    assert.equal((await Notification.collection.findOne({ _id: target._id })).isRead, true);
+});
+
+test('PATCH read-all marks owned unread and legacy notifications, is idempotent and requires authentication', async () => {
+    const unread = await create();
+    const legacy = await create();
+    await Notification.collection.updateOne({ _id: legacy._id }, { $unset: { isRead: '' } });
+    await create({ isRead: true });
+    const foreign = await create({ userId: otherUser._id });
+
+    assert.equal((await requestNotifications('PATCH', '/read-all')).status, 401);
+    assert.equal((await requestNotifications('GET', '', owner)).body.meta.unreadCount, 2);
+
+    const expected = {
+        success: true,
+        message: 'All notifications marked as read',
+        data: { modifiedCount: 2 },
+        meta: { unreadCount: 0 }
+    };
+    assert.deepEqual(await requestNotifications('PATCH', '/read-all', owner), {
+        status: 200,
+        body: expected
+    });
+    assert.deepEqual(await requestNotifications('PATCH', '/read-all', owner), {
+        status: 200,
+        body: { ...expected, data: { modifiedCount: 0 } }
+    });
+
+    for (const notification of [unread, legacy]) {
+        assert.equal((await Notification.collection.findOne({ _id: notification._id })).isRead, true);
+    }
+    assert.equal((await read(foreign)).isRead, false);
+    const list = await requestNotifications('GET', '', owner);
+    assert.equal(list.body.meta.unreadCount, 0);
+    assert.ok(list.body.data.notifications.every((notification) => notification.isRead === true));
+    assert.equal((await requestNotifications('GET', '', otherUser)).body.meta.unreadCount, 1);
 });
 
 test('createNotification persists notification data and defaults', async () => {
@@ -94,6 +224,7 @@ test('createNotification persists notification data and defaults', async () => {
     assert.equal(saved.title, 'Upcoming payment');
     assert.equal(saved.message, notification.message);
     assert.equal(saved.emailSent, false);
+    assert.equal(saved.isRead, false);
     assert.ok(saved.createdAt instanceof Date);
 });
 
@@ -327,6 +458,79 @@ test('findNotificationById returns a notification or null', async () => {
     assert.equal(
         await repo.findNotificationById(id()),
         null
+    );
+});
+
+test('markNotificationRead is owned and idempotent', async () => {
+    const notification = await create();
+
+    const first = await repo.markNotificationRead(
+        notification._id,
+        owner._id
+    );
+    const second = await repo.markNotificationRead(
+        notification._id,
+        owner._id
+    );
+
+    assert.equal(first.isRead, true);
+    assert.equal(second.isRead, true);
+    assert.equal((await read(notification)).isRead, true);
+});
+
+test('markNotificationRead does not update another user notification', async () => {
+    const notification = await create();
+
+    assert.equal(
+        await repo.markNotificationRead(
+            notification._id,
+            otherUser._id
+        ),
+        null
+    );
+    assert.equal((await read(notification)).isRead, false);
+});
+
+test('markNotificationRead persists an explicit unread state', async () => {
+    const notification = await create({ isRead: true });
+
+    const updated = await repo.markNotificationRead(notification._id, owner._id, false);
+
+    assert.equal(updated.isRead, false);
+    assert.equal((await Notification.collection.findOne({ _id: notification._id })).isRead, false);
+});
+
+test('countUnreadNotifications and markAllNotificationsRead treat legacy documents as unread', async () => {
+    await create();
+    await create({ isRead: true });
+    const legacy = await create();
+    await Notification.collection.updateOne({ _id: legacy._id }, { $unset: { isRead: '' } });
+    const foreign = await create({ userId: otherUser._id });
+
+    assert.equal(await repo.countUnreadNotifications(owner._id), 2);
+    assert.equal(await repo.markAllNotificationsRead(owner._id), 2);
+    assert.equal(await repo.countUnreadNotifications(owner._id), 0);
+    assert.equal(await repo.markAllNotificationsRead(owner._id), 0);
+    assert.equal((await Notification.collection.findOne({ _id: legacy._id })).isRead, true);
+    assert.equal((await read(foreign)).isRead, false);
+    assert.equal(await repo.countUnreadNotifications(otherUser._id), 1);
+});
+
+test('createNotification accepts every supported type with or without a related entity', async () => {
+    const types = ['SubscriptionBilling', 'OfferEnding', 'WarrantyExpiring', 'SharedInvite', 'SharedUpdate'];
+
+    for (const type of types) {
+        const withoutEntity = await create({ type, relatedEntityId: null, relatedEntityType: null });
+        assert.equal(withoutEntity.type, type);
+        assert.equal(withoutEntity.relatedEntityType, null);
+    }
+    await create({ type: 'WarrantyExpiring', relatedEntityId: id(), relatedEntityType: 'Product' });
+    await create({ type: 'SharedUpdate', relatedEntityId: id(), relatedEntityType: 'Subscription' });
+
+    assert.equal(await Notification.countDocuments({ userId: owner._id }), types.length + 2);
+    await assert.rejects(
+        () => create({ type: 'sharedupdate' }),
+        { name: 'ValidationError' }
     );
 });
 

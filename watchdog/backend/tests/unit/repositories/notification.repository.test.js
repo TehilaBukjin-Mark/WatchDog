@@ -252,6 +252,51 @@ test('findNotificationById returns null when notification does not exist', async
     );
 });
 
+test('markNotificationRead marks an owned notification and returns it', async (t) => {
+    const updatedNotification = {
+        _id: NOTIFICATION_ID,
+        userId: USER_ID,
+        isRead: true,
+    };
+
+    mockNotification.findOneAndUpdate = t.mock.fn(
+        async () => updatedNotification
+    );
+
+    const result = await repository.markNotificationRead(
+        NOTIFICATION_ID,
+        USER_ID
+    );
+
+    assert.deepEqual(
+        mockNotification.findOneAndUpdate.mock.calls[0].arguments,
+        [
+            {
+                _id: NOTIFICATION_ID,
+                userId: USER_ID,
+            },
+            { $set: { isRead: true } },
+            {
+                new: true,
+                runValidators: true,
+            },
+        ]
+    );
+    assert.equal(result, updatedNotification);
+});
+
+test('markNotificationRead returns null for missing or unowned notifications', async (t) => {
+    mockNotification.findOneAndUpdate = t.mock.fn(async () => null);
+
+    assert.equal(
+        await repository.markNotificationRead(
+            NOTIFICATION_ID,
+            USER_ID
+        ),
+        null
+    );
+});
+
 test('deleteNotificationById filters by notification and user IDs', async (t) => {
     mockNotification.findOneAndDelete = t.mock.fn(
         async () => ({ _id: NOTIFICATION_ID })
@@ -366,6 +411,11 @@ const errorCases = [
         method: 'findNotificationById',
         modelMethod: 'findById',
         args: [NOTIFICATION_ID],
+    },
+    {
+        method: 'markNotificationRead',
+        modelMethod: 'findOneAndUpdate',
+        args: [NOTIFICATION_ID, USER_ID],
     },
     {
         method: 'deleteNotificationById',

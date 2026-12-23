@@ -37,6 +37,8 @@ import {
     formatDate,
     getWarrantyDisplayMeta,
 } from '../utils/products.utils';
+import { getNotificationTargetId } from '../utils/notifications.utils.js';
+import useNotificationHighlight from '../hooks/useNotificationHighlight.js';
 
 export default function ProductsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -149,16 +151,29 @@ export default function ProductsPage() {
         };
     }, []);
 
-    // Support deep link from notifications: /products?productId=...
+    const resetNotificationFilters = useCallback(() => {
+        setSearch('');
+        setStatusFilter('ALL');
+    }, []);
+
+    const { highlightedId, isNotificationNavigation } = useNotificationHighlight({
+        entityType: 'Product',
+        targetAttribute: 'data-product-id',
+        isLoading: loading,
+        resetFilters: resetNotificationFilters,
+        detailParam: 'productId',
+    });
+
+    // Preserve direct product detail links from outside the notification flow.
     useEffect(() => {
         const deepLinkedId = searchParams.get('productId');
-        if (deepLinkedId && !loading && !isMutating && !mutationLockRef.current) {
+        if (deepLinkedId && !isNotificationNavigation && !loading && !isMutating && !mutationLockRef.current) {
             openProductDetails(deepLinkedId);
             const next = new URLSearchParams(searchParams);
             next.delete('productId');
             setSearchParams(next, { replace: true });
         }
-    }, [searchParams, setSearchParams, loading, isMutating, openProductDetails]);
+    }, [searchParams, setSearchParams, isNotificationNavigation, loading, isMutating, openProductDetails]);
 
     const summary = useMemo(() => computeProductsSummary(products), [products]);
 
@@ -518,11 +533,21 @@ export default function ProductsPage() {
                     <div className="products-grid">
                         {visibleProducts.map((product) => {
                             const meta = getWarrantyDisplayMeta(product);
+                            const productId = getNotificationTargetId(product);
                             return (
                                 <Card
-                                    key={product._id}
-                                    onClick={() => openProductDetails(product._id)}
-                                    className={`product-card ${meta.variant === "danger" || meta.variant === "expired" ? "product-card--expired" : ""}`}
+                                    key={productId}
+                                    data-product-id={productId}
+                                    onClick={() => openProductDetails(product._id ?? productId)}
+                                    className={`product-card ${
+                                        meta.variant === "danger" || meta.variant === "expired"
+                                            ? "product-card--expired"
+                                            : ""
+                                    } ${
+                                        highlightedId !== null && highlightedId === productId
+                                            ? "product-card--notification-highlight"
+                                            : ""
+                                    }`}
                                 >
                                     <div className="space-y-3.5">
                                         {/* Top Row: Thumbnail + Title + Badge */}

@@ -420,12 +420,24 @@
     cursor: pointer;
     background: var(--color-surface);
     border-color: var(--color-border);
-    transition: box-shadow 0.2s, transform 0.2s;
+    transition:
+        background-color 0.35s ease,
+        border-color 0.35s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
 }
 
 .products-page .product-card:hover {
     transform: translateY(-2px);
     box-shadow: 0 5px 16px rgba(54, 43, 36, 0.12);
+}
+
+.products-page .product-card.product-card--notification-highlight {
+    background-color: #fff0d6;
+    border-color: #9c7048;
+    outline: 2px solid #9c7048;
+    outline-offset: 2px;
+    opacity: 1;
 }
 
 .product-card--expired {

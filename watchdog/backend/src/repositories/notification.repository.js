@@ -28,6 +28,32 @@ const findNotificationById = async (notificationId) => {
     return Notification.findById(notificationId);
 };
 
+const countUnreadNotifications = (userId) =>
+    Notification.countDocuments({ userId, isRead: { $ne: true } });
+
+const markNotificationRead = async (notificationId, userId, isRead = true) => {
+    return Notification.findOneAndUpdate(
+        {
+            _id: notificationId,
+            userId,
+        },
+        { $set: { isRead } },
+        {
+            new: true,
+            runValidators: true,
+        }
+    );
+};
+
+const markAllNotificationsRead = async (userId) => {
+    const result = await Notification.updateMany(
+        { userId, isRead: { $ne: true } },
+        { $set: { isRead: true } }
+    );
+
+    return result.modifiedCount;
+};
+
 const deleteNotificationById = async (notificationId, userId) => {
     const deleted = await Notification.findOneAndDelete({
         _id: notificationId,
@@ -54,6 +80,9 @@ module.exports = {
     createNotification,
     findUserNotifications,
     findNotificationById,
+    countUnreadNotifications,
+    markNotificationRead,
+    markAllNotificationsRead,
     deleteNotificationById,
     deleteAllUserNotifications,
     markNotificationEmailSent,

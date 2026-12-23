@@ -19,6 +19,12 @@ import mockClient, {
     resetMockStore,
     setMockProductState,
 } from '../../src/mocks/mockClient.js';
+import { TOKEN_STORAGE_KEY } from '../../src/constants/auth.constants.js';
+import {
+    MOCK_NOTIFICATION_TESTER_EMAIL,
+    MOCK_NOTIFICATION_TESTER_PASSWORD,
+    mockNotificationsResponse,
+} from '../../src/mocks/mockData.js';
 import {
     calculateWarrantyEndDateFromDuration,
     getWarrantyDisplayMeta,
@@ -26,12 +32,140 @@ import {
     filterAndSortProducts,
     validateSingleDocumentFile,
 } from '../../src/utils/products.utils.js';
+import {
+    countUnreadNotifications,
+    getNotificationCardStateClass,
+    getNotificationNavigation,
+    scrollNotificationTargetIntoView,
+} from '../../src/utils/notifications.utils.js';
 
 describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)', () => {
     beforeEach(() => {
         localStorage.clear();
         resetMockStore();
+        localStorage.setItem(TOKEN_STORAGE_KEY, 'mock-session-token');
     });
+
+    it('validates and persists marking a notification unread in mock mode', async () => {
+        const initial = await mockClient.get('/notifications');
+        const notification = initial.data.notifications.find((item) => item.isRead);
+        const path = `/notifications/${notification._id}/read`;
+        await assert.rejects(() => mockClient.patch(path, { isRead: 'false' }), {
+            status: 400,
+            error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Invalid input data',
+                details: [{ field: 'isRead', message: 'isRead must be a boolean' }],
+            },
+        });
+
+        const unreadCount = initial.meta.unreadCount + 1;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+            const response = await mockClient.patch(path, { isRead: false });
+            assert.equal(response.message, 'Notification marked as unread');
+            assert.equal(response.data.notification.isRead, false);
+            assert.equal(response.meta.unreadCount, unreadCount);
+        }
+
+        const { default: reloadedClient } = await import('../../src/mocks/mockClient.js?reload-unread');
+        const reloaded = await reloadedClient.get('/notifications');
+        assert.equal(reloaded.data.notifications.find((item) => item._id === notification._id).isRead, false);
+        assert.equal(reloaded.meta.unreadCount, unreadCount);
+    });
+
+    it('persists rapid read requests across a fresh mock client and keeps accounts isolated', async () => {
+        const { data: { notifications } } = await mockClient.get('/notifications');
+        const unread = notifications.filter((notification) => !notification.isRead);
+        assert.ok(unread.length > 1);
+        await Promise.all(unread.map((item) => mockClient.patch(`/notifications/${item._id}/read`)));
+
+        const { default: reloadedClient } = await import('../../src/mocks/mockClient.js?reload-single');
+        assert.equal((await reloadedClient.get('/notifications')).meta.unreadCount, 0);
+
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        await assert.rejects(
+            () => reloadedClient.patch('/notifications/read-all'),
+            (error) => error.status === 401
+        );
+        const { data: { token } } = await reloadedClient.post('/auth/login', {
+            email: MOCK_NOTIFICATION_TESTER_EMAIL,
+            password: MOCK_NOTIFICATION_TESTER_PASSWORD,
+        });
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        const testerList = await reloadedClient.get('/notifications');
+        assert.ok(testerList.meta.unreadCount > 0);
+
+        const readAll = await reloadedClient.patch('/notifications/read-all');
+        assert.deepEqual(readAll, {
+            success: true,
+            message: 'All notifications marked as read',
+            data: { modifiedCount: testerList.meta.unreadCount },
+            meta: { unreadCount: 0 },
+        });
+        const { default: afterBulkReload } = await import('../../src/mocks/mockClient.js?reload-all');
+        assert.equal((await afterBulkReload.get('/notifications')).meta.unreadCount, 0);
+        assert.equal((await afterBulkReload.patch('/notifications/read-all')).data.modifiedCount, 0);
+
+        await afterBulkReload.post('/auth/login', { email: 'demo@example.com', password: 'Password123!' });
+        assert.equal((await afterBulkReload.get('/notifications')).meta.unreadCount, 0);
+    });
+
+    it('returns backend-shaped notifications and persists deletions across a reload', async () => {
+        const notificationTypes = ['SubscriptionBilling', 'OfferEnding', 'WarrantyExpiring', 'SharedInvite', 'SharedUpdate'];
+        const initial = await mockClient.get('/notifications');
+        const items = initial.data.notifications;
+        assert.equal(initial.success, true);
+        assert.equal(initial.meta.totalCount, items.length);
+        assert.equal(initial.meta.unreadCount, items.filter((item) => item.isRead === false).length);
+        for (const item of items) {
+            assert.equal(typeof item.isRead, 'boolean');
+            assert.equal(typeof item.emailSent, 'boolean');
+            assert.ok(notificationTypes.includes(item.type), item.type);
+        }
+
+        const unread = items.find((item) => !item.isRead);
+        const deleted = await mockClient.delete(`/notifications/${unread._id}`);
+        assert.deepEqual(deleted, { success: true, message: 'Notification deleted' });
+        await assert.rejects(() => mockClient.delete(`/notifications/${unread._id}`), {
+            status: 404,
+            error: { code: 'RESOURCE_NOT_FOUND', message: 'Notification not found', details: [] },
+        });
+
+        const { default: afterDeleteReload } = await import('../../src/mocks/mockClient.js?reload-delete-one');
+        const afterDelete = await afterDeleteReload.get('/notifications');
+        assert.equal(afterDelete.meta.totalCount, initial.meta.totalCount - 1);
+        assert.equal(afterDelete.meta.unreadCount, initial.meta.unreadCount - 1);
+        assert.ok(afterDelete.data.notifications.every((item) => item._id !== unread._id));
+
+        const cleared = await afterDeleteReload.delete('/notifications');
+        assert.deepEqual(cleared, {
+            success: true,
+            message: 'All notifications deleted',
+            data: { deletedCount: initial.meta.totalCount - 1 },
+        });
+        const { default: afterClearReload } = await import('../../src/mocks/mockClient.js?reload-delete-all');
+        assert.deepEqual((await afterClearReload.get('/notifications')).meta, { totalCount: 0, unreadCount: 0 });
+        assert.equal((await afterClearReload.delete('/notifications')).data.deletedCount, 0);
+    });
+
+    it(
+        'rejects unauthenticated notification requests like the backend',
+        async () => {
+            localStorage.removeItem(TOKEN_STORAGE_KEY);
+            const notificationId = mockNotificationsResponse.data.notifications[0]._id;
+            const requests = [
+                () => mockClient.get('/notifications'),
+                () => mockClient.patch(`/notifications/${notificationId}/read`),
+                () => mockClient.patch(`/notifications/${notificationId}/read`, { isRead: false }),
+                () => mockClient.delete(`/notifications/${notificationId}`),
+                () => mockClient.delete('/notifications'),
+            ];
+            for (const send of requests) {
+                await assert.rejects(send, (error) =>
+                    error.status === 401 && error.error.code === 'UNAUTHORIZED');
+            }
+        }
+    );
 
     it('calculates warranty end date accurately with end-of-month clamping', () => {
         const oneYear = calculateWarrantyEndDateFromDuration('2026-01-31', 1, 'years');
@@ -231,10 +365,11 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
         );
     });
 
-    it('supports listing, deleting one, and clearing all notifications in mockClient', async () => {
+    it('supports listing, marking as read, deleting, and clearing notifications in mockClient', async () => {
         const listRes = await mockClient.get('/notifications');
         assert.equal(listRes.data.notifications.length, 4);
         assert.equal(listRes.meta.totalCount, 4);
+        assert.equal(listRes.meta.unreadCount, 2);
         assert.ok(
             listRes.data.notifications.some(
                 (notification) =>
@@ -244,8 +379,33 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
             )
         );
 
-        const firstId = listRes.data.notifications[0]._id;
-        const delOne = await mockClient.delete(`/notifications/${firstId}`);
+        const unreadNotification = listRes.data.notifications.find(
+            (notification) => notification.isRead === false
+        );
+        const markedRead = await mockClient.patch(
+            `/notifications/${unreadNotification._id}/read`
+        );
+        assert.equal(markedRead.message, 'Notification marked as read');
+        assert.equal(markedRead.data.notification.isRead, true);
+
+        const markedReadAgain = await mockClient.patch(
+            `/notifications/${unreadNotification._id}/read`
+        );
+        assert.equal(markedReadAgain.data.notification.isRead, true);
+
+        const afterRead = await mockClient.get('/notifications');
+        assert.equal(afterRead.meta.unreadCount, 1);
+
+        await assert.rejects(
+            () => mockClient.patch('/notifications/missing-notification/read'),
+            (err) =>
+                err.status === 404 &&
+                err.error.code === 'RESOURCE_NOT_FOUND'
+        );
+
+        const delOne = await mockClient.delete(
+            `/notifications/${unreadNotification._id}`
+        );
         assert.equal(delOne.success, true);
         assert.equal(delOne.message, 'Notification deleted');
 
@@ -259,6 +419,89 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
 
         const afterAll = await mockClient.get('/notifications');
         assert.equal(afterAll.data.notifications.length, 0);
+        assert.equal(afterAll.meta.unreadCount, 0);
+    });
+
+    it('derives read styling, unread badge counts, and modal-free target navigation', () => {
+        const notifications = [
+            {
+                _id: 'notification-unread',
+                isRead: false,
+                relatedEntityType: 'Product',
+                relatedEntityId: 'product-1',
+            },
+            {
+                _id: 'notification-read',
+                isRead: true,
+                relatedEntityType: 'Subscription',
+                relatedEntityId: 'subscription-1',
+            },
+        ];
+
+        assert.equal(countUnreadNotifications(notifications), 1);
+        assert.equal(
+            getNotificationCardStateClass(notifications[0]),
+            'wd-notification-card--unread'
+        );
+        assert.equal(
+            getNotificationCardStateClass(notifications[1]),
+            'wd-notification-card--read'
+        );
+        assert.deepEqual(getNotificationNavigation(notifications[0]), {
+            pathname: '/products',
+            state: {
+                notificationTarget: {
+                    entityType: 'Product',
+                    entityId: 'product-1',
+                },
+            },
+        });
+        assert.deepEqual(getNotificationNavigation(notifications[1]), {
+            pathname: '/subscriptions',
+            state: {
+                notificationTarget: {
+                    entityType: 'Subscription',
+                    entityId: 'subscription-1',
+                },
+            },
+        });
+    });
+
+    it('scrolls the visible notification target into view', () => {
+        const hiddenElement = {
+            getAttribute: () => 'subscription-1',
+            getClientRects: () => [],
+            scrollIntoView() {
+                assert.fail('The hidden responsive target must not be scrolled');
+            },
+        };
+        let scrollOptions = null;
+        const visibleElement = {
+            getAttribute: () => 'subscription-1',
+            getClientRects: () => [{}],
+            scrollIntoView(options) {
+                scrollOptions = options;
+            },
+        };
+        const root = {
+            querySelectorAll(selector) {
+                assert.equal(selector, '[data-subscription-id]');
+                return [hiddenElement, visibleElement];
+            },
+        };
+
+        assert.equal(
+            scrollNotificationTargetIntoView(
+                'data-subscription-id',
+                'subscription-1',
+                root
+            ),
+            true
+        );
+        assert.deepEqual(scrollOptions, {
+            behavior: 'smooth',
+            block: 'center',
+        });
     });
 
     it('rejects empty (0 bytes) files and missing file input in validateSingleDocumentFile', () => {

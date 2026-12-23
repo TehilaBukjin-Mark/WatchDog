@@ -18,6 +18,7 @@ import {
     getNextChargeDate,
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
+import { getNotificationTargetId } from '../../utils/notifications.utils.js';
 import SubscriptionFilters from './SubscriptionFilters.jsx';
 import SubscriptionActionsMenu from './SubscriptionActionsMenu.jsx';
 
@@ -50,6 +51,7 @@ export default function SubscriptionTable({
     onRequestCancel,
     onRequestLeave,
     onRequestDelete,
+    highlightedSubscriptionId,
     isMutating
 }) {
 
@@ -120,13 +122,21 @@ export default function SubscriptionTable({
                                 categoryIcons[sub.category] || CreditCard;
 
                             const canceled = sub.status === 'Canceled';
+                            const subscriptionId = getNotificationTargetId(sub);
 
                             return (
                                 <tr
-                                    key={sub._id}
-                                    className={canceled
-                                        ? 'dashboard-row-canceled'
-                                        : ''}
+                                    key={subscriptionId}
+                                    data-subscription-id={subscriptionId}
+                                    className={[
+                                        canceled
+                                            ? 'dashboard-row-canceled'
+                                            : '',
+                                        highlightedSubscriptionId !== null &&
+                                        highlightedSubscriptionId === subscriptionId
+                                            ? 'dashboard-row-notification-highlight'
+                                            : '',
+                                    ].filter(Boolean).join(' ')}
                                 >
                                     <td>
                                         <button
