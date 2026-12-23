@@ -197,7 +197,10 @@ it('offers Mark as unread only on read cards and leaves their body click one-way
         },
     });
 
-    const [readCard, unreadCard] = document.querySelectorAll('.wd-notification-card');
+    const readCard = document.querySelector(`[data-notification-id="${read._id}"]`);
+    const unreadCard = document.querySelector(`[data-notification-id="${unread._id}"]`);
+    assert.ok(readCard);
+    assert.ok(unreadCard);
     const selector = 'button[aria-label="Mark as unread"]';
     assert.equal(readCard.querySelector(selector)?.title, 'Mark as unread');
     assert.equal(unreadCard.querySelector(selector), null);
@@ -386,7 +389,10 @@ it('rolls back a failed bulk read without undoing a successful overlapping singl
         },
     });
 
-    const [firstCard, secondCard] = document.querySelectorAll('.wd-notification-card');
+    const firstCard = document.querySelector(`[data-notification-id="${first._id}"]`);
+    const secondCard = document.querySelector(`[data-notification-id="${second._id}"]`);
+    assert.ok(firstCard);
+    assert.ok(secondCard);
     const markAll = [...document.querySelectorAll('button')]
         .find((button) => button.textContent.trim() === 'Mark All as Read');
     await act(async () => click(firstCard));
@@ -570,7 +576,7 @@ it('shows a load error and recovers with Try Again', async () => {
     assert.doesNotMatch(document.body.textContent, /Failed to load notifications/);
 });
 
-it('renders all five notification types in server order with matching view actions', async () => {
+it('renders all five notification types grouped by category in server order with matching view actions', async () => {
     const createdAt = (minutesAgo) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
     const notifications = [
         { ...notificationFor('Subscription', 'sub-billing'), _id: 'n-billing', type: 'SubscriptionBilling', title: 'Billing tomorrow', createdAt: createdAt(1), emailSent: true },
@@ -585,15 +591,31 @@ it('renders all five notification types in server order with matching view actio
     });
 
     const cards = [...document.querySelectorAll('.wd-notification-card')];
-    assert.deepEqual(cards.map((card) => card.querySelector('h3').textContent), notifications.map((item) => item.title));
+    const groups = [...document.querySelectorAll('.wd-notification-group')];
+    assert.equal(groups.length, 2);
+
+    assert.equal(groups[0].querySelector('h2').textContent, 'Subscriptions & Billing');
+    assert.equal(groups[1].querySelector('h2').textContent, 'Products & Warranties');
+
+    assert.deepEqual(
+        [...groups[0].querySelectorAll('.wd-notification-card h3')].map((title) => title.textContent),
+        notifications.filter((item) => item.relatedEntityType === 'Subscription').map((item) => item.title)
+    );
+
+    assert.deepEqual(
+        [...groups[1].querySelectorAll('.wd-notification-card h3')].map((title) => title.textContent),
+        notifications.filter((item) => item.relatedEntityType === 'Product').map((item) => item.title)
+    );
+
+    assert.equal(cards.length, notifications.length);
     const viewLabels = cards.map((card) => [...card.querySelectorAll('button')]
         .map((button) => button.textContent.trim())
         .find((label) => label.startsWith('View')) ?? null);
-    assert.deepEqual(viewLabels, ['View Subscription', 'View Subscription', 'View Product', 'View Subscription', null]);
+    assert.deepEqual(viewLabels, ['View Subscription', 'View Subscription', 'View Subscription', null, 'View Product']);
     assert.match(cards[0].textContent, /Sent by Email/);
     assert.doesNotMatch(cards[1].textContent, /Sent by Email/);
     assert.equal(document.querySelectorAll('.wd-notification-card--unread').length, 4);
-    assert.ok(cards[4].classList.contains('wd-notification-card--read'));
+    assert.ok(document.querySelector('[data-notification-id="n-removed"]').classList.contains('wd-notification-card--read'));
 });
 
 it('categorizes a warranty notification without a related entity under products', async () => {
