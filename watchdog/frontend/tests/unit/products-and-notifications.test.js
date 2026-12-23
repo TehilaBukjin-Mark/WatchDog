@@ -287,8 +287,9 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
             sortBy: 'warrantyEndDate',
             sortOrder: 'asc',
         });
-        assert.equal(sortedByWarrantyAsc[0].name, 'אוזניות Sony WH-1000XM5');
-        assert.equal(sortedByWarrantyAsc[2].name, 'מכונת קפה DeLonghi Magnifica');
+        assert.equal(sortedByWarrantyAsc[0].name, 'MacBook Pro 14"');
+        assert.equal(sortedByWarrantyAsc[1].name, 'מכונת קפה DeLonghi Magnifica');
+        assert.equal(sortedByWarrantyAsc[2].name, 'אוזניות Sony WH-1000XM5');
     });
 
     it('validates document file size, mime type, and ProductImage image-only constraint', () => {
@@ -640,4 +641,34 @@ describe('Warranty summary and filter regression', () => {
             );
         }
     });
+});
+
+describe('Expired products always sort last', () => {
+    // purchaseDate order deliberately differs from warrantyEndDate order.
+    const products = [
+        { name: 'A expired', daysUntilExpiration: -200, warrantyEndDate: '2026-01-01', purchaseDate: '2025-06-01' },
+        { name: 'D no dates', daysUntilExpiration: null, warrantyEndDate: null, purchaseDate: null },
+        { name: 'Z expired', daysUntilExpiration: -1, warrantyEndDate: '2026-07-01', purchaseDate: '2024-01-01' },
+        { name: 'C active', daysUntilExpiration: 300, warrantyEndDate: '2027-05-01', purchaseDate: '2024-02-01' },
+        { name: 'M expired no dates', isWarrantyExpired: true, warrantyEndDate: null, purchaseDate: null },
+        { name: 'B expiring', daysUntilExpiration: 5, warrantyEndDate: '2026-07-07', purchaseDate: '2025-07-07' },
+    ];
+
+    const cases = [
+        ['warrantyEndDate', 'asc', ['B expiring', 'C active', 'D no dates', 'A expired', 'Z expired', 'M expired no dates']],
+        ['warrantyEndDate', 'desc', ['C active', 'B expiring', 'D no dates', 'Z expired', 'A expired', 'M expired no dates']],
+        ['purchaseDate', 'asc', ['C active', 'B expiring', 'D no dates', 'Z expired', 'A expired', 'M expired no dates']],
+        ['purchaseDate', 'desc', ['B expiring', 'C active', 'D no dates', 'A expired', 'Z expired', 'M expired no dates']],
+        ['name', 'asc', ['B expiring', 'C active', 'D no dates', 'A expired', 'M expired no dates', 'Z expired']],
+        ['name', 'desc', ['D no dates', 'C active', 'B expiring', 'Z expired', 'M expired no dates', 'A expired']],
+    ];
+
+    for (const [sortBy, sortOrder, expected] of cases) {
+        it(`sorts by ${sortBy} ${sortOrder}`, () => {
+            assert.deepEqual(
+                filterAndSortProducts(products, { sortBy, sortOrder }).map((p) => p.name),
+                expected
+            );
+        });
+    }
 });

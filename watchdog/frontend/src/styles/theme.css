@@ -138,3 +138,32 @@
             var(--wd-brand-cream)
         );
 }
+
+/* Products & Warranties palette */
+
+:root {
+    --wd-products-background: #fcf0e9;
+    --wd-products-text: #1b2b24;
+    --wd-products-muted: #5e655f;
+    --wd-products-green: #1e3b2f;
+    --wd-products-forest: #2e5d45;
+    --wd-products-nav: #2c3a32;
+    --wd-products-yellow: #f4b13e;
+    --wd-products-line: #dfd9ce;
+    --wd-products-control: #cececa;
+
+    --wd-products-card: #fffcf8;
+    --wd-products-border: #efe6d8;
+    --wd-products-tile: #dde8d9;
+    --wd-products-count: #e3eee9;
+    --wd-products-count-text: #1c5450;
+
+    --wd-products-warning: #8a4e0f;
+    --wd-products-warning-card: #fff6e6;
+    --wd-products-warning-border: #f1ddb4;
+    --wd-products-warning-chip: #fbf1dc;
+    --wd-products-warning-chip-text: #7a4e00;
+
+    --wd-products-danger: #9a3b2e;
+    --wd-products-danger-chip: #f5d8d6;
+}

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Package } from 'lucide-react';
 import { fetchDocumentBlob } from '../../api/products.api';
 
 function extractDocIdFromUrl(thumbnailUrl) {
@@ -53,6 +52,8 @@ export default function ProductThumbnail({ product, size = 'md' }) {
         };
     }, [product?._id, docId]);
 
+    const initial = Array.from(product?.name?.trim() || '?')[0].toUpperCase();
+
     const sizeClasses =
         size === 'lg'
             ? 'wd-thumbnail wd-thumbnail-lg'
@@ -74,7 +75,7 @@ export default function ProductThumbnail({ product, size = 'md' }) {
             className={`${sizeClasses} wd-thumbnail-placeholder`}
             aria-hidden="true"
         >
-            <Package className={size === 'lg' ? 'h-8 w-8' : 'h-6 w-6'} />
+            {initial}
         </div>
     );
 }

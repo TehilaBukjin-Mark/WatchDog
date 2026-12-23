@@ -1,0 +1,605 @@
+/* WatchDog — Products & Warranties */
+
+/*
+ * Page shell
+ * The header and navigation are shared, so everything here is limited to the
+ * products page with :has().
+ */
+
+.dashboard-shell:has(.wd-products-page) {
+    --wd-ui-font: 'Plus Jakarta Sans', sans-serif;
+    background:
+        radial-gradient(ellipse 75% 85% at 18% 4%, #ffe1cb, transparent),
+        radial-gradient(ellipse 75% 90% at 100% 82%, #dfebda, transparent),
+        var(--wd-products-background);
+    color: var(--wd-products-text);
+}
+
+.dashboard-shell:has(.wd-products-page) .dashboard-header,
+.page-container:has(> .wd-products-page) {
+    max-width: 1084px;
+    padding-inline: 22px;
+}
+
+.dashboard-shell:has(.wd-products-page) .dashboard-header {
+    padding-block: 14px;
+}
+
+.page-container:has(> .wd-products-page) {
+    padding-top: 28px;
+}
+
+.dashboard-shell:has(.wd-products-page) .dashboard-brand {
+    gap: 11px;
+    color: var(--wd-products-text);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+
+.dashboard-shell:has(.wd-products-page) .dashboard-brand-icon,
+.dashboard-shell:has(.wd-products-page) .dashboard-avatar {
+    background: var(--wd-products-forest);
+}
+
+.dashboard-shell:has(.wd-products-page) .dashboard-brand-icon {
+    width: 28px;
+    height: 28px;
+}
+
+.dashboard-shell:has(.wd-products-page) .dashboard-brand-icon svg {
+    width: 18px;
+    height: 18px;
+}
+
+.dashboard-shell:has(.wd-products-page) .dashboard-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+}
+
+.dashboard-shell:has(.wd-products-page) .floating-nav {
+    background: var(--wd-products-nav);
+    box-shadow: 0 14px 28px rgba(30, 40, 34, 0.38);
+    font-family: var(--wd-ui-font);
+}
+
+.dashboard-shell:has(.wd-products-page) .floating-bone {
+    color: var(--wd-products-yellow);
+    transform: scale(1.07, 1.18);
+}
+
+.dashboard-shell:has(.wd-products-page) .floating-add-symbol {
+    color: var(--wd-products-text);
+}
+
+.dashboard-shell:has(.wd-products-page) .floating-add-symbol svg {
+    stroke-width: 3;
+}
+
+/* The design uses a plain shield; hide the icon's check mark. */
+.dashboard-shell:has(.wd-products-page) .floating-nav .lucide-shield-check path:last-child {
+    display: none;
+}
+
+.dashboard-shell:has(.wd-products-page) .floating-nav-link.active {
+    background: #f6ebde;
+    color: var(--wd-products-text);
+}
+
+/* Page layout */
+
+.wd-products-page {
+    --products-text-size: 14px;
+
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 120px;
+    font-size: var(--products-text-size);
+    line-height: 18px;
+}
+
+/* Hero */
+
+.wd-products-hero {
+    position: relative;
+}
+
+.wd-products-hero h1 {
+    margin: 0;
+    color: var(--wd-products-text);
+    font-size: 33px;
+    font-weight: 800;
+    letter-spacing: -1.06px;
+    line-height: 45px;
+}
+
+.wd-products-hero p {
+    margin: 5px 0 0;
+    color: var(--wd-products-muted);
+}
+
+.wd-products-summary-warning {
+    color: var(--wd-products-warning);
+    font-weight: 700;
+}
+
+.wd-products-hero-dog {
+    position: absolute;
+    top: -34px;
+    right: 0;
+    height: 122px;
+    pointer-events: none;
+}
+
+/* Filters */
+
+.wd-product-filters {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 var(--wd-space-lg);
+    margin: 31px 0 21px;
+    border-bottom: 1.5px solid var(--wd-products-line);
+}
+
+.wd-product-tabs {
+    display: flex;
+    gap: 15px;
+    max-width: 100%;
+    margin-bottom: 1px;
+    overflow-x: auto;
+}
+
+.wd-product-tab {
+    padding: 0 3px 7px;
+    border: none;
+    border-bottom: 1.5px solid transparent;
+    background: transparent;
+    color: var(--wd-products-muted);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.wd-product-tab.is-active {
+    color: var(--wd-products-text);
+    border-bottom-color: var(--wd-products-green);
+}
+
+.wd-product-filter-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 5px;
+}
+
+/* Search and sorting */
+
+.wd-product-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 190px;
+    height: 30px;
+    padding: 0 11px;
+    border: 1.5px solid #e3dacc;
+    border-radius: var(--wd-radius-pill);
+    background: var(--wd-products-card);
+    color: var(--wd-products-muted);
+}
+
+.wd-product-search svg {
+    flex-shrink: 0;
+}
+
+.wd-product-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--wd-products-text);
+    font: inherit;
+}
+
+.wd-product-search input::placeholder {
+    color: var(--wd-products-muted);
+    opacity: 0.9;
+}
+
+.wd-product-search:focus-within {
+    border-color: var(--wd-ui-focus);
+}
+
+.wd-product-sort {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.wd-product-sort select {
+    appearance: none;
+    field-sizing: content;
+    padding: 3px 20px 3px 0;
+    border: none;
+    border-radius: var(--wd-radius-sm);
+    background: transparent;
+    color: var(--wd-products-text);
+    font: inherit;
+    font-weight: 600;
+    text-align-last: right;
+    cursor: pointer;
+}
+
+.wd-product-sort svg {
+    position: absolute;
+    right: 4px;
+    pointer-events: none;
+}
+
+/* Product grid */
+
+.wd-products-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+/*
+ * Product card
+ * ui.css loads after this file, so overrides of shared classes need the
+ * extra specificity.
+ */
+
+.wd-products-page .wd-product-card {
+    display: flex;
+    flex-direction: column;
+    padding: 20px 21px 19px;
+    border: 1.5px solid var(--wd-products-border);
+    border-radius: 18px;
+    background: var(--wd-products-card);
+    box-shadow: 0 11px 18px -6px rgba(71, 57, 43, 0.16);
+    transition:
+        transform var(--wd-transition),
+        box-shadow var(--wd-transition);
+}
+
+.wd-products-page .wd-product-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--wd-shadow-raised);
+}
+
+.wd-product-card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--wd-space-md);
+}
+
+.wd-product-card-info {
+    flex: 1;
+    min-width: 0;
+    text-align: start;
+}
+
+.wd-product-card-info h3 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    margin: 0;
+    font-size: inherit;
+    font-weight: 700;
+    letter-spacing: -0.21px;
+    line-height: 19px;
+    overflow-wrap: anywhere;
+}
+
+.wd-product-card-info p,
+.wd-product-end-date {
+    margin: 0;
+    color: var(--wd-products-muted);
+}
+
+.wd-product-chip {
+    flex-shrink: 0;
+    padding: 2.5px 9px;
+    border-radius: var(--wd-radius-pill);
+    font-weight: 600;
+}
+
+.wd-product-countdown {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0 7px;
+    min-height: 38px;
+    color: var(--wd-products-muted);
+}
+
+.wd-product-countdown strong {
+    color: var(--wd-products-text);
+    font-size: 33px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -1.5px;
+    line-height: 32px;
+}
+
+/* Card actions */
+
+.wd-product-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--wd-space-sm);
+    margin-top: auto;
+    padding-top: 11px;
+}
+
+.wd-product-card-footer .button.wd-product-details-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    min-height: 0;
+    padding: 0 6px 0 14px;
+    border: 1.5px solid var(--wd-products-control);
+    color: var(--wd-products-text);
+    font-size: inherit;
+    white-space: nowrap;
+}
+
+.wd-product-details-button > svg {
+    color: var(--wd-products-forest);
+}
+
+.wd-document-count {
+    min-width: 17px;
+    box-sizing: border-box;
+    padding: 0 5px;
+    border-radius: var(--wd-radius-pill);
+    background: var(--wd-products-count);
+    color: var(--wd-products-count-text);
+    line-height: 17px;
+    text-align: center;
+}
+
+.wd-product-details-arrow {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--wd-products-green);
+    color: var(--wd-ui-white);
+}
+
+.wd-product-delete-button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin: 0 -4px 0 auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--wd-products-muted);
+    cursor: pointer;
+    transition: color var(--wd-transition);
+}
+
+.wd-product-delete-button:not(:disabled):hover {
+    color: var(--wd-products-danger);
+}
+
+.wd-product-delete-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Expiring-soon card */
+
+.wd-products-page .wd-product-card--expiring {
+    border-color: var(--wd-products-warning-border);
+    background: var(--wd-products-warning-card);
+}
+
+.wd-product-card--expiring .wd-product-chip {
+    background: var(--wd-products-warning-chip);
+    color: var(--wd-products-warning-chip-text);
+}
+
+.wd-product-card--expiring .wd-product-countdown strong {
+    color: var(--wd-products-warning);
+}
+
+/* Expired card */
+
+.wd-product-card--expired {
+    opacity: 0.62;
+}
+
+.wd-product-card--expired .wd-product-chip {
+    background: var(--wd-products-danger-chip);
+    color: var(--wd-products-danger);
+}
+
+.wd-product-card--expired .wd-product-countdown strong {
+    color: var(--wd-products-muted);
+}
+
+.wd-products-page button:focus-visible,
+.wd-products-page select:focus-visible {
+    outline: 2px solid var(--wd-ui-focus);
+    outline-offset: 3px;
+}
+
+/* Loading state */
+
+.wd-product-skeleton {
+    min-height: 180px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--wd-space-md);
+}
+
+.wd-product-skeleton > div {
+    height: 40px;
+    background: var(--wd-ui-divider);
+    border-radius: var(--wd-radius-input);
+    animation: wd-product-pulse 1.4s ease-in-out infinite alternate;
+}
+
+.wd-product-skeleton > div:first-child {
+    width: 70%;
+    height: 60px;
+}
+
+.wd-product-skeleton > div:last-child {
+    width: 85%;
+}
+
+@keyframes wd-product-pulse {
+    from {
+        opacity: 0.5;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* Empty and error states */
+
+.wd-products-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wd-space-md);
+    min-height: 250px;
+    text-align: center;
+}
+
+.wd-products-state > svg {
+    color: var(--wd-brand-forest);
+}
+
+.wd-products-state > .wd-products-error-icon {
+    color: var(--wd-error);
+}
+
+.wd-products-state h3 {
+    margin: 0;
+    color: var(--wd-brand-ink);
+    font-size: var(--wd-font-lg);
+}
+
+.wd-products-state p {
+    max-width: 420px;
+    margin: 0;
+    line-height: 1.6;
+    font-size: var(--wd-font-md);
+    color: var(--wd-ui-muted);
+}
+
+.wd-products-state .button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wd-space-sm);
+}
+
+/* Responsive */
+
+@media (max-width: 940px) {
+    .wd-products-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .wd-product-filter-controls {
+        flex: 1;
+        justify-content: space-between;
+        padding-top: var(--wd-space-md);
+    }
+}
+
+@media (max-width: 640px) {
+    .wd-products-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .page-container:has(> .wd-products-page) {
+        padding-top: var(--wd-space-lg);
+    }
+
+    .wd-products-page {
+        --products-text-size: 14px;
+    }
+
+    .wd-products-hero h1 {
+        max-width: 230px;
+        font-size: 26px;
+        letter-spacing: -1px;
+        line-height: 31px;
+    }
+
+    .wd-products-hero-dog {
+        top: auto;
+        right: 0;
+        bottom: 26px;
+        height: 72px;
+    }
+
+    .wd-product-filters {
+        margin: 24px 0 20px;
+    }
+
+    .wd-product-tabs {
+        gap: 12px;
+    }
+
+    .wd-product-search {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+
+    .wd-products-page .wd-product-card {
+        padding: 20px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wd-products-page .wd-product-card {
+        transition: none;
+    }
+
+    .wd-products-page .wd-product-card:hover {
+        transform: none;
+    }
+
+    .wd-product-skeleton > div {
+        animation: none;
+    }
+}
+
+
+/* Notification target highlight */
+.wd-products-page .wd-product-card.product-card--notification-highlight {
+    background-color: #fff0d6;
+    border-color: #9c7048;
+    outline: 2px solid #9c7048;
+    outline-offset: 2px;
+    opacity: 1;
+}

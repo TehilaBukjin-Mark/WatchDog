@@ -1,27 +1,37 @@
-import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/api-error.utils.js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import {
-    Search,
-    ShieldCheck,
+    getApiErrorMessage,
+    shouldRefreshAfterMutationError,
+} from '../utils/api-error.utils.js';
+
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+
+import { useSearchParams } from 'react-router-dom';
+
+import {
     AlertTriangle,
-    XCircle,
-    Package,
-    FileText,
-    Store,
-    Calendar,
-    ArrowUpDown,
+    ShieldCheck,
     RefreshCw,
+    SearchX,
 } from 'lucide-react';
-import PageHeader from '../components/common/PageHeader';
-import Card from '../components/common/Card';
-import Button from '../components/common/Button';
-import StatusBadge from '../components/common/StatusBadge';
-import Toast from '../components/common/Toast';
+
+import Card from '../components/common/Card.jsx';
+import Button from '../components/common/Button.jsx';
+import Toast from '../components/common/Toast.jsx';
 import ConfirmationModal from '../components/common/ConfirmationModal.jsx';
-import ProductThumbnail from '../components/products/ProductThumbnail';
-import ProductFormModal from '../components/products/ProductFormModal';
-import ProductDetailDrawer from '../components/products/ProductDetailDrawer';
+
+import ProductsHero from '../components/products/ProductsHero.jsx';
+import ProductFilters from '../components/products/ProductFilters.jsx';
+import ProductCard from '../components/products/ProductCard.jsx';
+
+import ProductFormModal from '../components/products/ProductFormModal.jsx';
+import ProductDetailDrawer from '../components/products/ProductDetailDrawer.jsx';
+
 import {
     listProducts,
     getProductById,
@@ -30,15 +40,17 @@ import {
     addProductDocuments,
     deleteProductDocument,
     deleteProduct,
-} from '../api/products.api';
+} from '../api/products.api.js';
+
 import {
     computeProductsSummary,
     filterAndSortProducts,
-    formatDate,
-    getWarrantyDisplayMeta,
-} from '../utils/products.utils';
+} from '../utils/products.utils.js';
+
 import { getNotificationTargetId } from '../utils/notifications.utils.js';
 import useNotificationHighlight from '../hooks/useNotificationHighlight.js';
+
+import '../styles/products-redesign.css';
 
 export default function ProductsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -205,6 +217,11 @@ export default function ProductsPage() {
         setIsFormOpen(true);
     };
 
+    const requestDeleteProduct = (product) => {
+        if (mutationLockRef.current) return;
+        setProductToDelete(product);
+    };
+
     const recoverAfterMutationError = async (error, productId = null) => {
         const code = error?.error?.code ?? error?.code;
 
@@ -344,278 +361,116 @@ export default function ProductsPage() {
                 />
             )}
 
-            <div className="products-page">
-                <PageHeader
-                    title="Products & Warranties"
-                    subtitle="Manage purchased products, warranty expiration dates, and receipts in one place."
+            <section className="wd-products-page wd-ui">
+                <ProductsHero summary={summary} />
+
+                <ProductFilters
+                    search={search}
+                    onSearchChange={setSearch}
+                    status={statusFilter}
+                    onStatusChange={setStatusFilter}
+                    sortBy={sortBy}
+                    onSortByChange={setSortBy}
+                    sortOrder={sortOrder}
+                    onSortOrderChange={setSortOrder}
                 />
 
-                {/* Summary KPI Strip */}
-                <div className="kpi-grid">
-                    <Card className="kpi-card products-kpi">
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Total Products</p>
-                            <p className="mt-1 text-2xl font-bold text-slate-900">{summary.total}</p>
-                        </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
-                            <Package className="h-5 w-5" />
-                        </div>
-                    </Card>
-
-                    <Card className="kpi-card products-kpi">
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Active Warranties</p>
-                            <p className="mt-1 text-2xl font-bold text-emerald-600">{summary.active}</p>
-                        </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-                            <ShieldCheck className="h-5 w-5" />
-                        </div>
-                    </Card>
-
-                    <Card className="kpi-card products-kpi">
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Expiring Soon (30 Days)</p>
-                            <p className="mt-1 text-2xl font-bold text-amber-600">
-                                {summary.expiringSoon}
-                            </p>
-                        </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
-                            <AlertTriangle className="h-5 w-5" />
-                        </div>
-                    </Card>
-
-                    <Card className="kpi-card products-kpi">
-                        <div>
-                            <p className="text-xs font-medium text-slate-500">Expired Warranties</p>
-                            <p className="mt-1 text-2xl font-bold text-red-600">{summary.expired}</p>
-                        </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-600">
-                            <XCircle className="h-5 w-5" />
-                        </div>
-                    </Card>
-                </div>
-
-                {/* Filters & Sorting Bar */}
-                <Card className="p-4">
-                    <div className="products-filters">
-                        {/* Search */}
-                        <div className="products-search">
-                            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Search by product name, store, or notes..."
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-10 pl-3.5 py-2 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/15"
-                            />
-                        </div>
-
-                        <div className="products-filter-controls">
-                            {/* Status Filter Pills */}
-                            <div className="products-filter-tabs">
-                                {[
-                                    { key: 'ALL', label: 'All' },
-                                    { key: 'ACTIVE', label: 'Active' },
-                                    { key: 'EXPIRING_SOON', label: 'Expiring Soon' },
-                                    { key: 'EXPIRED', label: 'Expired' },
-                                ].map((tab) => (
-                                    <button
-                                        key={tab.key}
-                                        type="button"
-                                        onClick={() => setStatusFilter(tab.key)}
-                                        className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
-                                            statusFilter === tab.key
-                                                ? 'bg-white text-blue-600 shadow-xs'
-                                                : 'text-slate-600 hover:text-slate-900'
-                                        }`}
-                                    >
-                                        {tab.label}
-                                    </button>
-                                ))}
-                            </div>
-
-                            {/* Sort Controls */}
-                            <div className="products-inline">
-                                <select
-                                    value={sortBy}
-                                    onChange={(e) => setSortBy(e.target.value)}
-                                    aria-label="Sort products by"
-                                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
-                                >
-                                    <option value="warrantyEndDate">Warranty Expiration Date</option>
-                                    <option value="purchaseDate">Purchase Date</option>
-                                    <option value="name">Product Name</option>
-                                </select>
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-                                    }
-                                    className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
-                                    title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
-                                    aria-label="Reverse sort order"
-                                >
-                                    <ArrowUpDown className="h-4 w-4" />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </Card>
-
-                {/* Main Content Area */}
                 {loading ? (
-                    <div className="products-grid">
-                        {[1, 2, 3].map((n) => (
-                            <Card key={n} className="p-5 space-y-4 animate-pulse">
-                                <div className="flex items-center gap-3.5">
-                                    <div className="h-14 w-14 rounded-xl bg-slate-200" />
-                                    <div className="flex-1 space-y-2">
-                                        <div className="h-4 w-2/3 rounded bg-slate-200" />
-                                        <div className="h-3 w-1/3 rounded bg-slate-100" />
-                                    </div>
-                                </div>
-                                <div className="h-16 rounded-xl bg-slate-100" />
+                    <div
+                        className="wd-products-grid"
+                        aria-busy="true"
+                        aria-label="Loading products"
+                    >
+                        {[1, 2, 3].map((item) => (
+                            <Card
+                                key={item}
+                                className="wd-card wd-product-skeleton"
+                            >
+                                <div />
+                                <div />
+                                <div />
                             </Card>
                         ))}
                     </div>
                 ) : error ? (
-                    <Card className="p-10 text-center space-y-4">
-                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600">
-                            <AlertTriangle className="h-6 w-6" />
-                        </div>
-                        <div className="space-y-1">
-                            <h3 className="text-base font-bold text-slate-900">Failed to load products</h3>
-                            <p className="text-sm text-slate-500">{error}</p>
-                        </div>
-                        <Button variant="secondary" onClick={fetchProducts}>
-                            <RefreshCw className="h-4 w-4 ml-1.5" />
-                            Try Again
+                    <Card className="wd-card wd-products-state">
+                        <AlertTriangle
+                            size={32}
+                            className="wd-products-error-icon"
+                        />
+
+                        <h3>Failed to load products</h3>
+
+                        <p>{error}</p>
+
+                        <Button
+                            variant="outline"
+                            onClick={() => fetchProducts()}
+                        >
+                            <RefreshCw size={16} />
+                            Try again
                         </Button>
                     </Card>
                 ) : products.length === 0 ? (
-                    <Card className="p-12 text-center space-y-4">
-                        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                            <ShieldCheck className="h-7 w-7" />
-                        </div>
-                        <div className="max-w-md mx-auto space-y-1.5">
-                            <h3 className="text-lg font-bold text-slate-900">
-                                No products yet
-                            </h3>
-                            <p className="text-sm text-slate-500">
-                                Keep your receipts, warranty certificates, and expiration dates in one place
-                                and receive reminders before your warranties expire.
-                            </p>
-                        </div>
+                    <Card className="wd-card wd-products-state">
+                        <ShieldCheck size={36} />
+
+                        <h3>No products yet</h3>
+
+                        <p>
+                            Keep your receipts, warranty certificates
+                            and expiration dates in one place.
+                        </p>
+
+                        <Button
+                            disabled={isMutating}
+                            onClick={() => {
+                                if (mutationLockRef.current) return;
+
+                                setEditingProduct(null);
+                                setIsFormOpen(true);
+                            }}
+                        >
+                            Add your first product
+                        </Button>
                     </Card>
                 ) : visibleProducts.length === 0 ? (
-                    <Card className="p-10 text-center space-y-3">
-                        <p className="text-base font-semibold text-slate-800">
-                            No matching products
+                    <Card className="wd-card wd-products-state">
+                        <SearchX size={36} />
+
+                        <h3>No matching products</h3>
+
+                        <p>
+                            Try changing your search or resetting
+                            the filters.
                         </p>
-                        <p className="text-sm text-slate-500">
-                            Try changing your search or resetting the filters.
-                        </p>
-                        <div>
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => {
-                                    setSearch('');
-                                    setStatusFilter('ALL');
-                                }}
-                            >
-                                Reset Filters
-                            </Button>
-                        </div>
+
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setSearch('');
+                                setStatusFilter('ALL');
+                            }}
+                        >
+                            Reset filters
+                        </Button>
                     </Card>
                 ) : (
-                    <div className="products-grid">
-                        {visibleProducts.map((product) => {
-                            const meta = getWarrantyDisplayMeta(product);
-                            const productId = getNotificationTargetId(product);
-                            return (
-                                <Card
-                                    key={productId}
-                                    data-product-id={productId}
-                                    onClick={() => openProductDetails(product._id ?? productId)}
-                                    className={`product-card ${
-                                        meta.variant === "danger" || meta.variant === "expired"
-                                            ? "product-card--expired"
-                                            : ""
-                                    } ${
-                                        highlightedId !== null && highlightedId === productId
-                                            ? "product-card--notification-highlight"
-                                            : ""
-                                    }`}
-                                >
-                                    <div className="space-y-3.5">
-                                        {/* Top Row: Thumbnail + Title + Badge */}
-                                        <div className="product-card-header">
-                                            <ProductThumbnail product={product} size="md" />
-                                            <div className="product-card-info">
-                                                <div className="product-card-title">
-                                                    <h3 className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">
-                                                        {product.name}
-                                                    </h3>
-                                                    <StatusBadge variant={meta.variant}>
-                                                        {meta.label}
-                                                    </StatusBadge>
-                                                </div>
-
-                                                <p className="mt-1 text-xs font-medium text-slate-600">
-                                                    {meta.subLabel}
-                                                </p>
-
-                                                {product.storeName && (
-                                                    <p className="mt-1 text-xs text-slate-400 flex items-center gap-1 truncate">
-                                                        <Store className="h-3.5 w-3.5 shrink-0" />
-                                                        {product.storeName}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        {/* Dates Box */}
-                                        <div className="product-dates">
-                                            <div>
-                                                <span className="text-slate-400 block">Purchase Date</span>
-                                                <span className="font-semibold text-slate-700 mt-0.5 flex items-center gap-1">
-                                                    <Calendar className="h-3 w-3 text-slate-400" />
-                                                    {formatDate(product.purchaseDate)}
-                                                </span>
-                                            </div>
-                                            <div>
-                                                <span className="text-slate-400 block">Warranty Expiration</span>
-                                                <span className="font-semibold text-slate-900 mt-0.5 flex items-center gap-1">
-                                                    <ShieldCheck className="h-3 w-3 text-blue-500" />
-                                                    {formatDate(product.warrantyEndDate)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Bottom Bar */}
-                                    <div className="product-card-footer">
-                                        <span className="products-inline">
-                                            <FileText className="h-3.5 w-3.5 text-slate-400" />
-                                            {product.documentsCount === 0
-                                                ? 'No documents'
-                                                : product.documentsCount === 1
-                                                ? '1 document attached'
-                                                : `${product.documentsCount} documents attached`}
-                                        </span>
-
-                                        <span className="font-medium text-blue-600 group-hover:underline">
-                                            Details & Documents
-                                        </span>
-                                    </div>
-                                </Card>
-                            );
-                        })}
+                    <div className="wd-products-grid">
+                        {visibleProducts.map((product) => (
+                            <ProductCard
+                                key={getNotificationTargetId(product)}
+                                product={product}
+                                productId={getNotificationTargetId(product)}
+                                highlighted={highlightedId !== null && highlightedId === getNotificationTargetId(product)}
+                                disabled={isMutating}
+                                onOpen={openProductDetails}
+                                onDelete={requestDeleteProduct}
+                            />
+                        ))}
                     </div>
                 )}
-            </div>
+            </section>
 
             {/* Create / Edit Modal */}
             <ProductFormModal
@@ -637,11 +492,7 @@ export default function ProductsPage() {
                 isMutating={isMutating}
                 onClose={closeProductDetails}
                 onEdit={(prod) => handleOpenEdit(prod)}
-                onDeleteProduct={(prod) => {
-                    if (!mutationLockRef.current) {
-                        setProductToDelete(prod);
-                    }
-                }}
+                onDeleteProduct={requestDeleteProduct}
                 onUploadDocuments={handleUploadDocuments}
                 onDeleteDocument={handleDeleteDocument}
                 onNotify={showToast}
@@ -656,7 +507,7 @@ export default function ProductsPage() {
                     }
                 }}
                 onConfirm={handleConfirmDeleteProduct}
-                title="Delete Product"
+                title="Delete this product?"
                 confirmLabel="Yes, Delete Product"
                 pendingLabel="Deleting..."
                 confirmVariant="danger"
@@ -664,7 +515,7 @@ export default function ProductsPage() {
             >
                 <p className="text-sm text-slate-600">
                     Are you sure you want to delete{' '}
-                    <span className="font-semibold text-slate-900">
+                    <span dir="auto" className="font-semibold text-slate-900">
                         "{productToDelete?.name}"
                     </span>
                     ? This will also permanently delete all attached receipts and documents.
