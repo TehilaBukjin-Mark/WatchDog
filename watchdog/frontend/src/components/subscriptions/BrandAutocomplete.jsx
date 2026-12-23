@@ -1,15 +1,19 @@
-
 import React, { useId, useState } from 'react';
-import { Input } from '../common/FormControls.jsx';
+import { X } from 'lucide-react';
+import { Field } from '../common/FormDialog.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import useBrandSearch from '../../hooks/useBrandSearch.js';
-import { getBrandLogoUrl } from '../../api/brandfetch.api.js';
+import { getBrandDomain, getBrandLogoUrl } from '../../api/brandfetch.api.js';
 
 export default function BrandAutocomplete({
     id,
     label,
     value,
+    icon = null,
+    category,
     onChange,
     onSelect,
+    onRemoveLogo,
     disabled = false,
     ...inputProps
 }) {
@@ -30,6 +34,9 @@ export default function BrandAutocomplete({
         isAvailable &&
         value.trim().length >= 2;
 
+    // Older subscriptions may hold an icon that is not a Brandfetch brand.
+    const hasLogo = Boolean(getBrandDomain(icon));
+
     const closeDropdown = () => {
         setIsOpen(false);
         setActiveIndex(-1);
@@ -46,11 +53,25 @@ export default function BrandAutocomplete({
         setIsOpen(true);
     };
 
+    const moveTo = (index) => {
+        setActiveIndex(index);
+        document
+            .getElementById(`${listId}-${index}`)
+            ?.scrollIntoView({ block: 'nearest' });
+    };
+
     const handleKeyDown = (event) => {
         if (event.key === 'Escape' && showDropdown) {
+            // Close only the list; the dialog ignores a handled Escape.
             event.preventDefault();
             event.stopPropagation();
             closeDropdown();
+            return;
+        }
+
+        if (event.key === 'ArrowDown' && !isOpen) {
+            event.preventDefault();
+            setIsOpen(true);
             return;
         }
 
@@ -58,35 +79,36 @@ export default function BrandAutocomplete({
 
         if (event.key === 'ArrowDown') {
             event.preventDefault();
-            setActiveIndex((previous) =>
-                (previous + 1) % results.length
-            );
+            moveTo((activeIndex + 1) % results.length);
         }
 
         if (event.key === 'ArrowUp') {
             event.preventDefault();
-            setActiveIndex((previous) =>
-                previous <= 0
-                    ? results.length - 1
-                    : previous - 1
-            );
+            moveTo(activeIndex <= 0 ? results.length - 1 : activeIndex - 1);
         }
 
-        if (
-            event.key === 'Enter' &&
-            results[activeIndex]
-        ) {
+        if (event.key === 'Enter' && results[activeIndex]) {
             event.preventDefault();
             selectBrand(results[activeIndex]);
         }
     };
 
     return (
-        <div className="brand-autocomplete">
-            <Input
+        <Field id={id} label={label}>
+            {hasLogo && (
+                <BrandLogo
+                    icon={icon}
+                    category={category}
+                    size={22}
+                    className="brand-autocomplete-selected"
+                />
+            )}
+
+            <input
                 {...inputProps}
                 id={id}
-                label={label}
+                type="text"
+                dir="auto"
                 value={value}
                 disabled={disabled}
                 autoComplete="off"
@@ -100,37 +122,46 @@ export default function BrandAutocomplete({
                         : undefined
                 }
                 onChange={handleChange}
-                onFocus={() => setIsOpen(true)}
+                onClick={() => setIsOpen(true)}
                 onBlur={closeDropdown}
                 onKeyDown={handleKeyDown}
             />
 
+            {hasLogo && (
+                <button
+                    type="button"
+                    className="dialog-field-add"
+                    aria-label="Remove logo"
+                    title="Remove logo"
+                    onClick={onRemoveLogo}
+                    disabled={disabled}
+                >
+                    <X size={14} aria-hidden="true" />
+                </button>
+            )}
+
             {showDropdown && (
-                <div className="brand-autocomplete-dropdown">
+                // Keep focus in the field, so using the list does not close it.
+                // tabIndex: browsers otherwise make a scrolling list a Tab stop.
+                <div
+                    tabIndex={-1}
+                    className="brand-autocomplete-dropdown"
+                    onMouseDown={(event) => event.preventDefault()}
+                >
                     {isLoading && (
-                        <div
-                            className="brand-autocomplete-message"
-                            role="status"
-                        >
+                        <div className="brand-autocomplete-message" role="status">
                             Searching brands...
                         </div>
                     )}
 
                     {error && (
-                        <div
-                            className="brand-autocomplete-message"
-                            role="status"
-                        >
-                            Brand search is unavailable.
-                            You can enter a custom name.
+                        <div className="brand-autocomplete-message" role="status">
+                            Brand search is unavailable. You can enter a custom name.
                         </div>
                     )}
 
                     {!isLoading && !error && !results.length && (
-                        <div
-                            className="brand-autocomplete-message"
-                            role="status"
-                        >
+                        <div className="brand-autocomplete-message" role="status">
                             No matching brands found.
                         </div>
                     )}
@@ -142,19 +173,8 @@ export default function BrandAutocomplete({
                                 id={`${listId}-${index}`}
                                 role="option"
                                 aria-selected={activeIndex === index}
-                                className={
-                                    `brand-autocomplete-option ${
-                                        activeIndex === index
-                                            ? 'is-active'
-                                            : ''
-                                    }`
-                                }
-                                onMouseEnter={() =>
-                                    setActiveIndex(index)
-                                }
-                                onMouseDown={(event) =>
-                                    event.preventDefault()
-                                }
+                                className={`brand-autocomplete-option ${activeIndex === index ? 'is-active' : ''}`.trim()}
+                                onMouseEnter={() => setActiveIndex(index)}
                                 onClick={() => selectBrand(brand)}
                             >
                                 <img
@@ -162,31 +182,29 @@ export default function BrandAutocomplete({
                                     alt=""
                                     className="brand-autocomplete-logo"
                                     onError={(event) => {
-                                        event.currentTarget.style.visibility =
-                                            'hidden';
+                                        event.currentTarget.style.visibility = 'hidden';
                                     }}
                                 />
 
                                 <div className="brand-autocomplete-info">
-                                    <strong>{brand.name}</strong>
+                                    <strong dir="auto">{brand.name}</strong>
                                     <span>{brand.domain}</span>
                                 </div>
                             </div>
                         ))}
                     </div>
 
+                    {/* The typed text is already the name, so Tab skips this button. */}
                     <button
                         type="button"
+                        tabIndex={-1}
                         className="brand-autocomplete-custom"
-                        onMouseDown={(event) =>
-                            event.preventDefault()
-                        }
                         onClick={closeDropdown}
                     >
                         Use "{value.trim()}" as a custom name
                     </button>
                 </div>
             )}
-        </div>
+        </Field>
     );
 }

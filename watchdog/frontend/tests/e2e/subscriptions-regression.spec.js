@@ -203,7 +203,7 @@ test.describe('WatchDog UI regression', () => {
         }).click();
 
         await expect(dialog.locator('#sub-name')).toHaveValue('Netflix');
-        await expect(dialog.getByText('Selected brand')).toBeVisible();
+        await expect(dialog.getByRole('button', { name: 'Remove logo' })).toBeVisible();
 
         await submitCreate(page, dialog, 'Netflix');
 

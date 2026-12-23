@@ -313,3 +313,16 @@ export const getOfferEndDate = (start, mode, days, end) => {
     const result = new Date(startTime + duration * 86400000);
     return Number.isFinite(result.getTime()) ? result : null;
 };
+
+// Telling an edited name ("Netflix" -> "Netflix Family") from a different one:
+// an edit keeps at least two letters at the start or the end.
+export const isNameReplaced = (previousName, nextName) => {
+    const previous = previousName.trim().toLowerCase();
+    const next = nextName.trim().toLowerCase();
+
+    if (!next) return true;
+    if (!previous) return false;
+
+    return previous.slice(0, 2) !== next.slice(0, 2) &&
+        previous.slice(-2) !== next.slice(-2);
+};
