@@ -7,7 +7,10 @@ export default function Modal({
     title,
     children,
     size = 'md',
-    showPaw = false
+    showPaw = false,
+    className = '',
+    header = null,
+    closeLabel = 'Close'
 }) {
     useEffect(() => {
         if (!isOpen) return;
@@ -37,25 +40,27 @@ export default function Modal({
             }}
         >
             <div
-                className={`modal modal--${size}`}
+                className={`modal modal--${size}${className ? ` ${className}` : ''}`}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}
             >
                 <div className="modal-header">
-                    <div className="modal-title">
-                        {showPaw && (
-                            <span className="modal-paw">
-                                <PawPrint size={16} />
-                            </span>
-                        )}
-                        <h2>{title}</h2>
-                    </div>
+                    {header || (
+                        <div className="modal-title">
+                            {showPaw && (
+                                <span className="modal-paw">
+                                    <PawPrint size={16} />
+                                </span>
+                            )}
+                            <h2>{title}</h2>
+                        </div>
+                    )}
 
                     <button
                         type="button"
                         className="modal-close"
-                        aria-label="Close"
+                        aria-label={closeLabel}
                         onClick={onClose}
                     >
                         <X size={18} />

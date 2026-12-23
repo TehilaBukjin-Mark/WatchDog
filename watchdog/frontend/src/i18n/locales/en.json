@@ -207,5 +207,32 @@
     "week": "week",
     "month": "month",
     "year": "year"
+  },
+  "subscriptionForm": {
+    "edit": "Edit",
+    "new": "New",
+    "subject": "subscription",
+    "service": "Service",
+    "servicePlaceholder": "e.g. Netflix",
+    "price": "Price",
+    "frequency": "Frequency",
+    "firstBilling": "First billing",
+    "invite": "Invite",
+    "addEmail": "Add another email",
+    "installments": "Installments",
+    "specialOffer": "Special offer",
+    "none": "No offer",
+    "freeTrial": "Free trial",
+    "introductoryPrice": "Intro price",
+    "offerStarts": "Offer starts",
+    "offerLength": "Offer length",
+    "durationDays": "Days",
+    "endDate": "End date",
+    "numberOfDays": "Number of days",
+    "daysPlaceholder": "e.g. 30",
+    "offerEnds": "Offer ends",
+    "introPriceCurrency": "Intro price ({{currency}})",
+    "saveChanges": "Save changes",
+    "createSubscription": "Create subscription"
   }
 }

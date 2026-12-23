@@ -1,9 +1,16 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import React, { useEffect, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
 import Error from '../common/Error.jsx';
-import { Input, Select } from '../common/FormControls.jsx';
+import {
+    ChoiceField,
+    DateField,
+    Field,
+    FormDialogTitle,
+    SelectField
+} from '../common/FormDialog.jsx';
 import { isValidEmail } from '../../utils/auth.utils.js';
 import {
     SUBSCRIPTION_CATEGORIES,
@@ -19,20 +26,22 @@ import {
 } from '../../utils/subscriptions.utils.js';
 
 const OFFER_TYPE_OPTIONS = [
-    { value: 'none', label: 'No Offer' },
-    { value: 'freeTrial', label: 'Free Trial' },
-    { value: 'introductoryPrice', label: 'Introductory Price' }
+    { value: 'none', label: 'No offer' },
+    { value: 'freeTrial', label: 'Free trial' },
+    { value: 'introductoryPrice', label: 'Intro price' }
 ];
 
 const OFFER_DURATION_MODE_OPTIONS = [
-    { value: 'durationDays', label: 'Number of Days' },
-    { value: 'endDate', label: 'End Date' }
+    { value: 'durationDays', label: 'Days' },
+    { value: 'endDate', label: 'End date' }
 ];
 
 const CATEGORY_OPTIONS = SUBSCRIPTION_CATEGORIES.map((category) => ({
     value: category,
     label: category
 }));
+
+const CURRENCY_SYMBOLS = { ILS: '₪', USD: '$' };
 
 export default function SubscriptionFormModal({
     isOpen,
@@ -42,7 +51,7 @@ export default function SubscriptionFormModal({
     isSubmitting = false,
     apiError = ''
 }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const isEditMode = Boolean(subscriptionToEdit);
 
     const [name, setName] = useState('');
@@ -63,6 +72,7 @@ export default function SubscriptionFormModal({
 
     // Shared invite emails (Create mode only)
     const [participantEmailsInput, setParticipantEmailsInput] = useState('');
+    const participantsRef = useRef(null);
     const [validationError, setValidationError] = useState('');
 
     useEffect(() => {
@@ -124,6 +134,26 @@ export default function SubscriptionFormModal({
             setParticipantEmailsInput('');
         }
     }, [isOpen, subscriptionToEdit]);
+
+    // Several emails share one field, separated by commas.
+    const handleAddParticipant = () => {
+        const emails = participantEmailsInput.trim().replace(/[\s,;]+$/, '');
+        setParticipantEmailsInput(emails ? `${emails}, ` : '');
+        participantsRef.current?.focus();
+    };
+
+    const handleOfferTypeChange = (nextType) => {
+        setOfferType(nextType);
+
+        if (nextType !== 'none' && !offerStartDate) {
+            const today = new Date();
+            const localToday = new Date(
+                today.getTime() - today.getTimezoneOffset() * 60000
+            ).toISOString().slice(0, 10);
+
+            setOfferStartDate(localToday);
+        }
+    };
 
     const handleFrequencyChange = (nextFrequency) => {
         setFrequency(nextFrequency);
@@ -236,203 +266,229 @@ export default function SubscriptionFormModal({
         await onSubmit(payload);
     };
 
+    const formError = validationError ? t(validationError.key, validationError.params) : apiError;
+
     return (
-        <Modal size="lg" showPaw
+        <Modal
+            size="lg"
+            className="form-dialog"
             isOpen={isOpen}
             onClose={onClose}
             title={isEditMode ? t("subscriptions.editTitle", { name: subscriptionToEdit.name }) : t("subscriptions.addNew")}
-        >
-            {(validationError || apiError) && (
-                <Error message={validationError ? t(validationError.key, validationError.params) : apiError} />
+            closeLabel={t("common.close")}
+            header={(
+                <FormDialogTitle
+                    action={t(isEditMode ? "subscriptionForm.edit" : "subscriptionForm.new")}
+                    subject={t("subscriptionForm.subject")}
+                />
             )}
-
-            <form onSubmit={handleFormSubmit} noValidate>
-                <div className="sub-form-grid">
-                    <Input
+        >
+            <form className="form-dialog-form" onSubmit={handleFormSubmit} noValidate>
+                <Field id="sub-name" label={t("subscriptionForm.service")}>
+                    <input
                         id="sub-name"
-                        label={t("subscriptions.serviceName")}
                         type="text"
-                        placeholder={t("subscriptions.namePlaceholder")}
+                        dir="auto"
+                        placeholder={t("subscriptionForm.servicePlaceholder")}
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         disabled={isSubmitting}
                         required
                     />
+                </Field>
 
-                    <Select
-                        id="sub-category"
-                        label={t("subscriptions.category")}
-                        value={category}
-                        onChange={(e) => setCategory(e.target.value)}
-                        options={CATEGORY_OPTIONS.map(option => ({ ...option, label: t(`categories.${option.value}`, { defaultValue: option.label }) }))}
-                        disabled={isSubmitting}
-                    />
+                <SelectField
+                    id="sub-category"
+                    label={t("subscriptions.category")}
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    options={CATEGORY_OPTIONS.map(option => ({ ...option, label: t(`categories.${option.value}`, { defaultValue: option.label }) }))}
+                    disabled={isSubmitting}
+                />
 
-                    <Input
+                <Field id="sub-price" label={t("subscriptionForm.price")}>
+                    <span className="dialog-field-symbol" aria-hidden="true">
+                        {CURRENCY_SYMBOLS[currency] || currency}
+                    </span>
+                    <input
                         id="sub-price"
-                        label={t("subscriptions.regularPrice")}
-                        type="text" inputMode="decimal"
+                        type="text"
+                        inputMode="decimal"
                         placeholder="0.00"
                         value={price}
                         onChange={(e) => isValidPriceInput(e.target.value) && setPrice(e.target.value)}
                         disabled={isSubmitting}
                         required
                     />
-
-                    <Select
+                    <select
                         id="sub-currency"
-                        label={t("subscriptions.currency")}
+                        className="dialog-inline-select"
+                        aria-label={t("subscriptions.currency")}
                         value={currency}
                         onChange={(e) => setCurrency(e.target.value)}
-                        options={SUBSCRIPTION_CURRENCIES}
                         disabled={isSubmitting}
-                    />
+                    >
+                        {SUBSCRIPTION_CURRENCIES.map((option) => (
+                            <option key={option.value} value={option.value}>
+                                {option.value}
+                            </option>
+                        ))}
+                    </select>
+                </Field>
 
-                    <Select
-                        id="sub-frequency"
-                        label={t("subscriptions.frequency")}
-                        value={frequency}
-                        onChange={(e) => handleFrequencyChange(e.target.value)}
-                        options={SUBSCRIPTION_FREQUENCIES.map(option => ({ ...option, label: t(`frequencies.${option.value}`, { defaultValue: option.label }) }))}
-                        disabled={isSubmitting}
-                    />
+                <SelectField
+                    id="sub-frequency"
+                    label={t("subscriptionForm.frequency")}
+                    value={frequency}
+                    onChange={(e) => handleFrequencyChange(e.target.value)}
+                    options={SUBSCRIPTION_FREQUENCIES.map(option => ({ ...option, label: t(`frequencies.${option.value}`, { defaultValue: option.label }) }))}
+                    disabled={isSubmitting}
+                />
 
-                    <Input
-                        id="sub-billing-date"
-                        label={t("subscriptions.originalBillingDate")}
-                        type="date"
-                        value={originalBillingDate}
-                        onChange={(e) => setOriginalBillingDate(e.target.value)}
-                        disabled={isSubmitting}
-                        required
-                    />
-                </div>
+                <DateField
+                    formatValue={i18n.language === "he" ? formatDate : undefined}
+                    id="sub-billing-date"
+                    className={isEditMode ? 'form-dialog-wide' : ''}
+                    label={t("subscriptionForm.firstBilling")}
+                    value={originalBillingDate}
+                    onChange={(e) => setOriginalBillingDate(e.target.value)}
+                    disabled={isSubmitting}
+                    required
+                />
 
-                {frequency === 'yearly' && (
-                    <div className="sub-form-callout">
-                        <Input
-                            id="sub-installments"
-                            label={t("subscriptions.numberOfInstallments")}
-                            type="number"
-                            min="1"
-                            max="12"
-                            step="1"
-                            value={installmentsCount}
-                            onChange={(e) => setInstallmentsCount(e.target.value)}
+                {!isEditMode && (
+                    <Field id="sub-participants" label={t("subscriptionForm.invite")}>
+                        <input
+                            ref={participantsRef}
+                            id="sub-participants"
+                            type="text"
+                            dir="ltr"
+                            placeholder="friend@email.com"
+                            value={participantEmailsInput}
+                            onChange={(e) => setParticipantEmailsInput(e.target.value)}
                             disabled={isSubmitting}
                         />
-                        <small>
-                            {t("subscriptions.installmentHelp")}
-                        </small>
-                        {isValidPrice(price) &&
-                            Number.isInteger(Number(installmentsCount)) &&
-                            Number(installmentsCount) >= 1 &&
-                            Number(installmentsCount) <= 12 && (
-                                <p>
-                                    <strong>
-                                        {Number(installmentsCount) === 1
-                                            ? t("subscriptions.annualPayment", { amount: formatCurrency(Number(price), currency) })
-                                            : t("subscriptions.monthlyInstallments", { count: Number(installmentsCount), amount: formatCurrency(Number(price) / Number(installmentsCount), currency) })}
-                                    </strong>
-                                </p>
-                            )}
-                    </div>
+                        <button
+                            type="button"
+                            className="dialog-field-add"
+                            aria-label={t("subscriptionForm.addEmail")}
+                            onClick={handleAddParticipant}
+                            disabled={isSubmitting}
+                        >
+                            <Plus size={15} aria-hidden="true" />
+                        </button>
+                    </Field>
                 )}
 
-                <div className="sub-form-section">
-                    <fieldset className="form-control">
-                        <legend>{t("subscriptions.specialOffer")}</legend>
-                        {OFFER_TYPE_OPTIONS.map((option) => (
-                            <label key={option.value} className="sub-radio-option">
-                                <input
-                                    type="radio"
-                                    name="sub-offer-type"
-                                    value={option.value}
-                                    checked={offerType === option.value}
-                                    onChange={(e) => {
-                                        const nextType = e.target.value;
-                                        setOfferType(nextType);
-
-                                        if (nextType !== 'none' && !offerStartDate) {
-                                            const today = new Date();
-                                            const localToday = new Date(
-                                                today.getTime() - today.getTimezoneOffset() * 60000
-                                            ).toISOString().slice(0, 10);
-
-                                            setOfferStartDate(localToday);
-                                        }
-                                    }}
-                                    disabled={isSubmitting}
-                                />
-                                {t(({ none: "subscriptions.offerNone", freeTrial: "subscriptions.offerTrial", introductoryPrice: "subscriptions.offerIntro", durationDays: "subscriptions.numberOfDays", endDate: "subscriptions.endDate" })[option.value], { defaultValue: option.label })}
-                            </label>
-                        ))}
-                    </fieldset>
-
-                    {offerType !== 'none' && (
-                        <div className="sub-form-grid">
-                            <Input
-                                id="sub-offer-start"
-                                label={t("subscriptions.startDate")}
-                                type="date"
-                                value={offerStartDate}
-                                onChange={(e) => setOfferStartDate(e.target.value)}
+                {frequency === 'yearly' && (
+                    <>
+                        <Field id="sub-installments" label={t("subscriptionForm.installments")}>
+                            <input
+                                id="sub-installments"
+                                type="number"
+                                min="1"
+                                max="12"
+                                step="1"
+                                value={installmentsCount}
+                                onChange={(e) => setInstallmentsCount(e.target.value)}
                                 disabled={isSubmitting}
                             />
+                        </Field>
+                        <div className="form-dialog-note">
+                            <small>
+                                {t("subscriptions.installmentHelp")}
+                            </small>
+                            {isValidPrice(price) &&
+                                Number.isInteger(Number(installmentsCount)) &&
+                                Number(installmentsCount) >= 1 &&
+                                Number(installmentsCount) <= 12 && (
+                                    <p>
+                                        <strong>
+                                            {Number(installmentsCount) === 1
+                                                ? t("subscriptions.annualPayment", { amount: formatCurrency(Number(price), currency) })
+                                                : t("subscriptions.monthlyInstallments", { count: Number(installmentsCount), amount: formatCurrency(Number(price) / Number(installmentsCount), currency) })}
+                                        </strong>
+                                    </p>
+                                )}
+                        </div>
+                    </>
+                )}
 
-                            <fieldset className="form-control">
-                                <legend>{t("subscriptions.offerDuration")}</legend>
-                                {OFFER_DURATION_MODE_OPTIONS.map((option) => (
-                                    <label key={option.value} className="sub-radio-option">
-                                        <input
-                                            type="radio"
-                                            name="sub-offer-duration-mode"
-                                            value={option.value}
-                                            checked={offerDurationMode === option.value}
-                                            onChange={(e) => setOfferDurationMode(e.target.value)}
-                                            disabled={isSubmitting}
-                                        />
-                                        {t(({ none: "subscriptions.offerNone", freeTrial: "subscriptions.offerTrial", introductoryPrice: "subscriptions.offerIntro", durationDays: "subscriptions.numberOfDays", endDate: "subscriptions.endDate" })[option.value], { defaultValue: option.label })}
-                                    </label>
-                                ))}
-                            </fieldset>
+                <ChoiceField
+                    label={t("subscriptionForm.specialOffer")}
+                    name="sub-offer-type"
+                    options={OFFER_TYPE_OPTIONS.map(option => ({ ...option, label: t(`subscriptionForm.${option.value}`) }))}
+                    value={offerType}
+                    onChange={handleOfferTypeChange}
+                    disabled={isSubmitting}
+                />
 
-                            {offerDurationMode === 'durationDays' ? (
-                                <Input
+                {offerType !== 'none' && (
+                    <>
+                        <DateField
+                            formatValue={i18n.language === "he" ? formatDate : undefined}
+                            id="sub-offer-start"
+                            label={t("subscriptionForm.offerStarts")}
+                            value={offerStartDate}
+                            onChange={(e) => setOfferStartDate(e.target.value)}
+                            disabled={isSubmitting}
+                        />
+
+                        <ChoiceField
+                            className="dialog-choices--compact"
+                            label={t("subscriptionForm.offerLength")}
+                            name="sub-offer-duration-mode"
+                            options={OFFER_DURATION_MODE_OPTIONS.map(option => ({ ...option, label: t(`subscriptionForm.${option.value}`) }))}
+                            value={offerDurationMode}
+                            onChange={setOfferDurationMode}
+                            disabled={isSubmitting}
+                        />
+
+                        {offerDurationMode === 'durationDays' ? (
+                            <Field id="sub-offer-days" label={t("subscriptionForm.numberOfDays")}>
+                                <input
                                     id="sub-offer-days"
-                                    label={t("subscriptions.numberOfDays")}
                                     type="number"
                                     min="1"
                                     step="1"
+                                    placeholder={t("subscriptionForm.daysPlaceholder")}
                                     value={offerDurationDays}
                                     onChange={(e) => setOfferDurationDays(e.target.value)}
                                     disabled={isSubmitting}
                                 />
-                            ) : (
-                                <Input
-                                    id="sub-offer-end"
-                                    label={t("subscriptions.offerEndDate")}
-                                    type="date"
-                                    value={offerEndDate}
-                                    onChange={(e) => setOfferEndDate(e.target.value)}
-                                    disabled={isSubmitting}
-                                />
-                            )}
+                            </Field>
+                        ) : (
+                            <DateField
+                                formatValue={i18n.language === "he" ? formatDate : undefined}
+                                id="sub-offer-end"
+                                label={t("subscriptionForm.offerEnds")}
+                                value={offerEndDate}
+                                onChange={(e) => setOfferEndDate(e.target.value)}
+                                disabled={isSubmitting}
+                            />
+                        )}
 
-                            {offerType === 'introductoryPrice' && (
-                                <Input
+                        {offerType === 'introductoryPrice' && (
+                            <Field
+                                id="sub-offer-price"
+                                label={t("subscriptionForm.introPriceCurrency", { currency })}
+                            >
+                                <span className="dialog-field-symbol" aria-hidden="true">
+                                    {CURRENCY_SYMBOLS[currency] || currency}
+                                </span>
+                                <input
                                     id="sub-offer-price"
-                                    label={t("subscriptions.introPriceCurrency", { currency })}
-                                    type="text" inputMode="decimal"
+                                    type="text"
+                                    inputMode="decimal"
                                     placeholder="0.00"
                                     value={offerPrice}
                                     onChange={(e) => isValidPriceInput(e.target.value) && setOfferPrice(e.target.value)}
                                     disabled={isSubmitting}
                                 />
-                            )}
-                        </div>
-                    )}
-                </div>
+                            </Field>
+                        )}
+                    </>
+                )}
 
                 {offerType !== 'none' &&
                     isValidPrice(price) &&
@@ -447,7 +503,7 @@ export default function SubscriptionFormModal({
                         (Number.isInteger(Number(installmentsCount)) &&
                          Number(installmentsCount) >= 1 &&
                          Number(installmentsCount) <= 12)) && (
-                    <div className="sub-form-callout">
+                    <div className="form-dialog-note form-dialog-wide">
                         <strong>{t("subscriptions.offerSummary")}</strong>
                         <p>
                             {t("subscriptions.offerPrice")} {offerType === 'freeTrial'
@@ -477,17 +533,17 @@ export default function SubscriptionFormModal({
                                         (Number.isInteger(Number(installmentsCount)) &&
                                             Number(installmentsCount) >= 1 &&
                                             Number(installmentsCount) <= 12))
-                                    ? `${formatCurrency(
+                                    ? t("subscriptions.amountOnDate", { amount: formatCurrency(
                                         Number(price) / (frequency === 'yearly'
                                             ? Number(installmentsCount)
                                             : 1),
                                         currency
-                                    )} on ${formatDate(getOfferEndDate(
+                                    ), date: formatDate(getOfferEndDate(
                                         offerStartDate || originalBillingDate,
                                         offerDurationMode,
                                         offerDurationDays,
                                         offerEndDate
-                                    ))}`
+                                    )) })
                                     : t("subscriptions.notAvailable")}
                             </p>
                         )}
@@ -499,21 +555,9 @@ export default function SubscriptionFormModal({
                     </div>
                 )}
 
-                {!isEditMode && (
-                    <div className="sub-form-section">
-                        <Input
-                            id="sub-participants"
-                            label={t("subscriptions.invitePeople")}
-                            type="text"
-                            placeholder="friend@example.com, another@example.com"
-                            value={participantEmailsInput}
-                            onChange={(e) => setParticipantEmailsInput(e.target.value)}
-                            disabled={isSubmitting}
-                        />
-                    </div>
-                )}
+                {formError && <Error message={formError} />}
 
-                <div className="sub-form-actions">
+                <div className="form-dialog-actions">
                     <Button
                         type="button"
                         variant="secondary"
@@ -522,12 +566,19 @@ export default function SubscriptionFormModal({
                     >
                         {t("common.cancel")}
                     </Button>
-                    <Button type="submit" disabled={isSubmitting}>
+                    <Button
+                        type="submit"
+                        className="form-dialog-submit"
+                        disabled={isSubmitting}
+                        aria-label={isSubmitting
+                            ? undefined
+                            : isEditMode ? t("subscriptions.saveChanges") : t("subscriptions.createSubscription")}
+                    >
                         {isSubmitting
                             ? t("subscriptions.saving")
                             : isEditMode
-                            ? t("subscriptions.saveChanges")
-                            : t("subscriptions.createSubscription")}
+                            ? t("subscriptionForm.saveChanges")
+                            : t("subscriptionForm.createSubscription")}
                     </Button>
                 </div>
             </form>

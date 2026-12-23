@@ -208,5 +208,32 @@
     "week": "שבוע",
     "month": "חודש",
     "year": "שנה"
+  },
+  "subscriptionForm": {
+    "edit": "עריכת",
+    "new": "הוספת",
+    "subject": "מנוי",
+    "service": "שם השירות",
+    "servicePlaceholder": "לדוגמה: Netflix",
+    "price": "מחיר",
+    "frequency": "תדירות חיוב",
+    "firstBilling": "חיוב ראשון",
+    "invite": "הזמנת משתתפים",
+    "addEmail": "הוספת כתובת דוא״ל",
+    "installments": "תשלומים",
+    "specialOffer": "מבצע מיוחד",
+    "none": "ללא מבצע",
+    "freeTrial": "ניסיון חינם",
+    "introductoryPrice": "מחיר היכרות",
+    "offerStarts": "תחילת המבצע",
+    "offerLength": "משך המבצע",
+    "durationDays": "ימים",
+    "endDate": "תאריך סיום",
+    "numberOfDays": "מספר ימים",
+    "daysPlaceholder": "לדוגמה: 30",
+    "offerEnds": "סיום המבצע",
+    "introPriceCurrency": "מחיר היכרות ({{currency}})",
+    "saveChanges": "שמירת שינויים",
+    "createSubscription": "יצירת מנוי"
   }
 }
