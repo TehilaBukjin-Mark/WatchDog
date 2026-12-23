@@ -1,15 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-    X,
-    Upload,
-    Trash2,
-    FileText,
-    Image as ImageIcon,
-    ShieldCheck,
-    Calendar,
-    AlertCircle,
-} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Plus, Trash2, X } from 'lucide-react';
 import Button from '../common/Button';
+import {
+    ChoiceField,
+    DateField,
+    Field,
+    FormDialogTitle,
+} from '../common/FormDialog.jsx';
 import {
     MAX_PRODUCT_DOCUMENTS,
     MAX_FILE_SIZE_MB,
@@ -18,11 +15,16 @@ import {
 } from '../../constants/product.constants';
 import {
     calculateWarrantyEndDateFromDuration,
-    formatDate,
+    formatShortMonthDate,
     toDateInputValue,
     validateSingleDocumentFile,
     formatFileSize,
 } from '../../utils/products.utils';
+
+const WARRANTY_MODE_OPTIONS = [
+    { value: 'duration', label: 'By length' },
+    { value: 'endDate', label: 'By end date' },
+];
 
 function buildInitialForm(product) {
     if (!product) {
@@ -59,7 +61,6 @@ export default function ProductFormModal({
     submitting = false,
 }) {
     const isEditMode = Boolean(initialProduct);
-    const fileInputRef = useRef(null);
 
     const [form, setForm] = useState(() => buildInitialForm(initialProduct));
     const [attachments, setAttachments] = useState([]);
@@ -83,7 +84,7 @@ export default function ProductFormModal({
             form.warrantyDurationValue,
             form.warrantyDurationUnit
         );
-        return end ? formatDate(end.toISOString()) : null;
+        return end ? formatShortMonthDate(end.toISOString()) : null;
     }, [form.warrantyMode, form.purchaseDate, form.warrantyDurationValue, form.warrantyDurationUnit]);
 
     if (!isOpen) return null;
@@ -214,234 +215,135 @@ export default function ProductFormModal({
     };
 
     return (
-        <div
-            className="wd-form-overlay"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="product-modal-title"
-        >
-            <div className="wd-form-modal">
-                {/* Header */}
-                <div className="wd-form-header">
-                    <div className="wd-form-inline">
-                        <div className="wd-form-icon">
-                            <ShieldCheck className="h-5 w-5" />
-                        </div>
-                        <div>
-                            <h2 id="product-modal-title" className="text-lg font-bold text-slate-900">
-                                {isEditMode ? 'Edit Product & Warranty' : 'Add Product & Warranty'}
-                            </h2>
-                            <p className="text-xs text-slate-500">
-                                {isEditMode
-                                    ? 'Update product details and warranty dates. Manage documents from the product details screen.'
-                                    : 'Keep purchase details, warranties, and receipts in one secure place.'}
-                            </p>
-                        </div>
-                    </div>
+        <div className="modal-overlay">
+            <div
+                className="modal form-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-label={isEditMode ? 'Edit Product & Warranty' : 'Add Product & Warranty'}
+            >
+                <div className="modal-header">
+                    <FormDialogTitle
+                        action={isEditMode ? 'Edit' : 'New'}
+                        subject="product"
+                    />
                     <button
                         type="button"
+                        className="modal-close"
                         onClick={onClose}
                         disabled={submitting}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
                         aria-label="Close"
                     >
-                        <X className="h-5 w-5" />
+                        <X size={18} />
                     </button>
                 </div>
 
-                {/* Form */}
-                <form noValidate onSubmit={handleSubmit} className="wd-form-body">
-                    <div className="wd-form-grid">
-                        {/* Name */}
-                        <div className="wd-form-full">
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Product Name <span className="text-red-500">*</span>
-                            </label>
+                <div className="modal-content">
+                    <form noValidate onSubmit={handleSubmit} className="form-dialog-form">
+                        <Field id="product-name" label="Product" error={fieldErrors.name}>
                             <input
+                                id="product-name"
                                 type="text"
+                                dir="auto"
                                 value={form.name}
                                 onChange={(e) => handleChange('name', e.target.value)}
-                                placeholder='e.g. MacBook Pro 14", Bosch washing machine'
-                                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all ${
-                                    fieldErrors.name
-                                        ? 'border-red-300 bg-red-50/30 focus:border-red-500'
-                                        : 'border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15'
-                                }`}
+                                placeholder="e.g. MacBook Pro"
+                                aria-invalid={fieldErrors.name ? true : undefined}
+                                aria-describedby={fieldErrors.name ? 'product-name-error' : undefined}
+                                required
                             />
-                            {fieldErrors.name && (
-                                <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p>
-                            )}
-                        </div>
+                        </Field>
 
-                        {/* Purchase Date */}
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Purchase Date <span className="text-red-500">*</span>
-                            </label>
+                        <Field id="product-store" label="Store">
                             <input
-                                type="date"
-                                value={form.purchaseDate}
-                                max={new Date().toISOString().slice(0, 10)}
-                                onChange={(e) => handleChange('purchaseDate', e.target.value)}
-                                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all ${
-                                    fieldErrors.purchaseDate
-                                        ? 'border-red-300 bg-red-50/30 focus:border-red-500'
-                                        : 'border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15'
-                                }`}
-                            />
-                            {fieldErrors.purchaseDate && (
-                                <p className="mt-1 text-xs text-red-600">{fieldErrors.purchaseDate}</p>
-                            )}
-                        </div>
-
-                        {/* Store Name */}
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Store / Supplier (Optional)
-                            </label>
-                            <input
+                                id="product-store"
                                 type="text"
+                                dir="auto"
                                 value={form.storeName}
                                 onChange={(e) => handleChange('storeName', e.target.value)}
-                                placeholder="e.g. KSP, iDigital, Bug"
-                                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                                placeholder="Optional"
                             />
-                        </div>
-                    </div>
+                        </Field>
 
-                    {/* Warranty Section */}
-                    <div className="wd-warranty-section">
-                        <div className="wd-form-between">
-                            <span className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
-                                <Calendar className="h-4 w-4 text-blue-600" />
-                                Warranty Period <span className="text-red-500">*</span>
-                            </span>
-
-                            <div className="wd-warranty-tabs">
-                                <button
-                                    type="button"
-                                    onClick={() => handleChange('warrantyMode', 'duration')}
-                                    className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                                        form.warrantyMode === 'duration'
-                                            ? 'bg-blue-600 text-white'
-                                            : 'text-slate-600 hover:text-slate-900'
-                                    }`}
-                                >
-                                    By Duration
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => handleChange('warrantyMode', 'endDate')}
-                                    className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                                        form.warrantyMode === 'endDate'
-                                            ? 'bg-blue-600 text-white'
-                                            : 'text-slate-600 hover:text-slate-900'
-                                    }`}
-                                >
-                                    Exact Expiration Date
-                                </button>
-                            </div>
-                        </div>
+                        <DateField
+                            id="product-purchase-date"
+                            label="Purchased"
+                            value={form.purchaseDate}
+                            max={new Date().toISOString().slice(0, 10)}
+                            onChange={(e) => handleChange('purchaseDate', e.target.value)}
+                            error={fieldErrors.purchaseDate}
+                            required
+                        />
 
                         {form.warrantyMode === 'duration' ? (
-                            <div className="space-y-2">
-                                <div className="wd-form-grid">
-                                    <div>
-                                        <label className="block text-xs font-medium text-slate-600 mb-1">
-                                            Warranty Duration
-                                        </label>
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            step="1"
-                                            value={form.warrantyDurationValue}
-                                            onChange={(e) =>
-                                                handleChange('warrantyDurationValue', e.target.value)
-                                            }
-                                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-medium text-slate-600 mb-1">
-                                            Time Unit
-                                        </label>
-                                        <select
-                                            value={form.warrantyDurationUnit}
-                                            onChange={(e) =>
-                                                handleChange('warrantyDurationUnit', e.target.value)
-                                            }
-                                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
-                                        >
-                                            {WARRANTY_DURATION_UNITS.map((u) => (
-                                                <option key={u.value} value={u.value}>
-                                                    {u.label}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                </div>
-                                {fieldErrors.warrantyDurationValue && (
-                                    <p className="text-xs text-red-600">
-                                        {fieldErrors.warrantyDurationValue}
-                                    </p>
-                                )}
-                                {calculatedPreviewDate && (
-                                    <p className="text-xs text-slate-600">
-                                        Calculated Expiration Date:{' '}
-                                        <span className="font-semibold text-slate-900">
-                                            {calculatedPreviewDate}
-                                        </span>
-                                    </p>
-                                )}
-                            </div>
-                        ) : (
-                            <div>
-                                <label className="block text-xs font-medium text-slate-600 mb-1">
-                                    Warranty Expiration Date
-                                </label>
+                            <Field
+                                id="product-warranty-duration"
+                                label="Warranty length"
+                                error={fieldErrors.warrantyDurationValue}
+                            >
                                 <input
-                                    type="date"
-                                    value={form.warrantyEndDate}
-                                    min={form.purchaseDate || undefined}
-                                    onChange={(e) => handleChange('warrantyEndDate', e.target.value)}
-                                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
+                                    id="product-warranty-duration"
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    value={form.warrantyDurationValue}
+                                    onChange={(e) =>
+                                        handleChange('warrantyDurationValue', e.target.value)
+                                    }
+                                    aria-invalid={fieldErrors.warrantyDurationValue ? true : undefined}
+                                    aria-describedby={
+                                        fieldErrors.warrantyDurationValue
+                                            ? 'product-warranty-duration-error'
+                                            : undefined
+                                    }
+                                    required
                                 />
-                                {fieldErrors.warrantyEndDate && (
-                                    <p className="mt-1 text-xs text-red-600">
-                                        {fieldErrors.warrantyEndDate}
-                                    </p>
-                                )}
-                            </div>
+                                <select
+                                    className="dialog-inline-select dialog-inline-select--unit"
+                                    aria-label="Warranty length unit"
+                                    value={form.warrantyDurationUnit}
+                                    onChange={(e) =>
+                                        handleChange('warrantyDurationUnit', e.target.value)
+                                    }
+                                >
+                                    {WARRANTY_DURATION_UNITS.map((u) => (
+                                        <option key={u.value} value={u.value}>
+                                            {u.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
+                        ) : (
+                            <DateField
+                                id="product-warranty-end"
+                                label="Warranty ends"
+                                value={form.warrantyEndDate}
+                                min={form.purchaseDate || undefined}
+                                onChange={(e) => handleChange('warrantyEndDate', e.target.value)}
+                                error={fieldErrors.warrantyEndDate}
+                                required
+                            />
                         )}
-                    </div>
 
-                    {/* Notes */}
-                    <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">
-                            Notes / Serial Number (Optional)
-                        </label>
-                        <textarea
-                            rows={2}
-                            value={form.notes}
-                            onChange={(e) => handleChange('notes', e.target.value)}
-                            placeholder="e.g. serial number, importer details, warranty conditions..."
-                            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
-                        />
-                    </div>
+                        <Field
+                            id="product-notes"
+                            label="Notes"
+                            className={isEditMode ? 'form-dialog-wide' : ''}
+                        >
+                            <textarea
+                                id="product-notes"
+                                rows={1}
+                                dir="auto"
+                                value={form.notes}
+                                onChange={(e) => handleChange('notes', e.target.value)}
+                                placeholder="e.g. serial number"
+                            />
+                        </Field>
 
-                    {/* Attachments (Create Mode) */}
-                    {!isEditMode && (
-                        <div className="space-y-3">
-                            <div className="wd-form-between">
-                                <label className="block text-sm font-medium text-slate-700">
-                                    Documents & Images (up to {MAX_PRODUCT_DOCUMENTS} files, {MAX_FILE_SIZE_MB}MB each)
-                                </label>
-                                <span className="text-xs text-slate-400">
-                                    {attachments.length}/{MAX_PRODUCT_DOCUMENTS}
-                                </span>
-                            </div>
-
-                            <div
+                        {!isEditMode && (
+                            <label
+                                className={`dialog-field form-dialog-upload ${isDragging ? 'is-dragging' : ''}`.trim()}
+                                title={`PDF, JPG, PNG or WEBP. Up to ${MAX_PRODUCT_DOCUMENTS} files, ${MAX_FILE_SIZE_MB}MB each.`}
                                 onDragOver={(e) => {
                                     e.preventDefault();
                                     setIsDragging(true);
@@ -452,127 +354,103 @@ export default function ProductFormModal({
                                     setIsDragging(false);
                                     handleAddFiles(e.dataTransfer.files);
                                 }}
-                                onClick={() => fileInputRef.current?.click()}
-                                className={`wd-upload-zone ${
-                                    isDragging
-                                        ? 'border-blue-500 bg-blue-50/60'
-                                        : 'border-slate-200 hover:border-blue-400 hover:bg-slate-50/70'
-                                }`}
                             >
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    multiple
-                                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                                    onChange={(e) => {
-                                        handleAddFiles(e.target.files);
-                                        e.target.value = '';
-                                    }}
-                                    className="hidden"
-                                />
-                                <Upload className="mx-auto h-7 w-7 text-blue-500 mb-2" />
-                                <p className="text-sm font-medium text-slate-700">
-                                    Click to select files or drag them here
-                                </p>
-                                <p className="mt-1 text-xs text-slate-400">
-                                    Receipts, warranty certificates, or product images (PDF, JPG, PNG, WEBP)
-                                </p>
-                            </div>
+                                <span className="dialog-field-label">Receipts</span>
+                                <span className="dialog-field-box">
+                                    <input
+                                        type="file"
+                                        multiple
+                                        accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                                        onChange={(e) => {
+                                            handleAddFiles(e.target.files);
+                                            e.target.value = '';
+                                        }}
+                                    />
+                                    <span className="form-dialog-upload-text">
+                                        {attachments.length > 0
+                                            ? `${attachments.length} of ${MAX_PRODUCT_DOCUMENTS} added`
+                                            : 'PDF or image'}
+                                    </span>
+                                    <span className="dialog-field-add" aria-hidden="true">
+                                        <Plus size={15} />
+                                    </span>
+                                </span>
+                            </label>
+                        )}
 
-                            {fileError && (
-                                <div className="wd-file-error">
-                                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                                    <span>{fileError}</span>
-                                </div>
-                            )}
+                        {fileError && (
+                            <p className="dialog-field-error form-dialog-wide" role="alert">{fileError}</p>
+                        )}
 
-                            {attachments.length > 0 && (
-                                <ul className="space-y-2">
-                                    {attachments.map((item) => {
-                                        const isImage = item.file.type.startsWith('image/');
-                                        return (
-                                            <li
-                                                key={item.id}
-                                                className="wd-attachment-row"
+                        {attachments.length > 0 && (
+                            <ul className="form-dialog-files form-dialog-wide">
+                                {attachments.map((item) => {
+                                    const isImage = item.file.type.startsWith('image/');
+                                    return (
+                                        <li key={item.id} className="form-dialog-file">
+                                            <span className="form-dialog-file-name" dir="auto">
+                                                {item.file.name}
+                                            </span>
+                                            <small>{formatFileSize(item.file.size)}</small>
+                                            <select
+                                                value={item.type}
+                                                onChange={(e) =>
+                                                    handleAttachmentTypeChange(item.id, e.target.value)
+                                                }
+                                                aria-label={`File type for ${item.file.name}`}
                                             >
-                                                <div className="wd-attachment-info">
-                                                    {isImage ? (
-                                                        <ImageIcon className="h-4 w-4 shrink-0 text-blue-600" />
-                                                    ) : (
-                                                        <FileText className="h-4 w-4 shrink-0 text-amber-600" />
-                                                    )}
-                                                    <div className="min-w-0">
-                                                        <p className="truncate text-sm font-medium text-slate-800">
-                                                            {item.file.name}
-                                                        </p>
-                                                        <p className="text-xs text-slate-400">
-                                                            {formatFileSize(item.file.size)}
-                                                        </p>
-                                                    </div>
-                                                </div>
-
-                                                <div className="wd-form-inline">
-                                                    <select
-                                                        value={item.type}
-                                                        onChange={(e) =>
-                                                            handleAttachmentTypeChange(
-                                                                item.id,
-                                                                e.target.value
-                                                            )
-                                                        }
-                                                        aria-label={`File type for ${item.file.name}`}
-                                                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
+                                                {DOCUMENT_TYPE_OPTIONS.map((opt) => (
+                                                    <option
+                                                        key={opt.value}
+                                                        value={opt.value}
+                                                        disabled={opt.value === 'ProductImage' && !isImage}
                                                     >
-                                                        {DOCUMENT_TYPE_OPTIONS.map((opt) => (
-                                                            <option
-                                                                key={opt.value}
-                                                                value={opt.value}
-                                                                disabled={
-                                                                    opt.value === 'ProductImage' &&
-                                                                    !isImage
-                                                                }
-                                                            >
-                                                                {opt.label}
-                                                            </option>
-                                                        ))}
-                                                    </select>
+                                                        {opt.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRemoveAttachment(item.id)}
+                                                aria-label={`Remove ${item.file.name}`}
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
 
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleRemoveAttachment(item.id)}
-                                                        className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"
-                                                        aria-label={`Remove ${item.file.name}`}
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </button>
-                                                </div>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            )}
+                        <ChoiceField
+                            label={calculatedPreviewDate
+                                ? `Warranty · until ${calculatedPreviewDate}`
+                                : 'Warranty'}
+                            name="product-warranty-mode"
+                            options={WARRANTY_MODE_OPTIONS}
+                            value={form.warrantyMode}
+                            onChange={(value) => handleChange('warrantyMode', value)}
+                        />
+
+                        <div className="form-dialog-actions">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={onClose}
+                                disabled={submitting}
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit" className="form-dialog-submit" disabled={submitting}>
+                                {submitting
+                                    ? 'Saving...'
+                                    : isEditMode
+                                    ? 'Save changes'
+                                    : 'Create product'}
+                            </Button>
                         </div>
-                    )}
-
-                    {/* Footer Actions */}
-                    <div className="wd-form-footer">
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={onClose}
-                            disabled={submitting}
-                        >
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={submitting}>
-                            {submitting
-                                ? 'Saving...'
-                                : isEditMode
-                                ? 'Save Changes'
-                                : 'Add Product'}
-                        </Button>
-                    </div>
-                </form>
+                    </form>
+                </div>
             </div>
         </div>
     );
