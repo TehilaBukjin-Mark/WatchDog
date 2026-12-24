@@ -27,6 +27,19 @@ const authController = {
     });
   }),
 
+  googleLogin: asyncHandler(async (req, res) => {
+    const { credential } = req.body;
+    const language = requestLanguage(req);
+    const result = await authService.googleLogin({ credential, preferredLanguage: language });
+
+    return res.status(200).json({
+      success: true,
+      message: translateMessage('Google authentication successful', language),
+      data: result,
+      meta: {},
+    });
+  }),
+
   forgotPassword: asyncHandler(async (req, res) => {
     const { email } = req.body;
     const result = await authService.forgotPassword({ email });

@@ -6,11 +6,10 @@ const {
     computeInitialNextBillingDate,
     getRegularBillingAnchor,
     getActiveBillingTerms,
+    getSubscriptionChargeOnDate,
+    usesDerivedChargeSchedule,
+    getScheduledChargeAmounts,
 } = require('../modules/subscriptions/subscription.service');
-const {
-    buildNormalizedParticipantsWithSplit,
-} = require('../modules/shared-subscriptions/shared-subscription.service');
-const { roundAmount } = require('../utils/currency');
 const notificationService = require('../modules/notifications/notification.service');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -236,34 +235,25 @@ async function processBillingRollover(now = new Date()) {
 const formatAmount = (currency, amount) =>
     `${currency} ${Number(amount).toFixed(2)}`;
 
-const buildBillingAlertContent = (subscription, userId, billingDate) => {
+const buildBillingAlertContent = (subscription, userId, billingDate, terms) => {
     const billingDateLabel = formatUtcDateKey(billingDate)
         .split('-')
         .reverse()
         .join('/');
-    const terms = getActiveBillingTerms(subscription, billingDate);
     const ownerId = extractIdString(subscription.ownerUserId);
-    const participants = Array.isArray(subscription.participants)
-        ? subscription.participants
-        : [];
-    const isShared = participants.some(
-        (participant) => extractIdString(participant.userId) !== ownerId
+    const { isShared, amount, totalAmount } = getScheduledChargeAmounts(
+        subscription, terms, userId
     );
 
     if (!isShared) {
         return {
             title: 'Upcoming subscription billing',
-            message: `${subscription.name} will be billed tomorrow (${billingDateLabel}): ${formatAmount(terms.currency, terms.price)}`,
+            message: `${subscription.name} will be billed tomorrow (${billingDateLabel}): ${formatAmount(terms.currency, totalAmount)}`,
         };
     }
 
-    const totalActivePrice = roundAmount(terms.price);
-    const recipientEntry = buildNormalizedParticipantsWithSplit(
-        subscription,
-        totalActivePrice
-    ).find((participant) => participant.userId === userId);
-    const total = formatAmount(terms.currency, totalActivePrice);
-    const share = formatAmount(terms.currency, recipientEntry?.shareAmount ?? 0);
+    const total = formatAmount(terms.currency, totalAmount);
+    const share = formatAmount(terms.currency, amount);
 
     if (userId === ownerId) {
         return {
@@ -283,22 +273,44 @@ async function dispatchSubscriptionBillingAlerts(now, dateKey) {
     const subscriptions =
         await subscriptionRepository.findSubscriptionsBillingBetween(
             startDate,
-            endDate
+            endDate,
+            { includeDerivedSchedules: true }
         );
 
     let sentCount = 0;
 
     for (const subscription of subscriptions) {
         const subId = extractIdString(subscription._id);
-        const recipients = getEligibleSubscriptionRecipients(subscription);
-        const billingDate = new Date(subscription.nextBillingDate);
+        // Ordinary plans still use the persisted renewal date. For derived
+        // schedules, check tomorrow itself, including months with no payment.
+        if (!['Active', 'Introductory'].includes(subscription.status)) continue;
+        const billingDate = usesDerivedChargeSchedule(subscription)
+            ? startDate
+            : new Date(subscription.nextBillingDate);
 
+        if (!Number.isFinite(billingDate.getTime()) ||
+            billingDate < startDate || billingDate > endDate) continue;
+
+        let terms;
+        try {
+            terms = getSubscriptionChargeOnDate(subscription, billingDate);
+        } catch (error) {
+            console.error(
+                `[Scheduler] Failed to calculate charge for sub ${subId}:`,
+                error.message
+            );
+            continue;
+        }
+        if (!terms) continue;
+
+        const recipients = getEligibleSubscriptionRecipients(subscription);
         for (const userId of recipients) {
             try {
                 const { title, message } = buildBillingAlertContent(
                     subscription,
                     userId,
-                    billingDate
+                    billingDate,
+                    terms
                 );
                 const created = await notificationService.dispatchNotification({
                     userId,

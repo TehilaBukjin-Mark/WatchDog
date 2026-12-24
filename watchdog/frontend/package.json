@@ -16,6 +16,7 @@
         "test:e2e:report": "playwright show-report"
     },
     "dependencies": {
+        "@react-oauth/google": "^0.13.5",
         "axios": "^1.7.9",
         "i18next": "^27.2.16",
         "lucide-react": "^0.469.0",

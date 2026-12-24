@@ -117,6 +117,12 @@ export const getNextChargeDate = (sub) => {
         return null;
     }
 
+    if (Object.hasOwn(sub, 'nextCharge')) {
+        return getValidTimestamp(sub.nextCharge?.date) !== null
+            ? sub.nextCharge.date
+            : null;
+    }
+
     if (getValidTimestamp(sub.nextInstallmentDate) !== null) {
         return sub.nextInstallmentDate;
     }
@@ -127,9 +133,15 @@ export const getNextChargeDate = (sub) => {
 };
 
 export const getNextChargeAmount = (sub) => {
-    if (sub.status === 'Canceled' || sub.status === 'Trial') {
-        return 0;
+    if (sub.status === 'Canceled') return 0;
+
+    if (Object.hasOwn(sub, 'nextCharge')) {
+        const amount = Number(sub.nextCharge?.amount);
+        return Number.isFinite(amount) && amount > 0 ? amount : 0;
     }
+
+    // Compatibility with fixtures and older API responses.
+    if (sub.status === 'Trial') return 0;
 
     const amount = Number(
         sub.isShared ? sub.personalShare : sub.totalActivePrice
@@ -153,6 +165,21 @@ export const getNextChargeAmount = (sub) => {
 
     return amount;
 };
+
+export const getNextChargeCurrency = (sub) =>
+    sub.nextCharge?.currency || sub.offer?.currency || sub.currency;
+
+export const getNextChargeTotalAmount = (sub) =>
+    sub.nextCharge?.totalAmount ?? (
+        sub.frequency === 'yearly' && !sub.offer && sub.installmentsCount > 1
+            ? Number(sub.totalActivePrice) / sub.installmentsCount
+            : sub.totalActivePrice
+    );
+
+export const getNextChargeFrequency = (sub) =>
+    sub.nextCharge?.installmentsCount > 1
+        ? 'monthly'
+        : sub.nextCharge?.frequency || sub.offer?.frequency || sub.frequency;
 
 export const filterAndSortSubscriptions = (
     subscriptions,

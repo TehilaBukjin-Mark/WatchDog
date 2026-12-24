@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import AuthLayout from '../../components/auth/AuthLayout.jsx';
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Button from '../../components/common/Button.jsx';
 import { Input } from '../../components/common/FormControls.jsx';
@@ -11,7 +11,7 @@ import { getApiErrorMessage, isValidEmail, getSafeRedirectPath } from '../../uti
 
 export default function LoginPage() {
     const { t } = useTranslation();
-    const { login } = useAuth();
+    const { login, googleLogin } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -22,8 +22,43 @@ export default function LoginPage() {
 
     const redirectTo = getSafeRedirectPath(location.state?.from);
 
+    const submissionLock = useRef(false);
+
+    const handleGoogleSuccess = async (response) => {
+        if (submissionLock.current) return;
+
+        setErrorMessage('');
+
+        if (!response?.credential) {
+            setErrorMessage('Google authentication failed. Please try again.');
+            return;
+        }
+
+        submissionLock.current = true;
+        setIsSubmitting(true);
+
+        try {
+            await googleLogin(response.credential);
+            navigate(redirectTo, { replace: true });
+        } catch (err) {
+            setErrorMessage(
+                getApiErrorMessage(err, 'Google authentication failed. Please try again.', { INVALID_GOOGLE_CREDENTIAL: t('messages.googleFailure') })
+            );
+        } finally {
+            submissionLock.current = false;
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleGoogleError = () => {
+        if (!submissionLock.current) {
+            setErrorMessage('Google authentication failed. Please try again.');
+        }
+    };
+
     const handleSubmit = async (event) => {
         event.preventDefault();
+        if (submissionLock.current) return;
         setErrorMessage('');
 
         // initial client-side validation before sending request
@@ -36,6 +71,7 @@ export default function LoginPage() {
             return;
         }
 
+        submissionLock.current = true;
         setIsSubmitting(true);
         try {
             await login({
@@ -47,16 +83,22 @@ export default function LoginPage() {
         } catch (err) {
             setErrorMessage(getApiErrorMessage(err, 'Login failed. Please check your credentials.'));
         } finally {
+            submissionLock.current = false;
             setIsSubmitting(false);
         }
     };
 
     return (
-        <AuthLayout mode="login">
+        <AuthLayout
+            mode="login"
+            onGoogleSuccess={handleGoogleSuccess}
+            onGoogleError={handleGoogleError}
+            isSubmitting={isSubmitting}
+        >
 
 
                 {errorMessage && <Error message={errorMessage} />}
-                {isSubmitting && <Loading message="Signing in..." />}
+                {isSubmitting && <Loading message={t("auth.signingIn")} />}
 
                 <form className="auth-form" onSubmit={handleSubmit} noValidate>
                     <Input

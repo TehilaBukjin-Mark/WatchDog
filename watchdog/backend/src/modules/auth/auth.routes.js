@@ -57,6 +57,17 @@ const loginValidation = [
   validateRequest,
 ];
 
+const googleLoginValidation = [
+  body('credential')
+    .isString()
+    .withMessage('Google credential must be a string')
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 10000 })
+    .withMessage('Invalid Google credential'),
+  validateRequest,
+];
+
 const forgotPasswordValidation = [
   body('email')
     .isString()
@@ -83,6 +94,7 @@ const resetPasswordValidation = [
 
 router.post('/register', registerValidation, authController.register);
 router.post('/login', loginValidation, authController.login);
+router.post('/google', googleLoginValidation, authController.googleLogin);
 router.post('/forgot-password', forgotPasswordValidation, authController.forgotPassword);
 router.post('/reset-password', resetPasswordValidation, authController.resetPassword);
 

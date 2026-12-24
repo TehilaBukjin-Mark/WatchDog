@@ -2,13 +2,45 @@ import { formatLocalizedCurrency } from '../../i18n/formatters.js';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from '../common/LanguageSwitcher.jsx';
 import React from 'react';
+import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { PawPrint } from 'lucide-react';
 import Button from '../common/Button.jsx';
 import detectiveDog from '../../assets/watchdog/detective-dog.png';
 import '../../styles/auth-redesign.css';
 
-function GoogleAuthButton() {
-    const { t } = useTranslation();
+function GoogleAuthButton({ onSuccess, onError, disabled }) {
+    const { t, i18n } = useTranslation();
+    const googleLocale = i18n.resolvedLanguage === 'he' ? 'he' : 'en';
+    const isGoogleConfigured =
+        typeof window !== 'undefined' &&
+        Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()) &&
+        import.meta.env.VITE_USE_MOCK_API !== 'true';
+
+    if (isGoogleConfigured) {
+        return (
+            <>
+                <div
+                    className="wd-google-live"
+                    aria-busy={disabled}
+                    inert={disabled ? '' : undefined}
+                >
+                    <GoogleOAuthProvider key={googleLocale} clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID.trim()} locale={googleLocale}>
+                        <GoogleLogin
+                        onSuccess={onSuccess}
+                        onError={onError}
+                        theme="outline"
+                        size="large"
+                        text="continue_with"
+                        shape="rectangular" />
+                    </GoogleOAuthProvider>
+                </div>
+                <div className="wd-auth-divider">
+                    <span>{t("auth.continueEmail")}</span>
+                </div>
+            </>
+        );
+    }
+
     return (
         <>
             <Button type="button" variant="secondary" disabled>
@@ -29,7 +61,13 @@ function GoogleAuthButton() {
     );
 }
 
-export default function AuthLayout({ mode = 'login', children }) {
+export default function AuthLayout({
+    mode = 'login',
+    children,
+    onGoogleSuccess,
+    onGoogleError,
+    isSubmitting = false
+}) {
     const { t, i18n } = useTranslation();
     const isRegister = mode === 'register';
 
@@ -96,7 +134,11 @@ export default function AuthLayout({ mode = 'login', children }) {
                             </p>
                         </header>
 
-                        <GoogleAuthButton />
+                        <GoogleAuthButton
+                            onSuccess={onGoogleSuccess}
+                            onError={onGoogleError}
+                            disabled={isSubmitting}
+                        />
                         {children}
                     </section>
                 </div>

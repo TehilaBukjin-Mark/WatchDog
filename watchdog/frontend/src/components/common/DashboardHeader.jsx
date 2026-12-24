@@ -72,8 +72,8 @@ export default function DashboardHeader({ user, onLogout }) {
                                 {initial}
                             </span>
                             <div className="dashboard-account-name">
-                                <strong>{user?.name?.trim() || t('account.user')}</strong>
-                                <small>{t('account.myAccount')}</small>
+                                <strong dir="auto">{user?.name?.trim() || t('account.user')}</strong>
+                                <small title={user?.email}><bdi>{user?.email || t('account.myAccount')}</bdi></small>
                             </div>
                         </div>
                         <Link to="/profile" onClick={closeAccountMenu}>

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import AuthLayout from '../../components/auth/AuthLayout.jsx';
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Button from '../../components/common/Button.jsx';
 import { Input } from '../../components/common/FormControls.jsx';
@@ -18,7 +18,7 @@ import {
 
 export default function RegisterPage() {
     const { t } = useTranslation();
-    const { register } = useAuth();
+    const { register, googleLogin } = useAuth();
     const navigate = useNavigate();
 
     const [name, setName] = useState('');
@@ -28,8 +28,43 @@ export default function RegisterPage() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
+    const submissionLock = useRef(false);
+
+    const handleGoogleSuccess = async (response) => {
+        if (submissionLock.current) return;
+
+        setErrorMessage('');
+
+        if (!response?.credential) {
+            setErrorMessage('Google authentication failed. Please try again.');
+            return;
+        }
+
+        submissionLock.current = true;
+        setIsSubmitting(true);
+
+        try {
+            await googleLogin(response.credential);
+            navigate('/subscriptions', { replace: true });
+        } catch (err) {
+            setErrorMessage(
+                getApiErrorMessage(err, 'Google authentication failed. Please try again.', { INVALID_GOOGLE_CREDENTIAL: t('messages.googleFailure') })
+            );
+        } finally {
+            submissionLock.current = false;
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleGoogleError = () => {
+        if (!submissionLock.current) {
+            setErrorMessage('Google authentication failed. Please try again.');
+        }
+    };
+
     const handleSubmit = async (event) => {
         event.preventDefault();
+        if (submissionLock.current) return;
         setErrorMessage('');
 
         if (!isValidName(name)) {
@@ -51,6 +86,7 @@ export default function RegisterPage() {
             return;
         }
 
+        submissionLock.current = true;
         setIsSubmitting(true);
         try {
             await register({
@@ -63,16 +99,22 @@ export default function RegisterPage() {
         } catch (err) {
             setErrorMessage(getApiErrorMessage(err, 'Registration failed. Please try again.'));
         } finally {
+            submissionLock.current = false;
             setIsSubmitting(false);
         }
     };
 
     return (
-        <AuthLayout mode="register">
+        <AuthLayout
+            mode="register"
+            onGoogleSuccess={handleGoogleSuccess}
+            onGoogleError={handleGoogleError}
+            isSubmitting={isSubmitting}
+        >
 
 
                 {errorMessage && <Error message={errorMessage} />}
-                {isSubmitting && <Loading message="Creating account..." />}
+                {isSubmitting && <Loading message={t("auth.creating")} />}
 
                 <form className="auth-form" onSubmit={handleSubmit} noValidate>
                     <Input

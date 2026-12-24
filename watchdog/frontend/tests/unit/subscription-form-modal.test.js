@@ -108,7 +108,19 @@ describe('SubscriptionFormModal', () => {
             assert.match(html, /value="none"/);
             assert.match(html, /value="monthly"/);
             assert.match(html, /value="ILS"/);
-            const branded = render({ subscriptionToEdit: { name: 'Netflix', icon: 'brandfetch:netflix.com' } });
+            const { default: BrandAutocomplete } = await server.ssrLoadModule(
+                '/src/components/subscriptions/BrandAutocomplete.jsx'
+            );
+            const branded = renderToStaticMarkup(React.createElement(BrandAutocomplete, {
+                id: 'sub-name',
+                label: 'שם השירות',
+                value: 'Netflix',
+                icon: 'brandfetch:netflix.com',
+                category: 'Streaming',
+                onChange: () => {},
+                onSelect: () => {},
+                onRemoveLogo: () => {}
+            }));
             assert.match(branded, /aria-label="הסרת לוגו"/);
             assert.match(branded, /value="Netflix"/);
         } finally {

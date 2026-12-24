@@ -128,6 +128,19 @@ export function AuthProvider({ children }) {
     const login = useCallback(async (credentials) =>
         installSession(await authApi.login(credentials)), [installSession]);
 
+    const googleLogin = useCallback(async (credential) => {
+        const response = await authApi.googleLogin({ credential });
+        const token = response?.data?.token;
+        const loggedInUser = response?.data?.user;
+
+        if (!token || !loggedInUser) {
+            throw new Error('Invalid authentication response');
+        }
+
+        // Google and password authentication share the same language/session guard.
+        return installSession(response);
+    }, [installSession]);
+
     const register = useCallback(async (registrationData) => {
         const response = await authApi.register({
             ...registrationData,
@@ -180,6 +193,7 @@ export function AuthProvider({ children }) {
         isInitializing,
         isSavingLanguage,
         login,
+        googleLogin,
         register,
         logout,
         refreshUser,

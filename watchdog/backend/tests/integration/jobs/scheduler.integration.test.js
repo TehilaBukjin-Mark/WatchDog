@@ -371,18 +371,25 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
         }
 
         const allNotifications = await Notification.find({}).lean();
-        assert.equal(allNotifications.length, 5);
+        assert.equal(allNotifications.length, 6);
 
         const dedupKeys = allNotifications.map((n) => n.dedupKey).sort();
         assert.deepEqual(dedupKeys, [
             `billing:${billingTomorrowSub._id}:${acceptedUser._id}:2026-01-31`,
             `billing:${billingTomorrowSub._id}:${ownerUser._id}:2026-01-31`,
+            `billing:${offerEndingSub._id}:${ownerUser._id}:2026-01-31`,
             `offer_end:${offerEndingSub._id}:${ownerUser._id}:2026-01-31`,
             `warranty_1d:${warranty1dProduct._id}:2026-01-31`,
             `warranty_30d:${warranty30dProduct._id}:2026-01-31`,
         ].sort());
 
-        assert.equal(sentEmails.length, 3);
+        assert.equal(sentEmails.length, 4);
+        const adobeBilling = allNotifications.find(
+            (n) => n.dedupKey === `billing:${offerEndingSub._id}:${ownerUser._id}:2026-01-31`
+        );
+        assert.ok(adobeBilling);
+        assert.equal(adobeBilling.type, 'SubscriptionBilling');
+        assert.match(adobeBilling.message, /01\/02\/2026.*USD 59\.99/);
         assert.ok(sentEmails.every((e) => e.to === ownerUser.email));
 
         // Participant pays after rollover -> subsequent run must preserve Paid status
@@ -398,8 +405,8 @@ describe('Scheduler - MongoDB Integration Tests (Issues 4.1 & 5.3)', () => {
 
         await scheduler.runDailyJobs(new Date('2026-01-31T18:00:00.000Z'));
 
-        assert.equal(await Notification.countDocuments({}), 5);
-        assert.equal(sentEmails.length, 3);
+        assert.equal(await Notification.countDocuments({}), 6);
+        assert.equal(sentEmails.length, 4);
 
         const afterSecondRunSub = await Subscription.findById(dueSub._id).lean();
         assert.equal(afterSecondRunSub.nextBillingDate.toISOString(), '2026-02-28T00:00:00.000Z');

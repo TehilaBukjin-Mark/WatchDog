@@ -419,7 +419,17 @@
     "notificationUnreadFailed": "Failed to mark notification as unread",
     "notificationsReadAllFailed": "Failed to mark all notifications as read",
     "notificationUpdateForbidden": "You cannot update this notification",
-    "notificationReadValidation": "isRead must be a boolean"
+    "notificationReadValidation": "isRead must be a boolean",
+    "googleSuccess": "Google authentication successful",
+    "googleFailure": "Google authentication failed. Please try again.",
+    "googleUnavailable": "Google authentication is currently unavailable",
+    "googleEmailVerification": "Please use a Gmail or Google Workspace account",
+    "googleEmailConflict": "This email is already registered. Please use your original sign-in method.",
+    "googleEmailChanged": "Your Google email has changed. Please contact support.",
+    "googleManagedAccount": "This action is not available for Google accounts",
+    "googleCredentialType": "Google credential must be a string",
+    "googleCredentialInvalid": "Invalid Google credential",
+    "invalidAuthResponse": "Invalid authentication response"
   },
   "feedback": {
     "retry": "Try again",
@@ -507,7 +517,11 @@
     "newPassword": "New password",
     "repeatPassword": "Repeat new password",
     "updating": "Updating...",
-    "updatePassword": "Update password"
+    "updatePassword": "Update password",
+    "googleManagedEmail": "Your email address is managed by Google.",
+    "accountSecurity": "Account security",
+    "connectedGoogle": "Connected with Google",
+    "googleManagedPassword": "Your password is managed by your Google account."
   },
   "products": {
     "titleHtml": "Products & Warranties",

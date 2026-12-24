@@ -10,7 +10,8 @@ import Modal from '../common/Modal.jsx';
 import SubscriptionParticipantRow from './SubscriptionParticipantRow.jsx';
 import {
     formatCurrency,
-    formatDate
+    formatDate,
+    getNextChargeDate
 } from '../../utils/subscriptions.utils.js';
 
 export default function SubscriptionDetailsModal({
@@ -258,7 +259,7 @@ export default function SubscriptionDetailsModal({
                         {nextInstallmentDate ? t("details.nextInstallment") : t("details.nextBillingDate")}
                     </span>
                     <strong>
-                        {formatDate(nextInstallmentDate || nextBillingDate)}
+                        {formatDate(status === 'Canceled' ? nextBillingDate : getNextChargeDate(subscription))}
                     </strong>
                 </div>
 

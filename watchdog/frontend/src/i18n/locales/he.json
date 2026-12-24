@@ -420,7 +420,17 @@
     "notificationUnreadFailed": "סימון ההתראה כלא נקראה נכשל",
     "notificationsReadAllFailed": "סימון כל ההתראות כנקראו נכשל",
     "notificationUpdateForbidden": "אין לך הרשאה לעדכן התראה זו",
-    "notificationReadValidation": "סטטוס הקריאה חייב להיות ערך בוליאני"
+    "notificationReadValidation": "סטטוס הקריאה חייב להיות ערך בוליאני",
+    "googleSuccess": "ההתחברות באמצעות Google הצליחה",
+    "googleFailure": "ההתחברות באמצעות Google נכשלה. יש לנסות שוב.",
+    "googleUnavailable": "ההתחברות באמצעות Google אינה זמינה כרגע",
+    "googleEmailVerification": "יש להשתמש בחשבון Gmail או Google Workspace",
+    "googleEmailConflict": "כתובת הדוא״ל הזו כבר רשומה. יש להשתמש בשיטת ההתחברות המקורית.",
+    "googleEmailChanged": "כתובת הדוא״ל שלך ב־Google השתנתה. יש לפנות לתמיכה.",
+    "googleManagedAccount": "פעולה זו אינה זמינה בחשבונות Google",
+    "googleCredentialType": "פרטי האימות של Google חייבים להיות מחרוזת",
+    "googleCredentialInvalid": "פרטי אימות Google אינם תקינים",
+    "invalidAuthResponse": "התקבלה תשובת התחברות לא תקינה"
   },
   "feedback": {
     "retry": "ניסיון נוסף",
@@ -508,7 +518,11 @@
     "newPassword": "סיסמה חדשה",
     "repeatPassword": "אימות הסיסמה החדשה",
     "updating": "מעדכן...",
-    "updatePassword": "עדכון סיסמה"
+    "updatePassword": "עדכון סיסמה",
+    "googleManagedEmail": "כתובת הדוא״ל שלך מנוהלת על ידי Google.",
+    "accountSecurity": "אבטחת החשבון",
+    "connectedGoogle": "מחובר באמצעות Google",
+    "googleManagedPassword": "הסיסמה שלך מנוהלת בחשבון Google שלך."
   },
   "products": {
     "titleHtml": "מוצרים ואחריות",
