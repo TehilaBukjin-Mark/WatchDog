@@ -611,7 +611,7 @@ test.describe('Products - edit, documents and delete', () => {
         const remove = card(page, 'Delete Me').getByRole('button', { name: 'Delete Delete Me' });
 
         await remove.click();
-        await expect(confirmation.getByText('"Delete Me"')).toBeVisible();
+        await expect(confirmation.getByText('Delete Me', { exact: true })).toBeVisible();
         await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
         await expect(confirmation).toBeHidden();
         await expect(card(page, 'Delete Me')).toHaveCount(1);

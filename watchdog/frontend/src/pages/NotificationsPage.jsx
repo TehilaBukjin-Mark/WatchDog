@@ -592,7 +592,7 @@ export default function NotificationsPage() {
                 confirmVariant="danger"
                 isPending={isMutating}
             >
-                <p className="text-sm text-slate-600">
+                <p>
                     Are you sure you want to permanently delete all {notifications.length} notifications?
                 </p>
             </ConfirmationModal>
