@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
     CreditCard,
@@ -16,6 +16,29 @@ export default function FloatingNavigation({
     onAddProduct
 }) {
     const [isOpen, setIsOpen] = useState(false);
+    const addRef = useRef(null);
+
+    // Any click or keyboard focus outside the add menu closes it.
+    useEffect(() => {
+        if (!isOpen) return undefined;
+
+        const handleOutside = (event) => {
+            if (!addRef.current?.contains(event.target)) setIsOpen(false);
+        };
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') setIsOpen(false);
+        };
+
+        document.addEventListener('pointerdown', handleOutside);
+        document.addEventListener('focusin', handleOutside);
+        document.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            document.removeEventListener('pointerdown', handleOutside);
+            document.removeEventListener('focusin', handleOutside);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen]);
 
     return (
         <nav className="floating-nav" aria-label="Main navigation">
@@ -37,7 +60,7 @@ export default function FloatingNavigation({
                 <span>Products</span>
             </NavLink>
 
-            <div className="floating-add">
+            <div className="floating-add" ref={addRef}>
                 {isOpen && (
                     <div className="floating-add-menu">
                         <button

@@ -54,6 +54,8 @@ describe('ProductFormModal', () => {
         }
         assert.match(html, /id="product-warranty-duration"[^>]*value="12"/);
         assert.match(html, /type="file"/);
+        assert.match(html, /Up to 5 files, PDF or image/);
+        assert.doesNotMatch(html, /placeholder=/);
         assert.match(html, /Warranty · until /);
     });
 

@@ -648,6 +648,30 @@ test.describe('Products - edit, documents and delete', () => {
 });
 
 test.describe('Products - list, privacy and layout', () => {
+    test('The add menu closes when something else is used', async ({ page }) => {
+        await page.goto('/products');
+
+        const add = page.getByRole('button', { name: 'Add item', exact: true });
+        const option = page.getByRole('button', { name: 'Add product', exact: true });
+
+        for (const leave of [
+            () => page.getByRole('button', { name: 'Expired', exact: true }).click(),
+            () => page.keyboard.press('Escape'),
+            () => page.getByRole('link', { name: 'Profile', exact: true }).click()
+        ]) {
+            await add.click();
+            await expect(option).toBeVisible();
+            await leave();
+            await expect(option).toBeHidden();
+        }
+        await expect(page).toHaveURL(/\/profile$/);
+
+        await add.click();
+        await option.click();
+        await expect(formDialog(page, 'Add')).toBeVisible();
+        await expect(option).toBeHidden();
+    });
+
     test('Status, search and sort', async ({ page }) => {
         await createProduct(page, 'Camera', { purchased: utcDate(-20), ends: utcDate(400) });
         await createProduct(page, 'Blender', {

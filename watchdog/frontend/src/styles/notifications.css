@@ -4,12 +4,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--wd-space-lg);
-    width: 100%;
-    max-width: 1084px;
     min-width: 0;
-    margin: 0 auto;
-    padding: 22px 22px 100px;
-    box-sizing: border-box;
     font-family: var(--wd-ui-font);
     color: var(--wd-brand-ink);
 }
@@ -374,7 +369,6 @@
 
 @media (max-width: 600px) {
     .wd-notifications-page {
-        padding: 12px 14px 100px;
         gap: 18px;
     }
 

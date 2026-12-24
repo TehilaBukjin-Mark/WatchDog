@@ -247,7 +247,6 @@ export default function ProductFormModal({
                                 dir="auto"
                                 value={form.name}
                                 onChange={(e) => handleChange('name', e.target.value)}
-                                placeholder="e.g. MacBook Pro"
                                 aria-invalid={fieldErrors.name ? true : undefined}
                                 aria-describedby={fieldErrors.name ? 'product-name-error' : undefined}
                                 required
@@ -261,7 +260,6 @@ export default function ProductFormModal({
                                 dir="auto"
                                 value={form.storeName}
                                 onChange={(e) => handleChange('storeName', e.target.value)}
-                                placeholder="Optional"
                             />
                         </Field>
 
@@ -336,7 +334,6 @@ export default function ProductFormModal({
                                 dir="auto"
                                 value={form.notes}
                                 onChange={(e) => handleChange('notes', e.target.value)}
-                                placeholder="e.g. serial number"
                             />
                         </Field>
 
@@ -367,14 +364,16 @@ export default function ProductFormModal({
                                         }}
                                     />
                                     <span className="form-dialog-upload-text">
-                                        {attachments.length > 0
-                                            ? `${attachments.length} of ${MAX_PRODUCT_DOCUMENTS} added`
-                                            : 'PDF or image'}
+                                        {attachments.length > 0 &&
+                                            `${attachments.length} of ${MAX_PRODUCT_DOCUMENTS} added`}
                                     </span>
                                     <span className="dialog-field-add" aria-hidden="true">
                                         <Plus size={15} />
                                     </span>
                                 </span>
+                                <small className="form-dialog-upload-note">
+                                    Up to {MAX_PRODUCT_DOCUMENTS} files, PDF or image
+                                </small>
                             </label>
                         )}
 
