@@ -26,7 +26,8 @@
     "productsAndWarranties": "Products and warranties",
     "closeAddMenu": "Close add menu",
     "addItem": "Add item",
-    "notificationsCount": "Notifications ({{count}})"
+    "notificationsCount": "Notifications ({{count}})",
+    "notificationsUnreadCount": "Notifications ({{count}} unread)"
   },
   "account": {
     "user": "User",
@@ -149,7 +150,10 @@
     "invalidParticipantEmail": "Invalid participant email: {{email}}",
     "amountOnDate": "{{amount}} on {{date}}",
     "addedSuccessfully": "Added \"{{name}}\" to your subscriptions.",
-    "updatedSuccessfully": "Updated \"{{name}}\" successfully."
+    "updatedSuccessfully": "Updated \"{{name}}\" successfully.",
+    "pendingInvitationLabel": "Pending subscription invitation",
+    "pendingInvitation": "Pending shared subscription invitation",
+    "reviewInvitation": "Review invitation"
   },
   "frequencies": {
     "daily": "Daily",
@@ -407,7 +411,15 @@
     "noValidFields": "No valid fields to update",
     "verificationSent": "Verification email sent to the new address",
     "invitesSent": "Invitations sent successfully",
-    "invitationDeclined": "Invitation declined. You have been removed from the subscription."
+    "invitationDeclined": "Invitation declined. You have been removed from the subscription.",
+    "notificationReadOk": "Notification marked as read",
+    "notificationUnreadOk": "Notification marked as unread",
+    "notificationsReadAllOk": "All notifications marked as read",
+    "notificationReadFailed": "Failed to mark notification as read",
+    "notificationUnreadFailed": "Failed to mark notification as unread",
+    "notificationsReadAllFailed": "Failed to mark all notifications as read",
+    "notificationUpdateForbidden": "You cannot update this notification",
+    "notificationReadValidation": "isRead must be a boolean"
   },
   "feedback": {
     "retry": "Try again",
@@ -631,7 +643,9 @@
     "viewSubscription": "View Subscription",
     "viewSubscriptions": "View Subscriptions",
     "deleteNamed": "Delete Notification: {{title}}",
-    "clearQuestion": "Are you sure you want to permanently delete all {{n}} notifications?"
+    "clearQuestion": "Are you sure you want to permanently delete all {{n}} notifications?",
+    "markAllRead": "Mark All as Read",
+    "markUnread": "Mark as unread"
   },
   "legacy": {
     "subscriptions": "Subscriptions",
@@ -663,5 +677,13 @@
     "leaveHint": "Your membership will end and the remaining participants' shares will be recalculated.",
     "canceledHint": "This will only remove the subscription from your list.",
     "sharedHint": "The subscription will be canceled for all participants and removed from your list. Other participants will be notified."
+  },
+  "brandSearch": {
+    "removeLogo": "Remove logo",
+    "searching": "Searching brands...",
+    "unavailable": "Brand search is unavailable. You can enter a custom name.",
+    "noMatches": "No matching brands found.",
+    "brands": "Brands",
+    "customName": "Use \"{{name}}\" as a custom name"
   }
 }

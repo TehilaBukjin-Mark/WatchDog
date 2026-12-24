@@ -62,6 +62,40 @@ describe('Backend localization (Issue 6.2)', () => {
         }
     });
 
+    it('localizes notification read-state responses and validation without changing English', () => {
+        assert.equal(translateMessage('You cannot update this notification', 'he'), 'אין לך הרשאה לעדכן התראה זו');
+        assert.equal(translateMessage('You cannot update this notification', 'en'), 'You cannot update this notification');
+        assert.equal(translateMessage('isRead must be a boolean', 'he'), 'סטטוס הקריאה חייב להיות ערך בוליאני');
+        assert.equal(translateMessage('isRead must be a boolean', 'en'), 'isRead must be a boolean');
+        assert.equal(translateMessage('Notification marked as read', 'he'), 'ההתראה סומנה כנקראה');
+        assert.equal(translateMessage('Notification marked as read', 'en'), 'Notification marked as read');
+        assert.equal(translateMessage('Notification marked as unread', 'he'), 'ההתראה סומנה כלא נקראה');
+        assert.equal(translateMessage('Notification marked as unread', 'en'), 'Notification marked as unread');
+        assert.equal(translateMessage('All notifications marked as read', 'he'), 'כל ההתראות סומנו כנקראו');
+        assert.equal(translateMessage('All notifications marked as read', 'en'), 'All notifications marked as read');
+    });
+
+    it('fully localizes shared billing text for owners and participants', () => {
+        const owner = localizeNotification({
+            type: 'SubscriptionBilling',
+            title: 'Upcoming subscription billing',
+            message: 'Netflix will be billed tomorrow (24/12/2026): total ILS 90.00, your share ILS 45.00.',
+        }, 'he');
+        assert.deepEqual(owner, {
+            title: 'חיוב מנוי קרוב',
+            message: 'המנוי Netflix יחויב מחר (24/12/2026): סך הכול ILS 90.00, חלקך בתשלום ILS 45.00.',
+        });
+        const participant = localizeNotification({
+            type: 'SubscriptionBilling',
+            title: 'Shared subscription payment reminder',
+            message: 'Netflix will be billed tomorrow (24/12/2026). Please transfer your share of ILS 45.00 to the subscription owner.',
+        }, 'he');
+        assert.deepEqual(participant, {
+            title: 'תזכורת תשלום למנוי משותף',
+            message: 'המנוי Netflix יחויב מחר (24/12/2026). יש להעביר את חלקך בתשלום, ILS 45.00, לבעל המנוי.',
+        });
+    });
+
     const fixtures = [
         ['SubscriptionBilling', 'Upcoming subscription billing', 'Netflix will be billed tomorrow (23/12/2026): ILS 25.00', ['Netflix', '23/12/2026', 'ILS 25.00']],
         ['OfferEnding', 'Offer ends tomorrow: Netflix', 'The offer for Netflix ends tomorrow (2026-12-23). The subscription will then be billed at the regular rate (USD 15).', ['Netflix', '2026-12-23', 'USD 15']],

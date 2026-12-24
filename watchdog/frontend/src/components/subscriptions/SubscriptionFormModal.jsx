@@ -11,6 +11,8 @@ import {
     FormDialogTitle,
     SelectField
 } from '../common/FormDialog.jsx';
+import BrandAutocomplete from './BrandAutocomplete.jsx';
+import { createBrandIcon } from '../../api/brandfetch.api.js';
 import { isValidEmail } from '../../utils/auth.utils.js';
 import {
     SUBSCRIPTION_CATEGORIES,
@@ -22,6 +24,7 @@ import {
     isValidPriceInput,
     isValidPrice,
     getOfferEndDate,
+    isNameReplaced,
     toDateInputValue
 } from '../../utils/subscriptions.utils.js';
 
@@ -55,6 +58,7 @@ export default function SubscriptionFormModal({
     const isEditMode = Boolean(subscriptionToEdit);
 
     const [name, setName] = useState('');
+    const [icon, setIcon] = useState(null);
     const [category, setCategory] = useState('Other');
     const [price, setPrice] = useState('');
     const [currency, setCurrency] = useState('ILS');
@@ -84,6 +88,7 @@ export default function SubscriptionFormModal({
 
         if (subscriptionToEdit) {
             setName(subscriptionToEdit.name || '');
+            setIcon(subscriptionToEdit.icon ?? null);
             setCategory(subscriptionToEdit.category || 'Other');
             setPrice(
                 subscriptionToEdit.price !== undefined ? String(subscriptionToEdit.price) : ''
@@ -119,6 +124,7 @@ export default function SubscriptionFormModal({
                 today.getTime() - today.getTimezoneOffset() * 60000
             ).toISOString().slice(0, 10);
             setName('');
+            setIcon(null);
             setCategory('Other');
             setPrice('');
             setCurrency('ILS');
@@ -153,6 +159,20 @@ export default function SubscriptionFormModal({
 
             setOfferStartDate(localToday);
         }
+    };
+
+    // Small edits keep the logo ("Netflix" -> "Netflix Family"); a new name drops it.
+    const handleNameChange = (nextName) => {
+        if (isNameReplaced(name, nextName)) {
+            setIcon(null);
+        }
+
+        setName(nextName);
+    };
+
+    const handleBrandSelect = (brand) => {
+        setName(brand.name);
+        setIcon(createBrandIcon(brand.domain));
     };
 
     const handleFrequencyChange = (nextFrequency) => {
@@ -238,6 +258,7 @@ export default function SubscriptionFormModal({
         const payload = {
             name: name.trim(),
             category,
+            icon,
             price: numericPrice,
             currency,
             frequency,
@@ -284,18 +305,19 @@ export default function SubscriptionFormModal({
             )}
         >
             <form className="form-dialog-form" onSubmit={handleFormSubmit} noValidate>
-                <Field id="sub-name" label={t("subscriptionForm.service")}>
-                    <input
-                        id="sub-name"
-                        type="text"
-                        dir="auto"
-                        placeholder={t("subscriptionForm.servicePlaceholder")}
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        disabled={isSubmitting}
-                        required
-                    />
-                </Field>
+                <BrandAutocomplete
+                    id="sub-name"
+                    label={t("subscriptionForm.service")}
+                    placeholder={t("subscriptionForm.servicePlaceholder")}
+                    value={name}
+                    icon={icon}
+                    category={category}
+                    onChange={handleNameChange}
+                    onSelect={handleBrandSelect}
+                    onRemoveLogo={() => setIcon(null)}
+                    disabled={isSubmitting}
+                    required
+                />
 
                 <SelectField
                     id="sub-category"

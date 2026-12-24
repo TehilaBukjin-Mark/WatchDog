@@ -46,6 +46,8 @@ export function ProductCardView({
     disabled = false,
     t = (key, options) => options?.defaultValue ?? key,
     language = "en",
+    productId = product._id,
+    highlighted = false,
 }) {
     const meta = getWarrantyDisplayMeta(product);
     const chip = STATUS_CHIPS[meta.key];
@@ -55,7 +57,8 @@ export function ProductCardView({
 
     return (
         <Card
-            className={`wd-card wd-product-card${
+            data-product-id={productId}
+            className={`wd-card wd-product-card${highlighted ? " product-card--notification-highlight" : ""}${
                 chip ? ` wd-product-card--${chip.modifier}` : ''
             }`}
         >

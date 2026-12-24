@@ -6,12 +6,13 @@ import FloatingNavigation from '../common/FloatingNavigation';
 import '../../styles/dashboard.css';
 import { useAuth } from '../../context/AuthContext';
 import { listNotifications } from '../../api/notifications.api';
+import { countUnreadNotifications } from '../../utils/notifications.utils.js';
 
 export default function AppLayout({ children }) {
     const { user, logout } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
-    const [notificationsCount, setNotificationsCount] = useState(0);
+    const [notificationsUnreadCount, setNotificationsUnreadCount] = useState(0);
 
     useEffect(() => {
         let active = true;
@@ -24,11 +25,11 @@ export default function AppLayout({ children }) {
                 const res = await listNotifications();
 
                 if (active && requestId === latestRequestId) {
-                    setNotificationsCount(
-                        res?.meta?.totalCount ??
-                        res?.data?.notifications?.length ??
-                        0
-                    );
+                    const notifications = res?.data?.notifications ?? [];
+                    const unreadCount = res?.meta?.unreadCount ??
+                        countUnreadNotifications(notifications);
+
+                    setNotificationsUnreadCount(unreadCount);
                 }
             } catch {
                 // Keep the layout available if notifications fail.
@@ -36,9 +37,9 @@ export default function AppLayout({ children }) {
         }
 
         function handleCountUpdate(event) {
-            if (typeof event?.detail?.count === 'number') {
+            if (typeof event?.detail?.unreadCount === 'number') {
                 latestRequestId += 1;
-                setNotificationsCount(event.detail.count);
+                setNotificationsUnreadCount(event.detail.unreadCount);
             } else {
                 fetchNotificationsCount();
             }
@@ -72,7 +73,7 @@ export default function AppLayout({ children }) {
             </main>
 
             <FloatingNavigation
-                notificationsCount={notificationsCount}
+                notificationsUnreadCount={notificationsUnreadCount}
                 onAddSubscription={() => navigate('/subscriptions?add=1')}
                 onAddProduct={() => navigate('/products?add=1')}
             />

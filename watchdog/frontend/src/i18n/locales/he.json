@@ -26,7 +26,8 @@
     "productsAndWarranties": "מוצרים ואחריות",
     "closeAddMenu": "סגירת תפריט הוספה",
     "addItem": "הוספת פריט",
-    "notificationsCount": "התראות ({{count}})"
+    "notificationsCount": "התראות ({{count}})",
+    "notificationsUnreadCount": "התראות ({{count}} שלא נקראו)"
   },
   "account": {
     "user": "משתמש",
@@ -150,7 +151,10 @@
     "invalidParticipantEmail": "כתובת דוא״ל לא תקינה: {{email}}",
     "amountOnDate": "{{amount}} בתאריך {{date}}",
     "addedSuccessfully": "המנוי \"{{name}}\" נוסף בהצלחה.",
-    "updatedSuccessfully": "המנוי \"{{name}}\" עודכן בהצלחה."
+    "updatedSuccessfully": "המנוי \"{{name}}\" עודכן בהצלחה.",
+    "pendingInvitationLabel": "הזמנה ממתינה למנוי",
+    "pendingInvitation": "הזמנה ממתינה למנוי משותף",
+    "reviewInvitation": "סקירת ההזמנה"
   },
   "frequencies": {
     "daily": "יומי",
@@ -408,7 +412,15 @@
     "noValidFields": "אין שדות תקינים לעדכון",
     "verificationSent": "נשלחה הודעת אימות לכתובת החדשה",
     "invitesSent": "ההזמנות נשלחו בהצלחה",
-    "invitationDeclined": "ההזמנה נדחתה והוסרת מהמנוי."
+    "invitationDeclined": "ההזמנה נדחתה והוסרת מהמנוי.",
+    "notificationReadOk": "ההתראה סומנה כנקראה",
+    "notificationUnreadOk": "ההתראה סומנה כלא נקראה",
+    "notificationsReadAllOk": "כל ההתראות סומנו כנקראו",
+    "notificationReadFailed": "סימון ההתראה כנקראה נכשל",
+    "notificationUnreadFailed": "סימון ההתראה כלא נקראה נכשל",
+    "notificationsReadAllFailed": "סימון כל ההתראות כנקראו נכשל",
+    "notificationUpdateForbidden": "אין לך הרשאה לעדכן התראה זו",
+    "notificationReadValidation": "סטטוס הקריאה חייב להיות ערך בוליאני"
   },
   "feedback": {
     "retry": "ניסיון נוסף",
@@ -632,7 +644,9 @@
     "viewSubscription": "הצגת מנוי",
     "viewSubscriptions": "הצגת מנויים",
     "deleteNamed": "מחיקת התראה: {{title}}",
-    "clearQuestion": "האם למחוק לצמיתות את כל {{n}} ההתראות?"
+    "clearQuestion": "האם למחוק לצמיתות את כל {{n}} ההתראות?",
+    "markAllRead": "סימון כל ההתראות כנקראו",
+    "markUnread": "סימון כלא נקראה"
   },
   "legacy": {
     "subscriptions": "מנויים",
@@ -664,5 +678,13 @@
     "leaveHint": "החברות שלך במנוי תסתיים וחלקם של יתר המשתתפים יחושב מחדש.",
     "canceledHint": "פעולה זו תסיר את המנוי רק מהרשימה שלך.",
     "sharedHint": "המנוי יבוטל עבור כל המשתתפים ויוסר מהרשימה שלך. יתר המשתתפים יקבלו התראה."
+  },
+  "brandSearch": {
+    "removeLogo": "הסרת לוגו",
+    "searching": "מחפש מותגים...",
+    "unavailable": "חיפוש מותגים אינו זמין. אפשר להזין שם מותאם אישית.",
+    "noMatches": "לא נמצאו מותגים תואמים.",
+    "brands": "מותגים",
+    "customName": "שימוש בשם \"{{name}}\" כשם מותאם אישית"
   }
 }

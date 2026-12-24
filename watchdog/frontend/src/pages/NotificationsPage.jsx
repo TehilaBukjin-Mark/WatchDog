@@ -12,6 +12,7 @@ import {
     AlertTriangle,
     RefreshCw,
     ArrowLeft,
+    CheckCheck,
     CheckCircle2,
 } from 'lucide-react';
 import PageHeader from '../components/common/PageHeader';
@@ -22,14 +23,22 @@ import Toast from '../components/common/Toast';
 import ConfirmationModal from '../components/common/ConfirmationModal.jsx';
 import {
     listNotifications,
+    markNotificationRead,
+    markNotificationAsUnread,
+    markAllAsRead,
     deleteNotification,
     deleteAllNotifications,
 } from '../api/notifications.api';
 import { formatRelativeNotificationTime } from '../utils/products.utils';
+import {
+    countUnreadNotifications,
+    getNotificationCardStateClass,
+    getNotificationNavigation,
+} from '../utils/notifications.utils.js';
 
 function getNotificationMeta(notification) {
     const isProduct = notification?.relatedEntityType === 'Product' ||
-        String(notification?.type || '').includes('WARRANTY');
+        String(notification?.type || '').toUpperCase().includes('WARRANTY');
 
     if (isProduct) {
         return {
@@ -50,6 +59,10 @@ function getNotificationMeta(notification) {
     };
 }
 
+function getNotificationId(notification) {
+    return notification._id ?? notification.id;
+}
+
 export default function NotificationsPage() {
     const { t, i18n } = useTranslation();
     const language = i18n.resolvedLanguage;
@@ -57,6 +70,10 @@ export default function NotificationsPage() {
     const notificationsRequestRef = useRef(0);
     const isMountedRef = useRef(false);
     const mutationLockRef = useRef(false);
+    const readRequestsRef = useRef(new Map());
+    const readAllRequestRef = useRef(null);
+    const viewRequestRef = useRef(0);
+    const notificationsRef = useRef([]);
     const [isMutating, setIsMutating] = useState(false);
 
     const [notifications, setNotifications] = useState([]);
@@ -71,16 +88,38 @@ export default function NotificationsPage() {
         setToast({ id: Date.now(), message, type });
     }, []);
 
-    const broadcastNotificationsCount = (count) => {
+    const publishNotifications = useCallback(() => {
+        const items = notificationsRef.current.map((item) => {
+            if (readAllRequestRef.current) {
+                return { ...item, isRead: true };
+            }
+            const pending = readRequestsRef.current.get(getNotificationId(item));
+            if (pending) return { ...item, isRead: pending.isRead };
+            return item;
+        });
+        setNotifications(items);
         window.dispatchEvent(
-            new CustomEvent('watchdog:notifications-updated', { detail: { count } })
+            new CustomEvent('watchdog:notifications-updated', {
+                detail: {
+                    totalCount: items.length,
+                    unreadCount: countUnreadNotifications(items),
+                },
+            })
         );
-    };
+    }, []);
+
+    const updateNotifications = useCallback((update) => {
+        notificationsRef.current = update(notificationsRef.current);
+        publishNotifications();
+    }, [publishNotifications]);
 
     const fetchNotifications = useCallback(async ({ silent = false } = {}) => {
         if (!isMountedRef.current) return;
 
         const requestId = ++notificationsRequestRef.current;
+        const itemsAtRequestStart = new Map(
+            notificationsRef.current.map((item) => [getNotificationId(item), item])
+        );
 
         if (!silent) {
             setLoading(true);
@@ -94,8 +133,18 @@ export default function NotificationsPage() {
             if (requestId !== notificationsRequestRef.current) return;
 
             const items = response?.data?.notifications || [];
-            setNotifications(items);
-            broadcastNotificationsCount(items.length);
+            updateNotifications((current) => {
+                const currentById = new Map(current.map((item) => [getNotificationId(item), item]));
+                return items.map((item) => {
+                    const id = getNotificationId(item);
+                    const latest = currentById.get(id);
+                    // A confirmed change made during this GET takes precedence over its snapshot.
+                    if (latest && latest !== itemsAtRequestStart.get(id)) {
+                        return { ...item, isRead: latest.isRead };
+                    }
+                    return item;
+                });
+            });
         } catch (err) {
             if (requestId === notificationsRequestRef.current) {
                 setError(getApiErrorMessage(err, 'Failed to load notifications'));
@@ -105,7 +154,90 @@ export default function NotificationsPage() {
                 setLoading(false);
             }
         }
-    }, []);
+    }, [updateNotifications]);
+
+    const changeReadState = (notification, isRead) => {
+        const notificationId = getNotificationId(notification);
+        if (readAllRequestRef.current) return isRead ? readAllRequestRef.current : false;
+        const pending = readRequestsRef.current.get(notificationId);
+        if (pending) return pending.isRead === isRead ? pending.promise : false;
+        if ((notification.isRead === true) === isRead) return true;
+
+        const request = (async () => {
+            let saved = false;
+            try {
+                if (isRead) {
+                    await markNotificationRead(notificationId);
+                } else {
+                    await markNotificationAsUnread(notificationId);
+                }
+                saved = true;
+            } catch (err) {
+                if (isMountedRef.current) {
+                    const message = isRead
+                        ? 'Failed to mark notification as read'
+                        : 'Failed to mark notification as unread';
+                    showToast(getApiErrorMessage(err, message), 'error');
+                }
+            } finally {
+                readRequestsRef.current.delete(notificationId);
+                if (!isMountedRef.current) {
+                    window.dispatchEvent(new CustomEvent('watchdog:notifications-updated'));
+                } else if (saved) {
+                    updateNotifications((current) => current.map((item) =>
+                        getNotificationId(item) === notificationId ? { ...item, isRead } : item
+                    ));
+                } else {
+                    publishNotifications();
+                }
+            }
+            return saved;
+        })();
+        readRequestsRef.current.set(notificationId, { isRead, promise: request });
+        publishNotifications();
+        return request;
+    };
+
+    const handleMarkAllAsRead = () => {
+        if (mutationLockRef.current || countUnreadNotifications(notifications) === 0) return;
+
+        mutationLockRef.current = true;
+        setIsMutating(true);
+        const request = (async () => {
+            let saved = false;
+            try {
+                // An earlier unread write must finish before this bulk read is sent.
+                const pendingUnread = [...readRequestsRef.current.values()]
+                    .filter((entry) => !entry.isRead);
+                if (pendingUnread.length > 0) {
+                    await Promise.all(pendingUnread.map((entry) => entry.promise));
+                }
+                const response = await markAllAsRead();
+                saved = true;
+                if (isMountedRef.current) showToast(response.message);
+            } catch (err) {
+                if (isMountedRef.current) {
+                    showToast(getApiErrorMessage(err, 'Failed to mark all notifications as read'), 'error');
+                }
+            } finally {
+                readAllRequestRef.current = null;
+                mutationLockRef.current = false;
+                if (!isMountedRef.current) {
+                    window.dispatchEvent(new CustomEvent('watchdog:notifications-updated'));
+                } else {
+                    if (saved) {
+                        updateNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
+                    } else {
+                        publishNotifications();
+                    }
+                    setIsMutating(false);
+                }
+            }
+            return saved;
+        })();
+        readAllRequestRef.current = request;
+        publishNotifications();
+    };
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -136,6 +268,9 @@ export default function NotificationsPage() {
                 );
                 return;
             }
+            updateNotifications((current) =>
+                current.filter((notification) => getNotificationId(notification) !== notificationId)
+            );
             showToast('Notification deleted');
             await fetchNotifications({ silent: true });
         } catch (err) {
@@ -175,6 +310,7 @@ export default function NotificationsPage() {
                 return;
             }
             setConfirmClearAll(false);
+            updateNotifications(() => []);
             showToast('All notifications deleted successfully');
             await fetchNotifications({ silent: true });
         } catch (err) {
@@ -199,19 +335,20 @@ export default function NotificationsPage() {
         }
     };
 
-    const handleNavigateToEntity = (notification) => {
-        const meta = getNotificationMeta(notification);
-        if (meta.category === 'Product') {
-            const target = notification.relatedEntityId
-                ? `/products?productId=${notification.relatedEntityId}`
-                : '/products';
-            navigate(target);
-            return;
-        }
-        const target = notification.relatedEntityId
-            ? `/subscriptions?subscriptionId=${encodeURIComponent(notification.relatedEntityId)}`
-            : '/subscriptions';
-        navigate(target);
+    const handleNavigateToEntity = async (notification) => {
+        const requestId = ++viewRequestRef.current;
+        const id = getNotificationId(notification);
+        const pending = readRequestsRef.current.get(id);
+        if (pending && !pending.isRead) await pending.promise;
+        if (!isMountedRef.current || requestId !== viewRequestRef.current) return;
+
+        const current = notificationsRef.current.find((item) => getNotificationId(item) === id);
+        if (!current) return;
+        const saved = await changeReadState(current, true);
+        if (!saved || !isMountedRef.current || requestId !== viewRequestRef.current) return;
+
+        const destination = getNotificationNavigation(notification);
+        navigate(destination.pathname, { state: destination.state });
     };
 
     return (
@@ -230,21 +367,33 @@ export default function NotificationsPage() {
                     title={t("notifications.title", { defaultValue: "Notifications" })}
                     subtitle={t("notifications.subtitle", { defaultValue: "Stay updated on subscription renewals, trial endings, and warranty expirations." })}
                     actions={
-                        notifications.length > 0 && (
+                        <div className="wd-notification-header-actions">
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                onClick={() => {
-                                    if (!mutationLockRef.current) {
-                                        setConfirmClearAll(true);
-                                    }
-                                }}
-                                disabled={isMutating || loading || Boolean(error)}
+                                onClick={handleMarkAllAsRead}
+                                disabled={isMutating || loading || Boolean(error) ||
+                                    countUnreadNotifications(notifications) === 0}
                             >
-                                <Trash2 className="h-4 w-4 ml-1.5 text-red-500" />
-                                {t("notifications.clearCount", { defaultValue: "Clear All ({{n}})", n: notifications.length })}
+                                <CheckCheck aria-hidden="true" />
+                                {t("notifications.markAllRead")}
                             </Button>
-                        )
+                            {notifications.length > 0 && (
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => {
+                                        if (!mutationLockRef.current) {
+                                            setConfirmClearAll(true);
+                                        }
+                                    }}
+                                    disabled={isMutating || loading || Boolean(error)}
+                                >
+                                    <Trash2 className="h-4 w-4 ml-1.5 text-red-500" />
+                                    {t("notifications.clearCount", { n: notifications.length })}
+                                </Button>
+                            )}
+                        </div>
                     }
                 />
 
@@ -328,11 +477,15 @@ export default function NotificationsPage() {
                         {visibleNotifications.map((notification) => {
                             const meta = getNotificationMeta(notification);
                             const IconComponent = meta.icon;
+                            const notificationId = getNotificationId(notification);
 
                             return (
                                 <Card
-                                    key={notification._id}
-                                    className="wd-notification-card"
+                                    key={notificationId}
+                                    className={`wd-notification-card ${getNotificationCardStateClass(notification)}`}
+                                    onClick={() => {
+                                        if (!notification.isRead) void changeReadState(notification, true);
+                                    }}
                                 >
                                     <div className="wd-notification-main">
                                         <div
@@ -376,7 +529,10 @@ export default function NotificationsPage() {
                                                 type="button"
                                                 variant="secondary"
                                                 size="sm"
-                                                onClick={() => handleNavigateToEntity(notification)}
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    handleNavigateToEntity(notification);
+                                                }}
                                             >
                                                 <span>
                                                     {meta.category === 'Product'
@@ -387,9 +543,28 @@ export default function NotificationsPage() {
                                             </Button>
                                         )}
 
+                                        {notification.isRead === true && (
+                                            <button
+                                                type="button"
+                                                className="wd-notification-unread"
+                                                title={t("notifications.markUnread")}
+                                                aria-label={t("notifications.markUnread")}
+                                                disabled={isMutating || confirmClearAll || readRequestsRef.current.has(notificationId)}
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    void changeReadState(notification, false);
+                                                }}
+                                            >
+                                                <Mail aria-hidden="true" />
+                                            </button>
+                                        )}
+
                                         <button
                                             type="button"
-                                            onClick={() => handleDeleteOne(notification._id)}
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                handleDeleteOne(notificationId);
+                                            }}
                                             disabled={isMutating || confirmClearAll}
                                             className="wd-notification-delete"
                                             title={t("notifications.delete", { defaultValue: "Delete Notification" })}

@@ -7,7 +7,20 @@ function localizeNotification({ type, title, message }, language) {
         typeof message !== 'string') return original;
 
     let match;
+    if (type === 'SubscriptionBilling' && title === 'Shared subscription payment reminder') {
+        match = /^(.+) will be billed tomorrow \((\d{2}\/\d{2}\/\d{4})\)\. Please transfer your share of (.+) to the subscription owner\.$/s.exec(message);
+        if (match) return {
+            title: 'תזכורת תשלום למנוי משותף',
+            message: `המנוי ${match[1]} יחויב מחר (${match[2]}). יש להעביר את חלקך בתשלום, ${match[3]}, לבעל המנוי.`,
+        };
+    }
+
     if (type === 'SubscriptionBilling' && title === 'Upcoming subscription billing') {
+        match = /^(.+) will be billed tomorrow \((\d{2}\/\d{2}\/\d{4})\): total (.+), your share (.+)\.$/s.exec(message);
+        if (match) return {
+            title: 'חיוב מנוי קרוב',
+            message: `המנוי ${match[1]} יחויב מחר (${match[2]}): סך הכול ${match[3]}, חלקך בתשלום ${match[4]}.`,
+        };
         match = /^(.+) will be billed tomorrow \((\d{2}\/\d{2}\/\d{4})\): (.+)$/s.exec(message);
         if (match) return {
             title: 'חיוב מנוי קרוב',

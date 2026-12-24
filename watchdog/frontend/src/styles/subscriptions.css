@@ -792,3 +792,103 @@
 }
 
 /* End Personal Subscription Details */
+
+
+/* Brand autocomplete (inside the shared form dialog) */
+
+.brand-autocomplete-dropdown {
+    position: absolute;
+    top: 100%;
+    inset-inline-start: 0;
+    z-index: 20;
+    width: max(100%, 260px);
+    max-height: 264px;
+    margin-top: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--wd-products-border);
+    border-radius: 16px;
+    background: var(--wd-products-card);
+    color: var(--wd-products-text);
+    box-shadow: 0 14px 34px rgba(27, 43, 36, 0.18);
+}
+
+.brand-autocomplete-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.brand-autocomplete-option.is-active {
+    background: var(--wd-products-count);
+}
+
+.brand-autocomplete-logo {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+.brand-autocomplete-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 13.5px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.brand-autocomplete-info strong {
+    font-weight: 600;
+}
+
+.brand-autocomplete-info span,
+.brand-autocomplete-message {
+    color: var(--wd-products-muted);
+    font-size: 12px;
+}
+
+.brand-autocomplete-message {
+    padding: 11px 12px;
+}
+
+.brand-autocomplete-custom {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    border-top: 1px solid var(--wd-products-border);
+    background: transparent;
+    color: var(--wd-products-forest);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.brand-autocomplete-custom:hover {
+    background: var(--wd-products-count);
+}
+
+.brand-autocomplete-selected {
+    margin-inline-end: 9px;
+}
+
+/* Subscription card brand */
+
+.sub-card-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.sub-card-brand > svg,
+.sub-card-brand > img {
+    flex-shrink: 0;
+}

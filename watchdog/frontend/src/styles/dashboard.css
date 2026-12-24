@@ -691,6 +691,44 @@ button.highlight-title {
     opacity: 0.65;
 }
 
+.dashboard-table tr[data-subscription-id] td {
+    transition:
+        background-color 0.35s ease,
+        border-color 0.35s ease;
+}
+
+.dashboard-table tr.dashboard-row-notification-highlight > td {
+    background-color: #fff0d6;
+    border-top: 2px solid #9c7048;
+    border-bottom: 2px solid #9c7048;
+}
+
+.dashboard-table tr.dashboard-row-notification-highlight > td:first-child {
+    box-shadow: inset 4px 0 0 #9c7048;
+}
+
+.dashboard-table tr.dashboard-row-notification-highlight > td:last-child {
+    box-shadow: inset -2px 0 0 #9c7048;
+}
+
+.dashboard-invitation-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.dashboard-invitation-card h2,
+.dashboard-invitation-card p {
+    margin: 0;
+}
+
+.dashboard-invitation-card.dashboard-invitation-highlight {
+    background-color: #fff0d6;
+    outline: 2px solid #9c7048;
+}
+
 .dashboard-table-price {
     font-weight: 650;
     white-space: nowrap;
@@ -1304,4 +1342,11 @@ html[dir="rtl"] .dashboard-account-menu {
     right: auto;
     left: 0;
     text-align: start;
+}
+
+html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:first-child {
+    box-shadow: inset -4px 0 0 #9c7048;
+}
+html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:last-child {
+    box-shadow: inset 2px 0 0 #9c7048;
 }

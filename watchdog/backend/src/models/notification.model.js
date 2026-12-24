@@ -67,6 +67,10 @@ const notificationSchema = new mongoose.Schema(
       required: true,
       default: false,
     },
+    isRead: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: {

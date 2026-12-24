@@ -4,12 +4,20 @@ import {
     MOCK_REFERENCE_DATE,
     MOCK_EXCHANGE_RATE,
     MOCK_CURRENT_USER_ID,
+    MOCK_NOTIFICATION_TESTER_ID,
+    MOCK_NOTIFICATION_TESTER_EMAIL,
+    MOCK_NOTIFICATION_TESTER_PASSWORD,
     mockSubscriptionDetails,
     mockPendingSubscription,
+    mockNotificationTesterUser,
+    mockNotificationTesterSubscriptionDetails,
+    mockNotificationTesterPendingSubscription,
     toSubscriptionListItem,
     computeMockSubscriptionsSummary,
     mockProductsResponse,
+    mockNotificationTesterProducts,
     mockNotificationsResponse,
+    mockNotificationTesterNotifications,
 } from './mockData.js';
 import { TOKEN_STORAGE_KEY } from '../constants/auth.constants.js';
 import {
@@ -19,6 +27,7 @@ import {
     ALLOWED_IMAGE_MIME_TYPES,
 } from '../constants/product.constants.js';
 import { calculateWarrantyEndDateFromDuration } from '../utils/products.utils.js';
+import { countUnreadNotifications } from '../utils/notifications.utils.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -42,13 +51,24 @@ function getEffectiveMockUser() {
         const raw = localStorage.getItem('watchdog_mock_user');
         if (raw) {
             const parsed = JSON.parse(raw);
-            return { ...clone(mockUserResponse.data.user), ...parsed };
+            const baseUser = parsed.email === MOCK_NOTIFICATION_TESTER_EMAIL
+                ? mockNotificationTesterUser
+                : mockUserResponse.data.user;
+            return { ...clone(baseUser), ...parsed };
         }
     } catch {
         // ignore storage errors
     }
     return clone(mockUserResponse.data.user);
 }
+
+const isNotificationTesterSession = () =>
+    getEffectiveMockUser().email === MOCK_NOTIFICATION_TESTER_EMAIL;
+
+const getCurrentMockUserId = () =>
+    isNotificationTesterSession()
+        ? MOCK_NOTIFICATION_TESTER_ID
+        : MOCK_CURRENT_USER_ID;
 
 function saveMockUser(user) {
     try {
@@ -62,15 +82,28 @@ function saveMockUser(user) {
 let inMemoryProdStateOverride = null;
 
 let mockProductsStore = null;
-let mockNotificationsStore = null;
 const mockBlobStore = new Map();
+const NOTIFICATIONS_STORAGE_PREFIX = 'watchdog_mock_notifications:';
 
 function buildDefaultProductsStore() {
+    if (isNotificationTesterSession()) {
+        return clone(mockNotificationTesterProducts);
+    }
     return clone(mockProductsResponse.data.products);
 }
 
 function buildDefaultNotificationsStore() {
-    return clone(mockNotificationsResponse.data.notifications);
+    let notifications;
+    if (isNotificationTesterSession()) {
+        notifications = mockNotificationTesterNotifications;
+    } else {
+        notifications = mockNotificationsResponse.data.notifications;
+    }
+
+    return clone(notifications).map((notification) => ({
+        ...notification,
+        isRead: notification.isRead === true,
+    }));
 }
 
 function getProductsStore() {
@@ -80,17 +113,36 @@ function getProductsStore() {
     return mockProductsStore;
 }
 
-function getNotificationsStore() {
-    if (!mockNotificationsStore) {
-        mockNotificationsStore = buildDefaultNotificationsStore();
-    }
-    return mockNotificationsStore;
+function getNotificationsStorageKey() {
+    return `${NOTIFICATIONS_STORAGE_PREFIX}${getCurrentMockUserId()}`;
 }
 
-export function resetMockStore() {
+function getNotificationsStore() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(getNotificationsStorageKey()));
+        if (Array.isArray(stored)) {
+            return stored.map((notification) => ({
+                ...notification,
+                isRead: notification.isRead === true,
+            }));
+        }
+    } catch {
+        // Fall back to the fixtures if storage is unavailable or invalid.
+    }
+    return buildDefaultNotificationsStore();
+}
+
+function saveNotificationsStore(notifications) {
+    try {
+        localStorage.setItem(getNotificationsStorageKey(), JSON.stringify(notifications));
+    } catch {
+        throw createApiError(500, 'INTERNAL_SERVER_ERROR', 'Could not save notification changes');
+    }
+}
+
+function resetMockSessionStores() {
     resetSubscriptionStore();
     mockProductsStore = buildDefaultProductsStore();
-    mockNotificationsStore = buildDefaultNotificationsStore();
     mockBlobStore.clear();
 
     inMemoryProdStateOverride = null;
@@ -99,6 +151,15 @@ export function resetMockStore() {
         localStorage.removeItem('watchdog_mock_prod_state');
     } catch {
         // ignore storage errors
+    }
+}
+
+export function resetMockStore() {
+    resetMockSessionStores();
+    try {
+        localStorage.removeItem(getNotificationsStorageKey());
+    } catch {
+        // Ignore storage errors when resetting test fixtures.
     }
 }
 
@@ -137,7 +198,11 @@ function getUtcDayStart(value) {
 
 function recalculateProductWarrantyFields(product) {
     const endDay = getUtcDayStart(product.warrantyEndDate);
-    const refDay = getUtcDayStart(MOCK_REFERENCE_DATE);
+    const refDay = getUtcDayStart(
+        isNotificationTesterSession()
+            ? new Date()
+            : MOCK_REFERENCE_DATE
+    );
     const days = endDay ? Math.round((endDay.getTime() - refDay.getTime()) / MS_PER_DAY) : 0;
     product.daysUntilExpiration = days;
     product.isWarrantyExpired = days < 0;
@@ -400,7 +465,16 @@ const VALID_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly', 'biennial'];
 const VALID_CURRENCIES = ['ILS', 'USD'];
 const MAX_YEARLY_INSTALLMENTS = 12;
 
-let subscriptionsStore = structuredClone([...mockSubscriptionDetails, mockPendingSubscription]);
+const buildDefaultSubscriptionsStore = () => structuredClone(
+    isNotificationTesterSession()
+        ? [
+            ...mockNotificationTesterSubscriptionDetails,
+            mockNotificationTesterPendingSubscription,
+        ]
+        : [...mockSubscriptionDetails, mockPendingSubscription]
+);
+
+let subscriptionsStore = buildDefaultSubscriptionsStore();
 let mockSubscriptionState = 'populated'; // 'populated' | 'empty' | 'error'
 
 const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
@@ -819,7 +893,11 @@ const normalizeMockOffer = (offer, { originalBillingDate, currency, frequency })
 };
 
 const mockRegisteredUsers = new Map(
-    mockSubscriptionDetails
+    [
+        ...mockSubscriptionDetails,
+        ...mockNotificationTesterSubscriptionDetails,
+        mockNotificationTesterPendingSubscription,
+    ]
         .flatMap((subscription) => subscription.participants)
         .filter((participant) => participant.userId != null)
         .map(({ userId, name, email }) => [
@@ -861,7 +939,7 @@ const calculateMockParticipantFields = (
     ).length;
 
     const currentParticipant = participants.find(
-        (p) => p.userId != null && p.userId === MOCK_CURRENT_USER_ID
+        (p) => p.userId != null && p.userId === getCurrentMockUserId()
     );
 
     const personalShare = isShared
@@ -1005,7 +1083,8 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
         ? structuredClone(existing.participants)
         : [];
     if (!existing && Array.isArray(payload.participantEmails) && payload.participantEmails.length > 0) {
-        const ownerEmail = 'ayala@example.com';
+        const currentUser = getEffectiveMockUser();
+        const ownerEmail = currentUser.email;
         const uniqueOtherEmails = [
             ...new Set(
                 payload.participantEmails
@@ -1018,8 +1097,8 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
         if (uniqueOtherEmails.length > 0) {
             rawParticipants = [
                 {
-                    userId: MOCK_CURRENT_USER_ID,
-                    name: 'Ayala Biton',
+                    userId: getCurrentMockUserId(),
+                    name: currentUser.name,
                     email: ownerEmail,
                     isOwner: true,
                     invitationStatus: 'Accepted',
@@ -1040,10 +1119,11 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
     );
     return {
         _id: existing?._id || `674f2000${Date.now()}`,
-        ownerUserId: existing?.ownerUserId || MOCK_CURRENT_USER_ID,
+        ownerUserId: existing?.ownerUserId || getCurrentMockUserId(),
         name: trimmedName,
         category,
-        icon: payload.icon ?? existing?.icon ?? null,
+        icon: payload.icon !== undefined
+        ? payload.icon: existing?.icon ?? null,
         price: round2(price),
         currency,
         frequency,
@@ -1060,7 +1140,7 @@ const buildMockSubscriptionRecord = (payload, existing = null) => {
 };
 
 const resetSubscriptionStore = () => {
-    subscriptionsStore = structuredClone([...mockSubscriptionDetails, mockPendingSubscription]);
+    subscriptionsStore = buildDefaultSubscriptionsStore();
     mockSubscriptionState = 'populated';
     if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(MOCK_SUB_STATE_KEY);
@@ -1114,7 +1194,7 @@ const addMockParticipants = (id, emails) => {
         );
     }
 
-    const ownerEmail = 'ayala@example.com';
+    const ownerEmail = getEffectiveMockUser().email;
     const normalizedEmails = [
         ...new Set(emails.map((email) => email.trim().toLowerCase()))
     ];
@@ -1209,7 +1289,7 @@ const removeMockParticipant = (id, identifier) => {
         );
     }
 
-    if (!subscription.isOwner && target.userId !== MOCK_CURRENT_USER_ID) {
+    if (!subscription.isOwner && target.userId !== getCurrentMockUserId()) {
         throw createMockError(
             403,
             'FORBIDDEN',
@@ -1277,7 +1357,7 @@ const respondToMockInvitation = (id, action) => {
     const subscription = subscriptionsStore[index];
 
     const participant = subscription.participants.find(
-        (p) => p.userId === MOCK_CURRENT_USER_ID
+        (p) => p.userId === getCurrentMockUserId()
     );
 
     if (!participant) {
@@ -1307,7 +1387,7 @@ const respondToMockInvitation = (id, action) => {
     if (action === 'decline') {
         const response = removeMockParticipant(
             id,
-            MOCK_CURRENT_USER_ID
+            getCurrentMockUserId()
         );
 
         return {
@@ -1318,7 +1398,7 @@ const respondToMockInvitation = (id, action) => {
 
     const participants = subscription.participants.map(
         (p) =>
-            p.userId === MOCK_CURRENT_USER_ID
+            p.userId === getCurrentMockUserId()
                 ? { ...p, invitationStatus: 'Accepted' }
                 : p
     );
@@ -1372,7 +1452,7 @@ const updateMockPaymentStatus = (id, paymentStatus) => {
 
     const participant = subscription.participants.find(
         (p) =>
-            p.userId === MOCK_CURRENT_USER_ID &&
+            p.userId === getCurrentMockUserId() &&
             p.invitationStatus === 'Accepted'
     );
 
@@ -1394,7 +1474,7 @@ const updateMockPaymentStatus = (id, paymentStatus) => {
 
     const participants = subscription.participants.map(
         (p) =>
-            p.userId === MOCK_CURRENT_USER_ID
+            p.userId === getCurrentMockUserId()
                 ? updatedParticipant
                 : p
     );
@@ -1441,10 +1521,10 @@ const subscriptionHandlers = {
 
             let subscriptions = structuredClone(subscriptionsStore).filter(
                 (subscription) =>
-                    subscription.ownerUserId === MOCK_CURRENT_USER_ID ||
+                    subscription.ownerUserId === getCurrentMockUserId() ||
                     subscription.participants.some(
                         (participant) =>
-                            participant.userId === MOCK_CURRENT_USER_ID &&
+                            participant.userId === getCurrentMockUserId() &&
                             participant.invitationStatus === 'Accepted'
                     )
             );
@@ -1482,10 +1562,10 @@ const subscriptionHandlers = {
                 throw createMockError(404, 'RESOURCE_NOT_FOUND', 'Subscription not found');
             }
             const hasAccess =
-                found.ownerUserId === MOCK_CURRENT_USER_ID ||
+                found.ownerUserId === getCurrentMockUserId() ||
                 found.participants.some(
                     (participant) =>
-                        participant.userId === MOCK_CURRENT_USER_ID
+                        participant.userId === getCurrentMockUserId()
                 );
 
             if (!hasAccess) {
@@ -1671,7 +1751,12 @@ const mockClient = {
         const body = config.data || {};
         const params = config.params || {};
 
-        await new Promise((resolve) => setTimeout(resolve, 120));
+        const markOneRead = method === 'PATCH' && /^\/notifications\/[^/]+\/read$/.test(url);
+        const markAllRead = method === 'PATCH' && url === '/notifications/read-all';
+        // Commit local read changes before yielding, so a reload cannot interrupt the mock write.
+        if (!markOneRead && !markAllRead) {
+            await new Promise((resolve) => setTimeout(resolve, 120));
+        }
 
         const requireAuth = () => {
             const token = localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -1687,11 +1772,26 @@ const mockClient = {
                     { field: 'email', message: 'Email and password are required' },
                 ]);
             }
-            if (body.password === 'wrongpassword') {
+            const normalizedEmail = String(body.email).trim().toLowerCase();
+            const isNotificationTester =
+                normalizedEmail === MOCK_NOTIFICATION_TESTER_EMAIL;
+
+            if (
+                body.password === 'wrongpassword' ||
+                (isNotificationTester &&
+                    body.password !== MOCK_NOTIFICATION_TESTER_PASSWORD)
+            ) {
                 throw createApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
             }
-            const user = { ...getEffectiveMockUser(), email: body.email };
+
+            const user = isNotificationTester
+                ? clone(mockNotificationTesterUser)
+                : {
+                    ...clone(mockUserResponse.data.user),
+                    email: normalizedEmail,
+                };
             saveMockUser(user);
+            resetMockSessionStores();
             return {
                 success: true,
                 data: { token: mockAuthResponse.data.token, user },
@@ -2129,6 +2229,7 @@ const mockClient = {
 
         // --- Notifications routes ---
         if (method === 'GET' && url === '/notifications') {
+            requireAuth();
             const store = getNotificationsStore();
             return {
                 success: true,
@@ -2137,18 +2238,77 @@ const mockClient = {
                 },
                 meta: {
                     totalCount: store.length,
+                    unreadCount: countUnreadNotifications(store),
                 },
             };
         }
 
+        if (markAllRead) {
+            requireAuth();
+            const store = getNotificationsStore();
+            let modifiedCount = 0;
+            for (const notification of store) {
+                if (!notification.isRead) {
+                    notification.isRead = true;
+                    modifiedCount += 1;
+                }
+            }
+            if (modifiedCount > 0) saveNotificationsStore(store);
+
+            return {
+                success: true,
+                message: 'All notifications marked as read',
+                data: { modifiedCount },
+                meta: { unreadCount: 0 },
+            };
+        }
+
+        if (markOneRead) {
+            requireAuth();
+            const { isRead = true } = body;
+            if (typeof isRead !== 'boolean') {
+                throw createApiError(400, 'VALIDATION_ERROR', 'Invalid input data', [
+                    { field: 'isRead', message: 'isRead must be a boolean' },
+                ]);
+            }
+
+            const id = decodeURIComponent(url.split('/')[2]);
+            const store = getNotificationsStore();
+            const notification = store.find((item) => item._id === id);
+
+            if (!notification) {
+                throw createApiError(
+                    404,
+                    'RESOURCE_NOT_FOUND',
+                    'Notification not found'
+                );
+            }
+
+            if (notification.isRead !== isRead) {
+                notification.isRead = isRead;
+                saveNotificationsStore(store);
+            }
+
+            return {
+                success: true,
+                message: isRead ? 'Notification marked as read' : 'Notification marked as unread',
+                data: {
+                    notification: clone(notification),
+                },
+                meta: { unreadCount: countUnreadNotifications(store) },
+            };
+        }
+
         if (method === 'DELETE' && /^\/notifications\/[^/]+$/.test(url)) {
-            const id = url.split('/')[2];
+            requireAuth();
+            const id = decodeURIComponent(url.split('/')[2]);
             const store = getNotificationsStore();
             const index = store.findIndex((item) => item._id === id);
             if (index === -1) {
                 throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Notification not found');
             }
             store.splice(index, 1);
+            saveNotificationsStore(store);
             return {
                 success: true,
                 message: 'Notification deleted',
@@ -2156,9 +2316,10 @@ const mockClient = {
         }
 
         if (method === 'DELETE' && url === '/notifications') {
+            requireAuth();
             const store = getNotificationsStore();
             const deletedCount = store.length;
-            store.splice(0, store.length);
+            saveNotificationsStore([]);
             return {
                 success: true,
                 message: 'All notifications deleted',

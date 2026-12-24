@@ -47,6 +47,7 @@ async function listNotifications(userId) {
         ...(typeof notification.toObject === 'function'
             ? notification.toObject()
             : notification),
+        isRead: notification.isRead === true,
         canNavigate: Boolean(
             notification.relatedEntityId &&
             accessibleIds[notification.relatedEntityType]?.has(
@@ -54,6 +55,46 @@ async function listNotifications(userId) {
             )
         ),
     }));
+}
+
+async function markNotificationRead(notificationId, userId, isRead = true) {
+    const notification =
+        await notificationRepository.markNotificationRead(
+            notificationId,
+            userId,
+            isRead
+        );
+
+    if (!notification) {
+        const existing =
+            await notificationRepository.findNotificationById(notificationId);
+
+        if (existing) {
+            throw new AppError(
+                403,
+                'FORBIDDEN',
+                'You cannot update this notification'
+            );
+        }
+
+        throw new AppError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Notification not found'
+        );
+    }
+
+    return typeof notification.toObject === 'function'
+        ? notification.toObject()
+        : notification;
+}
+
+async function countUnreadNotifications(userId) {
+    return notificationRepository.countUnreadNotifications(userId);
+}
+
+async function markAllNotificationsRead(userId) {
+    return notificationRepository.markAllNotificationsRead(userId);
 }
 
 async function deleteNotification(notificationId, userId) {
@@ -116,7 +157,9 @@ async function dispatchNotification({
     }
 
     const user = await userRepository.findUserById(userId);
-    if (!user || !user.emailNotificationsEnabled) {
+    const recipientEmail =
+        typeof user?.email === 'string' ? user.email.trim() : '';
+    if (!user || !user.emailNotificationsEnabled || !recipientEmail) {
         return notification;
     }
 
@@ -124,7 +167,7 @@ async function dispatchNotification({
 
     try {
         await emailService.sendEmail({
-            to: user.email,
+            to: recipientEmail,
             subject: localized.title,
             text: localized.message
         });
@@ -144,6 +187,9 @@ async function dispatchNotification({
 
 module.exports = {
     listNotifications,
+    markNotificationRead,
+    countUnreadNotifications,
+    markAllNotificationsRead,
     deleteNotification,
     deleteAllNotifications,
     dispatchNotification

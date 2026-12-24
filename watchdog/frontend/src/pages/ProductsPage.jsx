@@ -49,6 +49,9 @@ import {
     filterAndSortProducts,
 } from '../utils/products.utils.js';
 
+import { getNotificationTargetId } from '../utils/notifications.utils.js';
+import useNotificationHighlight from '../hooks/useNotificationHighlight.js';
+
 import '../styles/products-redesign.css';
 
 export default function ProductsPage() {
@@ -163,16 +166,29 @@ export default function ProductsPage() {
         };
     }, []);
 
-    // Support deep link from notifications: /products?productId=...
+    const resetNotificationFilters = useCallback(() => {
+        setSearch('');
+        setStatusFilter('ALL');
+    }, []);
+
+    const { highlightedId, isNotificationNavigation } = useNotificationHighlight({
+        entityType: 'Product',
+        targetAttribute: 'data-product-id',
+        isLoading: loading,
+        resetFilters: resetNotificationFilters,
+        detailParam: 'productId',
+    });
+
+    // Preserve direct product detail links from outside the notification flow.
     useEffect(() => {
         const deepLinkedId = searchParams.get('productId');
-        if (deepLinkedId && !loading && !isMutating && !mutationLockRef.current) {
+        if (deepLinkedId && !isNotificationNavigation && !loading && !isMutating && !mutationLockRef.current) {
             openProductDetails(deepLinkedId);
             const next = new URLSearchParams(searchParams);
             next.delete('productId');
             setSearchParams(next, { replace: true });
         }
-    }, [searchParams, setSearchParams, loading, isMutating, openProductDetails]);
+    }, [searchParams, setSearchParams, isNotificationNavigation, loading, isMutating, openProductDetails]);
 
     const summary = useMemo(() => computeProductsSummary(products), [products]);
 
@@ -444,8 +460,10 @@ export default function ProductsPage() {
                     <div className="wd-products-grid">
                         {visibleProducts.map((product) => (
                             <ProductCard
-                                key={product._id}
+                                key={getNotificationTargetId(product)}
                                 product={product}
+                                productId={getNotificationTargetId(product)}
+                                highlighted={highlightedId !== null && highlightedId === getNotificationTargetId(product)}
                                 disabled={isMutating}
                                 onOpen={openProductDetails}
                                 onDelete={requestDeleteProduct}
