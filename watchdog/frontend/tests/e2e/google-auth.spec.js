@@ -304,6 +304,36 @@ test.describe('Google Authentication UI', () => {
 
         await expect(page).toHaveURL(/\/products$/);
     });
+    test('17 - Google header logout returns to subscriptions after login', async ({ page }) => {
+        await installGoogle(page, identity());
+        await signIn(page);
+
+        await page.goto('/notifications');
+        await page.getByLabel('Account menu').click();
+        await page.getByRole('button', {
+            name: 'Logout',
+            exact: true,
+        }).click();
+
+        await expect(page).toHaveURL(/\/login$/);
+
+        await expect.poll(() =>
+            page.evaluate(() => localStorage.getItem('watchdog_token'))
+        ).toBeNull();
+
+        await googleButton(page).click();
+        await expect(page).toHaveURL(/\/subscriptions$/);
+    });
+
+    test('18 - Google profile logout returns to subscriptions after login', async ({ page }) => {
+        await installGoogle(page, identity());
+        await signIn(page);
+        await logout(page);
+
+        await googleButton(page).click();
+        await expect(page).toHaveURL(/\/subscriptions$/);
+    });
+
     test('06 - Session survives page refresh', async ({ page }) => {
         await installGoogle(page, identity());
 

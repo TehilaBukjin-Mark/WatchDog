@@ -1,4 +1,3 @@
-import { localizeMessage } from '../../i18n/messages.js';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -6,6 +5,7 @@ import * as subscriptionsApi from '../../api/subscriptions.api.js';
 import Button from '../../components/common/Button.jsx';
 import Loading from '../../components/common/Loading.jsx';
 import Error from '../../components/common/Error.jsx';
+import Toast from '../../components/common/Toast.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import SubscriptionTable from '../../components/subscriptions/SubscriptionTable.jsx';
 import ConfirmationModal from '../../components/common/ConfirmationModal.jsx';
@@ -53,6 +53,7 @@ export default function SubscriptionsPage() {
     const [loadError, setLoadError] = useState('');
     const [actionBanner, setActionBanner] = useState('');
     const [actionError, setActionError] = useState('');
+    const closeActionBanner = useCallback(() => setActionBanner(''), []);
 
     // Local filter, search & sort state
     const searchQuery = searchParams.get('q') || '';
@@ -362,11 +363,7 @@ export default function SubscriptionsPage() {
             <main className="subscriptions-page">
 
 
-                {actionBanner && (
-                    <div className="status-banner status-banner--success" role="status">
-                        {localizeMessage(actionBanner, t)}
-                    </div>
-                )}
+                <Toast message={actionBanner} onClose={closeActionBanner} duration={6000} />
 
                 {actionError && !subscriptionToCancel && !subscriptionToDelete && <Error message={actionError} />}
 

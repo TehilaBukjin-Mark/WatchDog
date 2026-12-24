@@ -605,7 +605,22 @@
     "filterHint": "Try changing your search or resetting the filters.",
     "resetFilters": "Reset filters",
     "deletePrefix": "Are you sure you want to delete",
-    "deleteSuffix": "? This will also permanently delete all attached receipts and documents."
+    "deleteSuffix": "? This will also permanently delete all attached receipts and documents.",
+    "deleteConfirmRedesign": "Yes, delete product",
+    "receiptsHelp": "Up to {{max}} files, PDF or image",
+    "detailsSubject": "details",
+    "loadingDetails": "Loading product details",
+    "purchaseDateRedesign": "Purchase date",
+    "warrantyEnded": "Warranty ended",
+    "serialNotesRedesign": "Notes & serial number",
+    "documentsHeading": "Documents",
+    "documentsCapacity": "{{n}} of {{max}}",
+    "addDocument": "Add document",
+    "remainingDocuments": "{{n}} left, up to {{size}}MB",
+    "documentTypeRedesign": "Document type",
+    "deleteProductRedesign": "Delete product",
+    "editDetailsRedesign": "Edit details",
+    "detailsAction": "Product"
   },
   "productStatus": {
     "ALL": "All",
@@ -659,7 +674,10 @@
     "deleteNamed": "Delete Notification: {{title}}",
     "clearQuestion": "Are you sure you want to permanently delete all {{n}} notifications?",
     "markAllRead": "Mark All as Read",
-    "markUnread": "Mark as unread"
+    "markUnread": "Mark as unread",
+    "totalCount_one": "{{count}} notification",
+    "totalCount_two": "{{count}} notifications",
+    "totalCount_other": "{{count}} notifications"
   },
   "legacy": {
     "subscriptions": "Subscriptions",

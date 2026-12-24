@@ -1,0 +1,100 @@
+/* "Are you sure?" dialogs (built on form-dialog.css) */
+
+.modal-overlay .modal.form-dialog.confirm-dialog {
+    max-width: 440px;
+    padding: 30px;
+    border-radius: 32px;
+}
+
+.confirm-dialog-heading {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.confirm-dialog .dog-face {
+    --dog-size: 60px;
+}
+
+.modal-overlay .confirm-dialog .form-dialog-title {
+    min-width: 0;
+    font-size: 23px;
+}
+
+.form-dialog.confirm-dialog .modal-content {
+    padding-top: 18px;
+}
+
+.confirm-dialog .confirm-dialog-text p {
+    margin: 0;
+    color: var(--wd-products-muted);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.confirm-dialog .confirm-dialog-text p + p {
+    margin-top: 4px;
+}
+
+.confirm-dialog-text .error {
+    align-items: flex-start;
+    margin: 0 0 12px;
+    padding: 9px 14px;
+    border-color: var(--wd-error-border);
+    border-radius: 14px;
+    background: var(--wd-error-surface);
+}
+
+.confirm-dialog-text p + .error {
+    margin: 12px 0 0;
+}
+
+.confirm-dialog .confirm-dialog-text .error p {
+    color: var(--wd-products-danger);
+    font-size: 13px;
+    text-align: start;
+}
+
+.confirm-dialog-text strong {
+    color: var(--wd-products-text);
+    font-weight: 700;
+}
+
+.confirm-dialog .form-dialog-actions {
+    margin-top: 24px;
+}
+
+.form-dialog.confirm-dialog .form-dialog-actions .button {
+    min-height: 46px;
+    padding: 6px 20px;
+}
+
+.form-dialog.confirm-dialog .form-dialog-actions .button:last-child {
+    flex: 1;
+    border-color: transparent;
+    background: var(--wd-products-green);
+    color: #fff;
+}
+
+.form-dialog.confirm-dialog .form-dialog-actions .button--danger:last-child {
+    background: var(--wd-products-danger);
+}
+
+.form-dialog.confirm-dialog .form-dialog-actions .button--danger:last-child:hover:not(:disabled) {
+    background: #822f24;
+}
+
+@media (max-width: 600px) {
+    .modal-overlay .modal.form-dialog.confirm-dialog {
+        padding: 24px 20px 20px;
+    }
+
+    .confirm-dialog .dog-face {
+        --dog-size: 52px;
+    }
+
+    .modal-overlay .confirm-dialog .form-dialog-title {
+        font-size: 21px;
+    }
+}

@@ -148,7 +148,7 @@ async function openDetails(page, name) {
         exact: true
     });
 
-    await expect(drawer.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(drawer.getByRole('heading', { name, exact: true, level: 3 })).toBeVisible();
 
     return drawer;
 }
@@ -516,15 +516,27 @@ test.describe('Product form - saving', () => {
     });
 });
 
+async function chooseDocument(page, drawer, type, files) {
+    const add = drawer.getByRole('button', { name: /^Add document/ });
+
+    // The types stay open after a rejected file.
+    if ((await add.getAttribute('aria-expanded')) === 'false') await add.click();
+
+    const choosing = page.waitForEvent('filechooser');
+    await drawer.getByRole('button', { name: type, exact: true }).click();
+    await (await choosing).setFiles(files);
+}
+
 test.describe('Products - edit, documents and delete', () => {
     test('Edit a product and keep the changes after refresh', async ({ page }) => {
         const ends = utcDate(300);
         await createProduct(page, 'Before Edit', { ends, store: 'KSP', files: [pdf()] });
 
         const drawer = await openDetails(page, 'Before Edit');
-        await drawer.getByRole('button', { name: 'Edit Details' }).click();
+        await drawer.getByRole('button', { name: 'Edit details' }).click();
 
         const dialog = formDialog(page, 'Edit');
+        await expect(drawer).toBeHidden();
         await expect(dialog.locator('#product-name')).toHaveValue('Before Edit');
         await expect(dialog.locator('#product-store')).toHaveValue('KSP');
         await expect(dialog.locator('#product-warranty-end')).toHaveValue(ends);
@@ -558,7 +570,7 @@ test.describe('Products - edit, documents and delete', () => {
         await createProduct(page, 'Keep Me');
 
         const drawer = await openDetails(page, 'Keep Me');
-        await drawer.getByRole('button', { name: 'Edit Details' }).click();
+        await drawer.getByRole('button', { name: 'Edit details' }).click();
 
         const dialog = formDialog(page, 'Edit');
         await dialog.locator('#product-name').fill('Changed');
@@ -575,15 +587,24 @@ test.describe('Products - edit, documents and delete', () => {
 
         const drawer = await openDetails(page, 'Documents');
 
-        await drawer.getByLabel('Document Type').selectOption('ProductImage');
-        await drawer.locator('input[type="file"]').setInputFiles(pdf('wrong.pdf'));
+        await chooseDocument(page, drawer, 'Product image', pdf('wrong.pdf'));
         await expect(
             drawer.getByText('Product image ("wrong.pdf") must be an image file (JPG, PNG, WEBP)')
         ).toBeVisible();
 
-        await drawer.locator('input[type="file"]').setInputFiles(png());
+        await chooseDocument(page, drawer, 'Product image', png());
         await expect(page.getByText('Documents uploaded successfully')).toBeVisible();
         await expect(drawer.locator('.wd-document-row')).toHaveCount(1);
+        await expect(drawer.getByText('1 of 5', { exact: true })).toBeVisible();
+        await expect(drawer.getByText(/^Product image · /)).toBeVisible();
+        await expect(drawer.getByText('must be an image file')).toHaveCount(0);
+
+        await chooseDocument(page, drawer, 'Warranty certificate', [
+            pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf'), pdf('d.pdf'), pdf('e.pdf')
+        ]);
+        await expect(
+            drawer.getByText('You can add up to 4 more documents to this product')
+        ).toBeVisible();
 
         await drawer.getByRole('button', { name: 'Preview photo.png' }).click();
         const preview = page.getByRole('dialog', { name: 'Preview: photo.png' });
@@ -611,13 +632,13 @@ test.describe('Products - edit, documents and delete', () => {
         const remove = card(page, 'Delete Me').getByRole('button', { name: 'Delete Delete Me' });
 
         await remove.click();
-        await expect(confirmation.getByText('"Delete Me"')).toBeVisible();
+        await expect(confirmation.getByText('Delete Me', { exact: true })).toBeVisible();
         await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
         await expect(confirmation).toBeHidden();
         await expect(card(page, 'Delete Me')).toHaveCount(1);
 
         await remove.click();
-        await confirmation.getByRole('button', { name: 'Yes, Delete Product' }).click();
+        await confirmation.getByRole('button', { name: 'Yes, delete product' }).click();
         await expect(page.getByText('Product "Delete Me" deleted')).toBeVisible();
         await expect(card(page, 'Delete Me')).toHaveCount(0);
 
@@ -627,6 +648,30 @@ test.describe('Products - edit, documents and delete', () => {
 });
 
 test.describe('Products - list, privacy and layout', () => {
+    test('The add menu closes when something else is used', async ({ page }) => {
+        await page.goto('/products');
+
+        const add = page.getByRole('button', { name: 'Add item', exact: true });
+        const option = page.getByRole('button', { name: 'Add product', exact: true });
+
+        for (const leave of [
+            () => page.getByRole('button', { name: 'Expired', exact: true }).click(),
+            () => page.keyboard.press('Escape'),
+            () => page.getByRole('link', { name: 'Profile', exact: true }).click()
+        ]) {
+            await add.click();
+            await expect(option).toBeVisible();
+            await leave();
+            await expect(option).toBeHidden();
+        }
+        await expect(page).toHaveURL(/\/profile$/);
+
+        await add.click();
+        await option.click();
+        await expect(formDialog(page, 'Add')).toBeVisible();
+        await expect(option).toBeHidden();
+    });
+
     test('Status, search and sort', async ({ page }) => {
         await createProduct(page, 'Camera', { purchased: utcDate(-20), ends: utcDate(400) });
         await createProduct(page, 'Blender', {

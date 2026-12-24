@@ -606,7 +606,22 @@
     "filterHint": "נסו לשנות את החיפוש או לאפס את הסינון.",
     "resetFilters": "איפוס סינון",
     "deletePrefix": "האם למחוק את",
-    "deleteSuffix": "? פעולה זו תמחק לצמיתות גם את כל הקבלות והמסמכים המצורפים."
+    "deleteSuffix": "? פעולה זו תמחק לצמיתות גם את כל הקבלות והמסמכים המצורפים.",
+    "deleteConfirmRedesign": "כן, למחוק את המוצר",
+    "receiptsHelp": "עד {{max}} קבצים, PDF או תמונה",
+    "detailsSubject": "המוצר",
+    "loadingDetails": "טוען את פרטי המוצר",
+    "purchaseDateRedesign": "תאריך רכישה",
+    "warrantyEnded": "האחריות הסתיימה",
+    "serialNotesRedesign": "הערות ומספר סידורי",
+    "documentsHeading": "מסמכים וקבלות",
+    "documentsCapacity": "{{n}} מתוך {{max}}",
+    "addDocument": "הוספת מסמך",
+    "remainingDocuments": "נותרו {{n}}, עד {{size}}MB",
+    "documentTypeRedesign": "סוג המסמך",
+    "deleteProductRedesign": "מחיקת המוצר",
+    "editDetailsRedesign": "עריכת פרטים",
+    "detailsAction": "פרטי"
   },
   "productStatus": {
     "ALL": "הכול",
@@ -660,7 +675,10 @@
     "deleteNamed": "מחיקת התראה: {{title}}",
     "clearQuestion": "האם למחוק לצמיתות את כל {{n}} ההתראות?",
     "markAllRead": "סימון כל ההתראות כנקראו",
-    "markUnread": "סימון כלא נקראה"
+    "markUnread": "סימון כלא נקראה",
+    "totalCount_one": "התראה אחת",
+    "totalCount_two": "{{count}} התראות",
+    "totalCount_other": "{{count}} התראות"
   },
   "legacy": {
     "subscriptions": "מנויים",

@@ -1,92 +1,5 @@
 /* WatchDog — Products & Warranties */
 
-/*
- * Page shell
- * The header and navigation are shared, so everything here is limited to the
- * products page with :has().
- */
-
-.dashboard-shell:has(.wd-products-page) {
-    --wd-ui-font: 'Plus Jakarta Sans', sans-serif;
-    background:
-        radial-gradient(ellipse 75% 85% at 18% 4%, #ffe1cb, transparent),
-        radial-gradient(ellipse 75% 90% at 100% 82%, #dfebda, transparent),
-        var(--wd-products-background);
-    color: var(--wd-products-text);
-}
-
-.dashboard-shell:has(.wd-products-page) .dashboard-header,
-.page-container:has(> .wd-products-page) {
-    max-width: 1084px;
-    padding-inline: 22px;
-}
-
-.dashboard-shell:has(.wd-products-page) .dashboard-header {
-    padding-block: 14px;
-}
-
-.page-container:has(> .wd-products-page) {
-    padding-top: 28px;
-}
-
-.dashboard-shell:has(.wd-products-page) .dashboard-brand {
-    gap: 11px;
-    color: var(--wd-products-text);
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: -0.3px;
-}
-
-.dashboard-shell:has(.wd-products-page) .dashboard-brand-icon,
-.dashboard-shell:has(.wd-products-page) .dashboard-avatar {
-    background: var(--wd-products-forest);
-}
-
-.dashboard-shell:has(.wd-products-page) .dashboard-brand-icon {
-    width: 28px;
-    height: 28px;
-}
-
-.dashboard-shell:has(.wd-products-page) .dashboard-brand-icon svg {
-    width: 18px;
-    height: 18px;
-}
-
-.dashboard-shell:has(.wd-products-page) .dashboard-avatar {
-    width: 36px;
-    height: 36px;
-    font-size: 14px;
-}
-
-.dashboard-shell:has(.wd-products-page) .floating-nav {
-    background: var(--wd-products-nav);
-    box-shadow: 0 14px 28px rgba(30, 40, 34, 0.38);
-    font-family: var(--wd-ui-font);
-}
-
-.dashboard-shell:has(.wd-products-page) .floating-bone {
-    color: var(--wd-products-yellow);
-    transform: scale(1.07, 1.18);
-}
-
-.dashboard-shell:has(.wd-products-page) .floating-add-symbol {
-    color: var(--wd-products-text);
-}
-
-.dashboard-shell:has(.wd-products-page) .floating-add-symbol svg {
-    stroke-width: 3;
-}
-
-/* The design uses a plain shield; hide the icon's check mark. */
-.dashboard-shell:has(.wd-products-page) .floating-nav .lucide-shield-check path:last-child {
-    display: none;
-}
-
-.dashboard-shell:has(.wd-products-page) .floating-nav-link.active {
-    background: #f6ebde;
-    color: var(--wd-products-text);
-}
-
 /* Page layout */
 
 .wd-products-page {
@@ -94,7 +7,6 @@
 
     display: flex;
     flex-direction: column;
-    padding-bottom: 120px;
     font-size: var(--products-text-size);
     line-height: 18px;
 }
@@ -107,11 +19,6 @@
 
 .wd-products-hero h1 {
     margin: 0;
-    color: var(--wd-products-text);
-    font-size: 33px;
-    font-weight: 800;
-    letter-spacing: -1.06px;
-    line-height: 45px;
 }
 
 .wd-products-hero p {
@@ -519,6 +426,12 @@
 
 /* Responsive */
 
+@media (min-width: 1500px) {
+    .wd-products-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 940px) {
     .wd-products-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -540,19 +453,12 @@
 }
 
 @media (max-width: 640px) {
-    .page-container:has(> .wd-products-page) {
-        padding-top: var(--wd-space-lg);
-    }
-
     .wd-products-page {
         --products-text-size: 14px;
     }
 
     .wd-products-hero h1 {
         max-width: 230px;
-        font-size: 26px;
-        letter-spacing: -1px;
-        line-height: 31px;
     }
 
     .wd-products-hero-dog {

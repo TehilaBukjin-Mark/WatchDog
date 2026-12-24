@@ -1,15 +1,18 @@
+import useLogoutRedirect from '../../hooks/useLogoutRedirect.js';
 
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import DashboardHeader from '../common/DashboardHeader';
 import FloatingNavigation from '../common/FloatingNavigation';
 import '../../styles/dashboard.css';
+import '../../styles/page-shell.css';
 import { useAuth } from '../../context/AuthContext';
 import { listNotifications } from '../../api/notifications.api';
 import { countUnreadNotifications } from '../../utils/notifications.utils.js';
 
 export default function AppLayout({ children }) {
-    const { user, logout } = useAuth();
+    const { user } = useAuth();
+    const handleLogout = useLogoutRedirect();
     const location = useLocation();
     const navigate = useNavigate();
     const [notificationsUnreadCount, setNotificationsUnreadCount] = useState(0);
@@ -65,7 +68,7 @@ export default function AppLayout({ children }) {
         <div className="app-layout dashboard-shell">
             <DashboardHeader
                 user={user}
-                onLogout={logout}
+                onLogout={handleLogout}
             />
 
             <main className="page-container">

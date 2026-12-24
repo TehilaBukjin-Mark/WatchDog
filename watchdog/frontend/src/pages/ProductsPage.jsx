@@ -508,18 +508,16 @@ export default function ProductsPage() {
                     }
                 }}
                 onConfirm={handleConfirmDeleteProduct}
-                title={t("products.deleteQuestion", { defaultValue: "Delete this product?" })}
-                confirmLabel={t("products.deleteConfirm", { defaultValue: "Yes, Delete Product" })}
-                pendingLabel={t("products.deleting", { defaultValue: "Deleting..." })}
+                title={t("products.deleteQuestion")}
+                confirmLabel={t("products.deleteConfirmRedesign")}
+                pendingLabel={t("products.deleting")}
                 confirmVariant="danger"
                 isPending={isMutating}
             >
-                <p className="text-sm text-slate-600">
-                    {t("products.deletePrefix", { defaultValue: "Are you sure you want to delete" })}{' '}
-                    <span dir="auto" className="font-semibold text-slate-900">
-                        "{productToDelete?.name}"
-                    </span>
-                    {t("products.deleteSuffix", { defaultValue: "? This will also permanently delete all attached receipts and documents." })}
+                <p>
+                    {t("products.deletePrefix")}{' '}
+                    <strong><bdi>{productToDelete?.name}</bdi></strong>
+                    {t("products.deleteSuffix")}
                 </p>
             </ConfirmationModal>
         </>

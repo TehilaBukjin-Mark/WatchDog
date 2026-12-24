@@ -13,24 +13,6 @@
     --dash-radius: var(--wd-radius-card);
 }
 
-/* Dashboard Background */
-
-.app-layout:has(.dashboard-hero) {
-    min-height: 100dvh;
-    background:
-        radial-gradient(
-            ellipse at bottom right,
-            var(--dash-sage) 0%,
-            transparent 55%
-        ),
-        linear-gradient(
-            135deg,
-            var(--dash-peach) 0%,
-            var(--dash-cream) 65%
-        );
-    color: var(--dash-ink);
-}
-
 /* Dashboard Hero */
 
 .dashboard-hero {
@@ -80,7 +62,6 @@
     line-height: 1.05;
     letter-spacing: -4px;
     color: var(--dash-ink);
-    font-variant-numeric: tabular-nums;
 }
 
 /* Responsive Hero */
@@ -111,30 +92,11 @@
 
 .dashboard-shell {
     min-height: 100dvh;
-    background:
-        radial-gradient(
-            ellipse at bottom right,
-            #e1ead8,
-            transparent 60%
-        ),
-        linear-gradient(
-            120deg,
-            #fce8d9,
-            #faf1e9
-        );
-    color: var(--dash-ink);
-}
-
-.dashboard-shell .page-container {
-    padding-bottom: 110px;
 }
 
 /* Header */
 
 .dashboard-header {
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 20px 32px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -351,14 +313,15 @@
 /* Compact Dashboard Hero */
 
 .dashboard-shell .subscriptions-page {
-    max-width: 1080px;
-    padding: 0 24px 100px;
+    max-width: none;
+    padding: 0;
     gap: 18px;
 }
 
 .dashboard-shell .dashboard-hero {
     min-height: 210px;
-    grid-template-columns: 43% 57%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
     padding: 0;
 }
 
@@ -370,7 +333,7 @@
 .dashboard-shell .dashboard-hero-content {
     align-self: end;
     gap: 6px;
-    padding: 0 0 24px 72px;
+    padding: 0 0 24px 24px;
 }
 
 .dashboard-shell .dashboard-hero-label {
@@ -383,10 +346,6 @@
 }
 
 @media (max-width: 640px) {
-    .dashboard-header {
-        padding: 16px 20px;
-    }
-
     .dashboard-shell .dashboard-hero {
         grid-template-columns: 1fr;
         gap: 10px;

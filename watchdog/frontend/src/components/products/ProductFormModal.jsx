@@ -251,7 +251,6 @@ export default function ProductFormModal({
                                 dir="auto"
                                 value={form.name}
                                 onChange={(e) => handleChange('name', e.target.value)}
-                                placeholder={t("products.nameExample", { defaultValue: "e.g. MacBook Pro" })}
                                 aria-invalid={fieldErrors.name ? true : undefined}
                                 aria-describedby={fieldErrors.name ? 'product-name-error' : undefined}
                                 required
@@ -265,7 +264,6 @@ export default function ProductFormModal({
                                 dir="auto"
                                 value={form.storeName}
                                 onChange={(e) => handleChange('storeName', e.target.value)}
-                                placeholder={t("products.optional", { defaultValue: "Optional" })}
                             />
                         </Field>
 
@@ -342,7 +340,6 @@ export default function ProductFormModal({
                                 dir="auto"
                                 value={form.notes}
                                 onChange={(e) => handleChange('notes', e.target.value)}
-                                placeholder={t("products.notesExample", { defaultValue: "e.g. serial number" })}
                             />
                         </Field>
 
@@ -373,14 +370,16 @@ export default function ProductFormModal({
                                         }}
                                     />
                                     <span className="form-dialog-upload-text">
-                                        {attachments.length > 0
-                                            ? t("products.filesAdded", { defaultValue: "{{n}} of {{max}} added", n: attachments.length, max: MAX_PRODUCT_DOCUMENTS })
-                                            : t("products.pdfOrImage", { defaultValue: "PDF or image" })}
+                                        {attachments.length > 0 &&
+                                            t("products.filesAdded", { n: attachments.length, max: MAX_PRODUCT_DOCUMENTS })}
                                     </span>
                                     <span className="dialog-field-add" aria-hidden="true">
                                         <Plus size={15} />
                                     </span>
                                 </span>
+                                <small className="form-dialog-upload-note">
+                                    {t("products.receiptsHelp", { max: MAX_PRODUCT_DOCUMENTS })}
+                                </small>
                             </label>
                         )}
 

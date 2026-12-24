@@ -136,6 +136,6 @@ test('account language persists, notifications reload, and failed changes leave 
     const login = await loginResponse;
     expect(login.ok()).toBeTruthy();
     expect((await login.json()).data.user.preferredLanguage).toBe('he');
-    await expect(page).toHaveURL(/\/notifications$/);
+    await expect(page).toHaveURL(/\/subscriptions$/);
     await expectLanguage(page, 'he');
 });
