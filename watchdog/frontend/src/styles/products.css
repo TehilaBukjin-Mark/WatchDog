@@ -679,7 +679,7 @@
     border-radius: 28px;
     background: var(--wd-products-card);
     box-shadow: 0 20px 60px rgba(0,0,0,.25);
-    font-family: 'Plus Jakarta Sans', var(--wd-ui-font);
+    font-family: var(--wd-dialog-font);
 }
 
 .wd-preview-header > div:first-child {

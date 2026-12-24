@@ -157,6 +157,23 @@ const findAccessibleProductIds = async (userId, productIds) => {
     }).distinct('_id');
 };
 
+
+const renameProductDocument = async (userId, productId, docId, fileName) => {
+    return Product.findOneAndUpdate(
+        {
+            _id: productId,
+            userId,
+            'documents._id': docId
+        },
+        {
+            $set: {
+                'documents.$.fileName': fileName
+            }
+        },
+        UPDATE_OPTIONS
+    );
+};
+
 module.exports = {
     findAccessibleProductIds,
     deleteProductIfDocumentsUnchanged,
@@ -167,6 +184,7 @@ module.exports = {
     updateProductById,
     addProductDocuments,
     removeProductDocument,
+    renameProductDocument,
     deleteProductById,
     findProductsWarrantyEndingBetween,
     deleteProductAndReturnDocument,

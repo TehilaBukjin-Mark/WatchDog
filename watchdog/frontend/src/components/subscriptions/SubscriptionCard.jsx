@@ -4,7 +4,7 @@ import Button from '../common/Button.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import {
     formatCurrency,
-    formatDate,
+    formatDisplayDate,
     getNextChargeDate,
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
@@ -104,8 +104,8 @@ export default function SubscriptionCard({
                     <Sparkles size={14} />
                     <span>
                         {offer.type === 'freeTrial'
-                            ? `Free Trial active until ${formatDate(offer.endDate)} — then ${formatCurrency(price, currency)} / ${frequency}`
-                            : `Introductory price (${formatCurrency(offer.price, offer.currency || currency)}) until ${formatDate(offer.endDate)} — then ${formatCurrency(price, currency)}`}
+                            ? `Free Trial active until ${formatDisplayDate(offer.endDate)} — then ${formatCurrency(price, currency)} / ${frequency}`
+                            : `Introductory price (${formatCurrency(offer.price, offer.currency || currency)}) until ${formatDisplayDate(offer.endDate)} — then ${formatCurrency(price, currency)}`}
                     </span>
                 </div>
             )}
@@ -114,13 +114,13 @@ export default function SubscriptionCard({
                 <div className="sub-meta-item">
                     <Calendar size={14} />
                     {isCanceled ? (
-                        <span>Canceled on {formatDate(canceledAt)} (retained 30 days)</span>
+                        <span>Canceled on {formatDisplayDate(canceledAt)} (retained 30 days)</span>
                     ) : (
                         <span>
                             {nextInstallmentDate ? 'Next installment' : 'Next billing'}:
                             {' '}
                             <strong>
-                                {formatDate(getNextChargeDate(subscription))}
+                                {formatDisplayDate(getNextChargeDate(subscription))}
                             </strong>
                         </span>
                     )}
@@ -129,7 +129,7 @@ export default function SubscriptionCard({
                     <div className="sub-meta-item">
                         <Calendar size={14} />
                         <span>
-                            Annual renewal: <strong>{formatDate(nextBillingDate)}</strong>
+                            Annual renewal: <strong>{formatDisplayDate(nextBillingDate)}</strong>
                         </span>
                     </div>
                 )}

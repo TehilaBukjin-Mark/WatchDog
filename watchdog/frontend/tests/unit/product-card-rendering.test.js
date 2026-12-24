@@ -73,7 +73,7 @@ describe('ProductCard', () => {
     });
 
     for (const days of [200, 5, -5]) {
-        it(`shows one delete icon and one details button (${days} days)`, () => {
+        it(`shows details, edit and delete buttons (${days} days)`, () => {
             const buttons = getButtons(
                 render(makeProduct({ daysUntilExpiration: days }))
             );
@@ -81,9 +81,14 @@ describe('ProductCard', () => {
             assert.deepEqual(buttons.map(getText), [
                 'Receipts & details 2',
                 '',
+                '',
             ]);
-            assert.match(buttons[1], /<svg/);
-            assert.match(buttons[1], /aria-label="Delete Television"/);
+            const edit = buttons.find(b => b.includes('aria-label="Edit Television"'));
+            const remove = buttons.find(b => b.includes('aria-label="Delete Television"'));
+            assert.ok(edit);
+            assert.ok(remove);
+            assert.match(edit, /<svg/);
+            assert.match(remove, /<svg/);
         });
     }
 
@@ -103,29 +108,39 @@ describe('ProductCard', () => {
         const product = makeProduct();
         const calls = [];
 
-        const [details, remove, ...rest] = findButtonElements(
+        const buttons = findButtonElements(
             ProductCard({
                 product,
                 onOpen: (id) => calls.push(['open', id]),
+                onEdit: (item) => calls.push(['edit', item]),
                 onDelete: (item) => calls.push(['delete', item]),
             })
         );
 
-        assert.equal(rest.length, 0);
+        assert.equal(buttons.length, 3);
+        const details = buttons.find(b => b.props['aria-label']?.startsWith('Receipts & details for '));
+        const edit = buttons.find(b => b.props['aria-label'] === 'Edit Television');
+        const remove = buttons.find(b => b.props['aria-label'] === 'Delete Television');
+
+        assert.ok(details);
+        assert.ok(edit);
+        assert.ok(remove);
 
         details.props.onClick();
-        assert.deepEqual(calls, [['open', 'product-1']]);
-
+        edit.props.onClick();
         remove.props.onClick();
-        assert.equal(calls.length, 2);
-        assert.equal(calls[1][0], 'delete');
-        assert.equal(calls[1][1], product);
+
+        assert.deepEqual(calls, [
+            ['open', 'product-1'],
+            ['edit', product],
+            ['delete', product],
+        ]);
     });
 
-    it('disables both buttons while a mutation is running', () => {
+    it('disables all three buttons while a mutation is running', () => {
         const buttons = getButtons(render(makeProduct(), { disabled: true }));
 
-        assert.equal(buttons.length, 2);
+        assert.equal(buttons.length, 3);
         assert.ok(buttons.every((button) => button.includes('disabled=""')));
     });
 

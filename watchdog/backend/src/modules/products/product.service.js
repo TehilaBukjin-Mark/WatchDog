@@ -395,6 +395,75 @@ async function processDocumentCleanup(tasks) {
     }
 }
 
+
+async function renameDocument(userId, productId, docId, fileName) {
+    const product = await getOwnedProduct(userId, productId);
+
+    if (!mongoose.isObjectIdOrHexString(docId)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Invalid document ID');
+    }
+
+    const document = product.documents.id(docId);
+
+    if (!document) {
+        throw new AppError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Product or document not found'
+        );
+    }
+
+    const normalized = typeof fileName === 'string'
+        ? fileName.trim()
+        : '';
+
+    if (
+        !normalized ||
+        normalized.length > 255 ||
+        normalized === '.' ||
+        normalized === '..' ||
+        /[<>:"\/\\|?*\u0000-\u001F\u007F]/.test(normalized)
+    ) {
+        throw new AppError(
+            400,
+            'VALIDATION_ERROR',
+            'Invalid file name'
+        );
+    }
+
+    const getExtension = name => {
+        const dot = name.lastIndexOf('.');
+        return dot > 0 && dot < name.length - 1
+            ? name.slice(dot).toLowerCase()
+            : '';
+    };
+
+    if (getExtension(normalized) !== getExtension(document.fileName)) {
+        throw new AppError(
+            400,
+            'VALIDATION_ERROR',
+            'The file extension cannot be changed'
+        );
+    }
+
+    const result = await productRepository.renameProductDocument(
+        userId,
+        productId,
+        docId,
+        normalized
+    );
+
+    if (!result) {
+        throw new AppError(
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Product or document not found'
+        );
+    }
+
+    return formatProduct(result);
+}
+
 async function deleteDocument(userId, productId, docId) {
     const product = await getOwnedProduct(userId, productId);
 
@@ -528,6 +597,7 @@ module.exports = {
     updateProduct,
     addDocuments,
     deleteDocument,
+    renameDocument,
     deleteProduct,
     getDocumentFile,
 };

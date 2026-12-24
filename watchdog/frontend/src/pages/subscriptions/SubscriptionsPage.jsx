@@ -434,6 +434,12 @@ export default function SubscriptionsPage() {
                         />
 
                         <SubscriptionTable
+                            onAdd={() => {
+                                if (mutationLockRef.current) return;
+                                setEditingSubscription(null);
+                                setFormError('');
+                                setIsFormOpen(true);
+                            }}
                             searchQuery={searchQuery}
                             onSearchChange={setSearchQuery}
                             subscriptions={filteredSubscriptions}

@@ -404,9 +404,10 @@
 
 .sub-form-actions {
     display: flex;
-    justify-content: flex-end;
-    gap: 10px;
+    justify-content: var(--wd-dialog-action-align);
+    gap: var(--wd-dialog-action-gap);
     margin-top: 20px;
+    flex-wrap: wrap;
 }
 
 /* Sticky Summary Bar */
@@ -753,8 +754,9 @@
 
 .sub-form-actions {
     margin-top: 12px;
-    gap: 8px;
+    gap: var(--wd-dialog-action-gap);
     flex-wrap: wrap;
+    justify-content: var(--wd-dialog-action-align);
 }
 
 @media (max-width: 480px) {

@@ -18,7 +18,7 @@
 
 .modal-overlay .confirm-dialog .form-dialog-title {
     min-width: 0;
-    font-size: 23px;
+    font-size: var(--wd-dialog-title-size);
 }
 
 .form-dialog.confirm-dialog .modal-content {
@@ -66,12 +66,12 @@
 }
 
 .form-dialog.confirm-dialog .form-dialog-actions .button {
-    min-height: 46px;
-    padding: 6px 20px;
+    min-height: var(--wd-dialog-action-height);
+    padding: 6px var(--wd-dialog-action-padding);
 }
 
 .form-dialog.confirm-dialog .form-dialog-actions .button:last-child {
-    flex: 1;
+    flex: 0 0 auto;
     border-color: transparent;
     background: var(--wd-products-green);
     color: #fff;
@@ -95,6 +95,6 @@
     }
 
     .modal-overlay .confirm-dialog .form-dialog-title {
-        font-size: 21px;
+        font-size: var(--wd-dialog-title-size);
     }
 }

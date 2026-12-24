@@ -126,7 +126,7 @@
 }
 
 .dashboard-shell .floating-add-symbol svg {
-    stroke-width: 3;
+    stroke-width: 2.5;
 }
 
 /* The design uses a plain shield; hide the icon's check mark. */

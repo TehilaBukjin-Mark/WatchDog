@@ -112,7 +112,7 @@ export default function FloatingNavigation({
                         </svg>
 
                         <span className="floating-add-symbol">
-                            {isOpen ? <X size={20} /> : <Plus size={22} />}
+                            {isOpen ? <X size={16} /> : <Plus size={16} />}
                         </span>
                     </span>
                     <span className="floating-nav-label">Add</span>

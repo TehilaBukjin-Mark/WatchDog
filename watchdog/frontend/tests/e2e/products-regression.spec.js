@@ -1,3 +1,4 @@
+import { assertResponsiveActions } from './helpers/dialog-layout.js';
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -533,7 +534,9 @@ test.describe('Products - edit, documents and delete', () => {
         await createProduct(page, 'Before Edit', { ends, store: 'KSP', files: [pdf()] });
 
         const drawer = await openDetails(page, 'Before Edit');
-        await drawer.getByRole('button', { name: 'Edit Details' }).click();
+        await expect(drawer.getByRole('button', { name: 'Edit Details' })).toHaveCount(0);
+        await drawer.getByRole('button', { name: 'Close product details' }).click();
+        await card(page, 'Before Edit').getByRole('button', { name: 'Edit Before Edit', exact: true }).click();
 
         const dialog = formDialog(page, 'Edit');
         await expect(drawer).toBeHidden();
@@ -553,9 +556,9 @@ test.describe('Products - edit, documents and delete', () => {
         await expect(dialog).toBeHidden();
         await expect(page.getByText('Product updated successfully')).toBeVisible();
 
-        // The open details update as well.
-        await expect(drawer.getByRole('heading', { name: 'After Edit' })).toBeVisible();
-        await expect(drawer.getByText('Updated note')).toBeVisible();
+        await expect(drawer).toBeHidden();
+        const editedDetails = await openDetails(page, 'After Edit');
+        await expect(editedDetails.getByText('Updated note')).toBeVisible();
 
         await page.reload();
         await expect(card(page, 'Before Edit')).toHaveCount(0);
@@ -570,7 +573,9 @@ test.describe('Products - edit, documents and delete', () => {
         await createProduct(page, 'Keep Me');
 
         const drawer = await openDetails(page, 'Keep Me');
-        await drawer.getByRole('button', { name: 'Edit Details' }).click();
+        await expect(drawer.getByRole('button', { name: 'Edit Details' })).toHaveCount(0);
+        await drawer.getByRole('button', { name: 'Close product details' }).click();
+        await card(page, 'Keep Me').getByRole('button', { name: 'Edit Keep Me', exact: true }).click();
 
         const dialog = formDialog(page, 'Edit');
         await dialog.locator('#product-name').fill('Changed');
@@ -802,5 +807,281 @@ test.describe('Products - list, privacy and layout', () => {
             'radio',
             'submit'
         ]));
+    });
+});
+
+
+test.describe('UI polish regression', () => {
+    test('Rename file: cancel, save, refresh and preserve original bytes', async ({ page }) => {
+        await createProduct(page, 'Rename Product', {
+            files: [pdf('original.pdf'), pdf('other.pdf')]
+        });
+
+        let drawer = await openDetails(page, 'Rename Product');
+
+        await drawer.getByRole('button', { name: 'Rename original.pdf', exact: true }).click();
+        await drawer.getByRole('textbox', { name: 'New file name' }).fill('discard');
+        await drawer.getByRole('button', { name: 'Cancel rename' }).click();
+
+        await expect(drawer.getByText('original.pdf', { exact: true })).toBeVisible();
+
+        const baseName = '\u05d7\u05e9\u05d1\u05d5\u05e0\u05d9\u05ea';
+        const newName = baseName + '.pdf';
+
+        await drawer.getByRole('button', { name: 'Rename original.pdf', exact: true }).click();
+        await drawer.getByRole('textbox', { name: 'New file name' }).fill(baseName);
+
+        const responsePromise = page.waitForResponse(r =>
+            r.request().method() === 'PATCH' &&
+            /\/products\/[^/]+\/documents\/[^/]+$/.test(new URL(r.url()).pathname)
+        );
+
+        await drawer.getByRole('button', { name: 'Save file name' }).click();
+        expect((await responsePromise).ok()).toBe(true);
+
+        await expect(drawer.getByText(newName, { exact: true })).toBeVisible();
+        await expect(drawer.getByText('other.pdf', { exact: true })).toBeVisible();
+
+        await page.reload();
+        drawer = await openDetails(page, 'Rename Product');
+
+        await expect(drawer.getByText(newName, { exact: true })).toBeVisible();
+        await expect(drawer.getByText('original.pdf', { exact: true })).toHaveCount(0);
+
+        const downloadPromise = page.waitForEvent('download');
+
+        await drawer.getByRole('button', {
+            name: 'Download ' + newName,
+            exact: true
+        }).click();
+
+        const download = await downloadPromise;
+        expect(download.suggestedFilename()).toBe(newName);
+        expect(await readFile(await download.path())).toEqual(pdfContent);
+    });
+
+    test('Rename file: invalid names and unauthorized callers are rejected', async ({
+        page, browser, request
+    }) => {
+        test.setTimeout(60000);
+
+        await createProduct(page, 'Protected File', {
+            files: [pdf('original.pdf')]
+        });
+
+        const drawer = await openDetails(page, 'Protected File');
+
+        await drawer.getByRole('button', { name: 'Rename original.pdf', exact: true }).click();
+        await drawer.getByRole('textbox', { name: 'New file name' }).fill('protected');
+
+        const responsePromise = page.waitForResponse(r =>
+            r.request().method() === 'PATCH' &&
+            /\/products\/[^/]+\/documents\/[^/]+$/.test(new URL(r.url()).pathname)
+        );
+
+        await drawer.getByRole('button', { name: 'Save file name' }).click();
+
+        const response = await responsePromise;
+        expect(response.ok()).toBe(true);
+
+        const url = response.url();
+        const headers = await response.request().allHeaders();
+        expect(headers.authorization).toMatch(/^Bearer /i);
+
+        const owner = { Authorization: headers.authorization };
+
+        for (const fileName of ['', '   ', '../outside.pdf', 'wrong.png', 'x'.repeat(256) + '.pdf']) {
+            const rejected = await request.patch(url, {
+                headers: owner,
+                data: { fileName }
+            });
+
+            expect([400, 422]).toContain(rejected.status());
+        }
+
+        const anonymous = await request.patch(url, {
+            data: { fileName: 'anonymous.pdf' }
+        });
+
+        expect(anonymous.status()).toBe(401);
+
+        const otherContext = await browser.newContext({
+            baseURL: new URL(page.url()).origin
+        });
+
+        try {
+            const other = await otherContext.newPage();
+            await protect(other);
+            await register(other, 'Other Owner');
+
+            const listPromise = other.waitForResponse(r =>
+                r.request().method() === 'GET' &&
+                r.url().startsWith(apiOrigin) &&
+                new URL(r.url()).pathname.endsWith('/products')
+            );
+
+            await other.goto('/products');
+
+            const list = await listPromise;
+            const otherHeaders = await list.request().allHeaders();
+
+            expect(otherHeaders.authorization).toMatch(/^Bearer /i);
+            expect(otherHeaders.authorization).not.toBe(headers.authorization);
+
+            const forbidden = await request.patch(url, {
+                headers: { Authorization: otherHeaders.authorization },
+                data: { fileName: 'stolen.pdf' }
+            });
+
+            expect([403, 404]).toContain(forbidden.status());
+        } finally {
+            await otherContext.close();
+        }
+
+        await page.reload();
+
+        const saved = await openDetails(page, 'Protected File');
+        await expect(saved.getByText('protected.pdf', { exact: true })).toBeVisible();
+    });
+
+    test('Five product photos and long names fit desktop and mobile', async ({ page }) => {
+        test.setTimeout(60000);
+
+        const name = 'LongProductName'.repeat(3);
+        const filenames = [
+            'LongFileName'.repeat(8) + '.png',
+            'photo-2.png',
+            'photo-3.png',
+            'photo-4.png',
+            'photo-5.png'
+        ];
+
+        const dialog = await openAdd(page);
+
+        await dialog.locator('#product-name').fill(name);
+        await fileInput(dialog).setInputFiles(filenames.map(n => png(n)));
+
+        for (const fileName of filenames) {
+            await dialog.getByLabel('File type for ' + fileName).selectOption('ProductImage');
+        }
+
+        await submitCreate(page, dialog, name);
+
+        for (const width of [1440, 768, 390, 320]) {
+            await page.setViewportSize({ width, height: 900 });
+
+            const productCard = card(page, name);
+
+            await expect(productCard.locator('img.wd-thumbnail-image')).toBeVisible();
+
+            await expect.poll(() => productCard.evaluate(el =>
+                el.scrollWidth - el.clientWidth
+            )).toBeLessThanOrEqual(1);
+
+            const drawer = await openDetails(page, name);
+            const photos = drawer.getByRole('button', { name: /^View product photo / });
+
+            await expect(photos).toHaveCount(5);
+
+            const sizes = await photos.evaluateAll(elements =>
+                elements.map(el => {
+                    const box = el.getBoundingClientRect();
+                    return { width: box.width, height: box.height };
+                })
+            );
+
+            for (const key of ['width', 'height']) {
+                const values = sizes.map(size => size[key]);
+                expect(Math.max(...values) - Math.min(...values)).toBeLessThanOrEqual(2);
+            }
+
+            await expect.poll(() => drawer.evaluate(el =>
+                el.scrollWidth - el.clientWidth
+            )).toBeLessThanOrEqual(1);
+
+            await expect.poll(() => page.evaluate(() =>
+                document.documentElement.scrollWidth - window.innerWidth
+            )).toBeLessThanOrEqual(1);
+
+            await drawer.getByRole('button', { name: 'Close product details' }).click();
+        }
+    });
+
+    test('Empty states work on every main page', async ({ page }) => {
+        for (const [url, heading] of [
+            ['/subscriptions', 'No subscriptions yet'],
+            ['/products', 'No products yet'],
+            ['/notifications', 'No new notifications']
+        ]) {
+            await page.goto(url);
+            await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+
+            await page.setViewportSize({ width: 320, height: 740 });
+
+            await expect.poll(() => page.evaluate(() =>
+                document.documentElement.scrollWidth - window.innerWidth
+            )).toBeLessThanOrEqual(1);
+        }
+    });
+
+    test('Product form actions remain compact, left aligned and usable', async ({ page }) => {
+        const dialog = await openAdd(page);
+
+        await assertResponsiveActions(page,
+            dialog.locator('.form-dialog-actions'),
+            { dialog, minButtons: 2 }
+        );
+
+        await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await expect(dialog).toBeHidden();
+    });
+});
+
+
+test.describe('Touch controls', () => {
+    test.use({
+        hasTouch: true,
+        viewport: { width: 390, height: 844 }
+    });
+
+    test('Touch controls have sufficiently large hit targets', async ({ page }) => {
+        expect(await page.evaluate(() =>
+            matchMedia('(pointer: coarse)').matches
+        )).toBe(true);
+
+        await createProduct(page, 'Touch Product', {
+            files: [pdf('receipt.pdf')]
+        });
+
+        const product = card(page, 'Touch Product');
+
+        const assertTouchTarget = async locator => {
+            await expect(locator).toBeVisible();
+            const bounds = await locator.boundingBox();
+            expect(bounds.width).toBeGreaterThanOrEqual(43.5);
+            expect(bounds.height).toBeGreaterThanOrEqual(43.5);
+        };
+
+        await assertTouchTarget(product.getByRole('button', { name: /^Receipts & details/ }));
+        await assertTouchTarget(product.getByRole('button', { name: 'Edit Touch Product' }));
+        await assertTouchTarget(product.getByRole('button', { name: 'Delete Touch Product' }));
+
+        const drawer = await openDetails(page, 'Touch Product');
+
+        for (const action of ['Rename', 'Preview', 'Download', 'Delete']) {
+            await assertTouchTarget(drawer.getByRole('button', {
+                name: action + ' receipt.pdf',
+                exact: true
+            }));
+        }
+
+        await drawer.getByRole('button', { name: 'Close product details' }).click();
+
+        await product.getByRole('button', { name: 'Edit Touch Product' }).click();
+
+        const edit = formDialog(page, 'Edit');
+
+        await assertTouchTarget(edit.getByRole('button', { name: 'Save changes', exact: true }));
+        await assertTouchTarget(edit.getByRole('button', { name: 'Cancel', exact: true }));
     });
 });
