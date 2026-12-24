@@ -5,7 +5,7 @@ const dotenv = require('dotenv');
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 // validate jwt secret in production
-if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'dev_secret_change_me')) 
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'dev_secret_change_me'))
 {
     throw new Error('A secure JWT_SECRET is required in production');
 }
@@ -37,6 +37,7 @@ clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
 mongoUri: process.env.MONGO_URI || 'mongodb://localhost:27017/watchdog',
 jwtSecret: process.env.JWT_SECRET || 'dev_secret_change_me',
 jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
 usdToIlsRate: Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 3.65,
 storageDriver,
 localStoragePath: path.resolve(

@@ -26,6 +26,18 @@ const authController = {
     });
   }),
 
+  googleLogin: asyncHandler(async (req, res) => {
+    const { credential } = req.body;
+    const result = await authService.googleLogin({ credential });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Google authentication successful',
+      data: result,
+      meta: {},
+    });
+  }),
+
   forgotPassword: asyncHandler(async (req, res) => {
     const { email } = req.body;
     const result = await authService.forgotPassword({ email });

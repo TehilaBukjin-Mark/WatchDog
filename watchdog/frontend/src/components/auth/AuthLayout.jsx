@@ -1,10 +1,40 @@
-﻿import React from 'react';
+import React from 'react';
+import { GoogleLogin } from '@react-oauth/google';
 import { PawPrint } from 'lucide-react';
 import Button from '../common/Button.jsx';
 import detectiveDog from '../../assets/watchdog/detective-dog.png';
 import '../../styles/auth-redesign.css';
 
-function GoogleAuthButton() {
+function GoogleAuthButton({ onSuccess, onError, disabled }) {
+    const isGoogleConfigured =
+        Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()) &&
+        import.meta.env.VITE_USE_MOCK_API !== 'true';
+
+    if (isGoogleConfigured) {
+        return (
+            <>
+                <div
+                    className="wd-google-live"
+                    aria-busy={disabled}
+                    inert={disabled ? '' : undefined}
+                >
+                    <GoogleLogin
+                        onSuccess={onSuccess}
+                        onError={onError}
+                        theme="outline"
+                        size="large"
+                        text="continue_with"
+                        shape="rectangular"
+                        locale="en"
+                    />
+                </div>
+                <div className="wd-auth-divider">
+                    <span>or continue with email</span>
+                </div>
+            </>
+        );
+    }
+
     return (
         <>
             <Button type="button" variant="secondary" disabled>
@@ -25,7 +55,13 @@ function GoogleAuthButton() {
     );
 }
 
-export default function AuthLayout({ mode = 'login', children }) {
+export default function AuthLayout({
+    mode = 'login',
+    children,
+    onGoogleSuccess,
+    onGoogleError,
+    isSubmitting = false
+}) {
     const isRegister = mode === 'register';
 
     return (
@@ -88,7 +124,11 @@ export default function AuthLayout({ mode = 'login', children }) {
                             </p>
                         </header>
 
-                        <GoogleAuthButton />
+                        <GoogleAuthButton
+                            onSuccess={onGoogleSuccess}
+                            onError={onGoogleError}
+                            disabled={isSubmitting}
+                        />
                         {children}
                     </section>
                 </div>

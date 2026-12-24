@@ -40,6 +40,14 @@ const findUserByEmail = async (email, options = { includeSecrets: false }) => {
   return query;
 };
 
+const findUserByGoogleId = async (googleId) => {
+  if (typeof googleId !== 'string' || !googleId.trim()) {
+    return null;
+  }
+
+  return User.findOne({ googleId: googleId.trim() });
+};
+
 const findUserByResetTokenHash = async (tokenHash) => {
   if (!tokenHash) {
     return null;
@@ -86,6 +94,7 @@ const consumeResetToken = async (tokenHash, passwordHash) => {
 
   return User.findOneAndUpdate(
     {
+      googleId: { $exists: false },
       resetPasswordToken: tokenHash,
       resetPasswordExpires: { $gt: new Date() },
     },
@@ -106,6 +115,7 @@ const consumeEmailVerificationToken = async (tokenHash, pendingEmail) => {
 
   return User.findOneAndUpdate(
     {
+      googleId: { $exists: false },
       emailVerificationToken: tokenHash,
       emailVerificationExpires: { $gt: new Date() },
       pendingEmail: normalizedEmail,
@@ -129,6 +139,7 @@ module.exports = {
   createUser,
   findUserById,
   findUserByEmail,
+  findUserByGoogleId,
   findUserByResetTokenHash,
   findUserByEmailVerificationHash,
   updateUserById,
