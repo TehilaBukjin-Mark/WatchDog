@@ -6,6 +6,7 @@ import Error from '../common/Error.jsx';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
 import { isValidEmail } from '../../utils/auth.utils.js';
 import Modal from '../common/Modal.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import SubscriptionParticipantRow from './SubscriptionParticipantRow.jsx';
 import {
     formatCurrency,
@@ -172,10 +173,23 @@ export default function SubscriptionDetailsModal({
             : currency;
 
     return (
-        <Modal size="md" showPaw
-            isOpen={isOpen}
-            onClose={onClose}
-            title={name}
+        
+        <Modal
+           size="md"
+           showPaw
+           isOpen={isOpen}
+           onClose={onClose}
+           title={name}
+           header={subscription.icon ? (
+              <div className="modal-title">
+                  <BrandLogo
+                      icon={subscription.icon}
+                      category={category}
+                      size={28}
+                  />
+                   <h2>{name}</h2>
+               </div>
+            ) : null}
         >
             <div className="sub-details">
                 {actionError && <Error message={actionError} />}
