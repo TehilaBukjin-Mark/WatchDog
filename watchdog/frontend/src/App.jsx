@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
+import { PageDataProvider } from './context/PageDataContext.jsx';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
@@ -24,9 +25,11 @@ export default function App() {
             <Route
                 element={
                     <ProtectedRoute>
-                        <AppLayout>
-                            <Outlet />
-                        </AppLayout>
+                        <PageDataProvider>
+                            <AppLayout>
+                                <Outlet />
+                            </AppLayout>
+                        </PageDataProvider>
                     </ProtectedRoute>
                 }
             >

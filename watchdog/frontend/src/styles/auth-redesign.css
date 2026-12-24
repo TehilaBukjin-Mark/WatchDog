@@ -14,20 +14,50 @@
 .wd-auth-brand {
     display: flex;
     align-items: center;
-    gap: 9px;
-    font-size: 21px;
-    font-weight: 750;
-    letter-spacing: -0.8px;
+    gap: 15px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.6px;
 }
 
 .wd-auth-brand-icon {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 46px;
+    height: 46px;
     border-radius: 50%;
     background: var(--wd-brand-forest);
     color: var(--wd-brand-honey);
+}
+
+.wd-auth-brand-icon svg {
+    width: 30px;
+    height: 30px;
+}
+
+/* Same corner and sizes as the header inside the app (page-shell.css) */
+@media (min-width: 801px) {
+    .wd-auth-brand {
+        margin: -9px 0 0 calc(clamp(20px, 2.5vw, 40px) - clamp(24px, 6vw, 96px));
+    }
+}
+
+@media (max-width: 640px) {
+    .wd-auth-brand {
+        gap: 12px;
+        font-size: 24px;
+    }
+
+    .wd-auth-brand-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .wd-auth-brand-icon svg {
+        width: 26px;
+        height: 26px;
+    }
 }
 
 .wd-auth-grid {

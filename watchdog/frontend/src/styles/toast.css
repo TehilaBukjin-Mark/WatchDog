@@ -72,9 +72,9 @@
 }
 
 /* Stay clear of the navigation bar at the bottom */
-@media (max-width: 1280px) {
+@media (max-width: 1480px) {
     .toast {
-        bottom: 100px;
+        bottom: 112px;
     }
 }
 

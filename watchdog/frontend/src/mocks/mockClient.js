@@ -121,8 +121,12 @@ function getNotificationsStore() {
     try {
         const stored = JSON.parse(localStorage.getItem(getNotificationsStorageKey()));
         if (Array.isArray(stored)) {
+            // Copies saved before canNavigate was added to the fixtures get it from there.
+            const canNavigateById = new Map(buildDefaultNotificationsStore()
+                .map(({ _id, canNavigate }) => [_id, canNavigate]));
             return stored.map((notification) => ({
                 ...notification,
+                canNavigate: notification.canNavigate ?? canNavigateById.get(notification._id),
                 isRead: notification.isRead === true,
             }));
         }

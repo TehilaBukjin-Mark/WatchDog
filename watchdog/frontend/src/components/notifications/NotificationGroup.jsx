@@ -5,6 +5,7 @@ export default function NotificationGroup({
     title,
     icon,
     count,
+    emptyText,
     children,
 }) {
     return (
@@ -18,7 +19,7 @@ export default function NotificationGroup({
             <div className="wd-notification-list">
                 {count > 0 ? children : (
                     <p className="wd-notification-group-empty">
-                        No notifications in this category.
+                        {emptyText}
                     </p>
                 )}
             </div>

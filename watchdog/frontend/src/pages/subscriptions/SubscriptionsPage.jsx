@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
 import Button from '../../components/common/Button.jsx';
 import Loading from '../../components/common/Loading.jsx';
@@ -21,10 +22,25 @@ import {
     filterAndSortSubscriptions
 } from '../../utils/subscriptions.utils.js';
 import { getNotificationTargetId } from '../../utils/notifications.utils.js';
+import usePageData, { toSubscriptionsData } from '../../context/PageDataContext.jsx';
 import useNotificationHighlight from '../../hooks/useNotificationHighlight.js';
-import DashboardHero from '../../components/subscriptions/DashboardHero.jsx';
+import DropdownSelect from '../../components/common/DropdownSelect.jsx';
+import PageHeader from '../../components/common/PageHeader.jsx';
+import ComingUpTimeline from '../../components/subscriptions/ComingUpTimeline.jsx';
 import '../../styles/dashboard.css';
+import '../../styles/coming-up.css';
 import DashboardHighlights from '../../components/subscriptions/DashboardHighlights.jsx';
+
+const CATEGORY_OPTIONS = [
+    { value: 'ALL', label: 'All categories' },
+    ...SUBSCRIPTION_CATEGORIES.map((category) => ({ value: category, label: category }))
+];
+
+const OWNERSHIP_OPTIONS = [
+    { value: 'ALL', label: 'Personal & Shared' },
+    { value: 'PERSONAL', label: 'Personal only' },
+    { value: 'SHARED', label: 'Shared only' }
+];
 
 export default function SubscriptionsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -45,9 +61,11 @@ export default function SubscriptionsPage() {
         }, { replace: true });
     };
 
-    const [subscriptions, setSubscriptions] = useState([]);
-    const [summary, setSummary] = useState(null);
-    const [isLoading, setIsLoading] = useState(true);
+    const { read: readPageData, write: savePageData, isFirstPage } = usePageData();
+    const [savedData] = useState(() => readPageData('subscriptions'));
+    const [subscriptions, setSubscriptions] = useState(savedData?.subscriptions ?? []);
+    const [summary, setSummary] = useState(savedData?.summary ?? null);
+    const [isLoading, setIsLoading] = useState(!savedData);
     const [loadError, setLoadError] = useState('');
     const [actionBanner, setActionBanner] = useState('');
     const [actionError, setActionError] = useState('');
@@ -122,8 +140,10 @@ export default function SubscriptionsPage() {
             const response = await subscriptionsApi.getSubscriptions();
 
             if (isLatestRequest()) {
-                setSubscriptions(response?.data?.subscriptions || []);
-                setSummary(response?.meta?.summary || null);
+                const data = toSubscriptionsData(response);
+                savePageData('subscriptions', data);
+                setSubscriptions(data.subscriptions);
+                setSummary(data.summary);
                 setPendingInvitation(null);
             }
         } catch (err) {
@@ -137,15 +157,15 @@ export default function SubscriptionsPage() {
                 setIsLoading(false);
             }
         }
-    }, []);
+    }, [savePageData]);
 
     useEffect(() => {
-        fetchSubscriptions();
+        fetchSubscriptions({ silent: Boolean(savedData) });
 
         return () => {
             subscriptionsRequestRef.current += 1;
         };
-    }, [fetchSubscriptions]);
+    }, [fetchSubscriptions, savedData]);
 
     // Support opening Add modal via query param (?add=1) from global StickyAdd
     useEffect(() => {
@@ -366,14 +386,15 @@ export default function SubscriptionsPage() {
                 {actionError && !subscriptionToCancel && !subscriptionToDelete && <Error message={actionError} />}
 
                 {isLoading ? (
-                    <Loading message="Loading your subscriptions..." />
+                    isFirstPage && <Loading message="Loading your subscriptions..." />
                 ) : loadError ? (
                     <Error message={loadError} onRetry={() => fetchSubscriptions()} />
                 ) : (
                     <>
-                        {/* Minimal local charts card */}
-
-                        <DashboardHero summary={summary} />
+                        <PageHeader
+                            title="Subscriptions"
+                            subtitle="Everything you pay for, in one place"
+                        />
 
                         {pendingInvitation && (
                             <section
@@ -397,6 +418,7 @@ export default function SubscriptionsPage() {
 
                         <DashboardHighlights
                             subscriptions={subscriptions}
+                            summary={summary}
                             onViewDetails={openDetailsModal}
                             onCategorySelect={(category) => {
                                 setCategoryFilter(previous =>
@@ -404,6 +426,11 @@ export default function SubscriptionsPage() {
                                 );
                                 setStatusFilter('ALL');
                             }}
+                        />
+
+                        <ComingUpTimeline
+                            subscriptions={subscriptions}
+                            onViewDetails={openDetailsModal}
                         />
 
                         <SubscriptionTable
@@ -438,33 +465,25 @@ export default function SubscriptionsPage() {
                             isMutating={isMutating}
                         >
                             <details className="dashboard-advanced-filters">
-                                <summary>More filters</summary>
+                                <summary>
+                                    More filters
+                                    <ChevronDown size={14} aria-hidden="true" />
+                                </summary>
 
                                 <div className="dashboard-advanced-controls">
-
-                                    <select
-                                        aria-label="Filter by category"
+                                    <DropdownSelect
+                                        label="Filter by category"
                                         value={categoryFilter}
-                                        onChange={e => setCategoryFilter(e.target.value)}
-                                    >
-                                        <option value="ALL">All categories</option>
+                                        options={CATEGORY_OPTIONS}
+                                        onChange={setCategoryFilter}
+                                    />
 
-                                        {SUBSCRIPTION_CATEGORIES.map(category => (
-                                            <option key={category} value={category}>
-                                                {category}
-                                            </option>
-                                        ))}
-                                    </select>
-
-                                    <select
-                                        aria-label="Filter by ownership"
+                                    <DropdownSelect
+                                        label="Filter by ownership"
                                         value={ownershipFilter}
-                                        onChange={e => setOwnershipFilter(e.target.value)}
-                                    >
-                                        <option value="ALL">Personal & Shared</option>
-                                        <option value="PERSONAL">Personal only</option>
-                                        <option value="SHARED">Shared only</option>
-                                    </select>
+                                        options={OWNERSHIP_OPTIONS}
+                                        onChange={setOwnershipFilter}
+                                    />
 
                                     {hasActiveFilters && (
                                         <button

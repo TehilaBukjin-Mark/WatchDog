@@ -47,8 +47,8 @@ export default function FloatingNavigation({
                 className="floating-nav-link"
                 aria-label="Subscriptions"
             >
-                <CreditCard size={21} />
-                <span>Subscriptions</span>
+                <span className="floating-nav-icon"><CreditCard size={21} /></span>
+                <span className="floating-nav-label">Subscriptions</span>
             </NavLink>
 
             <NavLink
@@ -56,8 +56,8 @@ export default function FloatingNavigation({
                 className="floating-nav-link"
                 aria-label="Products and warranties"
             >
-                <ShieldCheck size={22} />
-                <span>Products</span>
+                <span className="floating-nav-icon"><ShieldCheck size={22} /></span>
+                <span className="floating-nav-label">Products</span>
             </NavLink>
 
             <div className="floating-add" ref={addRef}>
@@ -94,25 +94,28 @@ export default function FloatingNavigation({
                     aria-expanded={isOpen}
                     onClick={() => setIsOpen(!isOpen)}
                 >
-                    <svg
-                        className="floating-bone"
-                        viewBox="0 0 80 40"
-                        aria-hidden="true"
-                    >
-                        <path
-                            d="M19 10 H61
-                            A9 9 0 1 1 76 20
-                            A9 9 0 1 1 61 30
-                            H19
-                            A9 9 0 1 1 4 20
-                            A9 9 0 1 1 19 10 Z"
-                            fill="currentColor"
-                        />
-                    </svg>
+                    <span className="floating-add-icon">
+                        <svg
+                            className="floating-bone"
+                            viewBox="0 0 80 40"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M19 10 H61
+                                A9 9 0 1 1 76 20
+                                A9 9 0 1 1 61 30
+                                H19
+                                A9 9 0 1 1 4 20
+                                A9 9 0 1 1 19 10 Z"
+                                fill="currentColor"
+                            />
+                        </svg>
 
-<span className="floating-add-symbol">
-    {isOpen ? <X size={22} /> : <Plus size={24} />}
-</span>
+                        <span className="floating-add-symbol">
+                            {isOpen ? <X size={20} /> : <Plus size={22} />}
+                        </span>
+                    </span>
+                    <span className="floating-nav-label">Add</span>
                 </button>
             </div>
 
@@ -121,11 +124,13 @@ export default function FloatingNavigation({
                 className="floating-nav-link"
                 aria-label={`Notifications (${notificationsUnreadCount || 0} unread)`}
             >
-                <Bell size={21} />
-                {notificationsUnreadCount > 0 && (
-                    <i className="floating-notification-dot" />
-                )}
-                <span>Notifications</span>
+                <span className="floating-nav-icon">
+                    <Bell size={21} />
+                    {notificationsUnreadCount > 0 && (
+                        <i className="floating-notification-dot" />
+                    )}
+                </span>
+                <span className="floating-nav-label">Notifications</span>
             </NavLink>
 
             <NavLink
@@ -133,8 +138,8 @@ export default function FloatingNavigation({
                 className="floating-nav-link"
                 aria-label="Profile"
             >
-                <UserRound size={21} />
-                <span>Profile</span>
+                <span className="floating-nav-icon"><UserRound size={21} /></span>
+                <span className="floating-nav-label">Profile</span>
             </NavLink>
         </nav>
     );

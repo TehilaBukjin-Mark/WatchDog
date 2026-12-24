@@ -3,16 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Bell,
-    Trash2,
     CreditCard,
     ShieldAlert,
     AlertTriangle,
     RefreshCw,
-    CheckCheck,
     CheckCircle2,
 } from 'lucide-react';
 import PageHeader from '../components/common/PageHeader';
-import detectiveDog from '../assets/watchdog/detective-dog.png';
+import greenCapDog from '../assets/watchdog/green-cap-dog.png';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import NotificationCard from '../components/notifications/NotificationCard';
@@ -27,9 +25,11 @@ import {
     deleteNotification,
     deleteAllNotifications,
 } from '../api/notifications.api';
+import usePageData from '../context/PageDataContext.jsx';
 import {
     countUnreadNotifications,
     getNotificationNavigation,
+    getNotificationsSummary,
 } from '../utils/notifications.utils.js';
 
 function getNotificationMeta(notification) {
@@ -39,19 +39,13 @@ function getNotificationMeta(notification) {
     if (isProduct) {
         return {
             category: 'Product',
-            badgeLabel: 'Products & Warranties',
-            badgeVariant: 'warning',
             icon: ShieldAlert,
-            iconBg: 'bg-amber-50 text-amber-600',
         };
     }
 
     return {
         category: 'Subscription',
-        badgeLabel: 'Subscriptions & Billing',
-        badgeVariant: 'info',
         icon: CreditCard,
-        iconBg: 'bg-blue-50 text-blue-600',
     };
 }
 
@@ -67,13 +61,16 @@ export default function NotificationsPage() {
     const readRequestsRef = useRef(new Map());
     const readAllRequestRef = useRef(null);
     const viewRequestRef = useRef(0);
-    const notificationsRef = useRef([]);
+    const { read: readPageData, write: savePageData, isFirstPage } = usePageData();
+    const [savedNotifications] = useState(() => readPageData('notifications'));
+    const notificationsRef = useRef(savedNotifications ?? []);
     const [isMutating, setIsMutating] = useState(false);
 
-    const [notifications, setNotifications] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [notifications, setNotifications] = useState(savedNotifications ?? []);
+    const [loading, setLoading] = useState(!savedNotifications);
     const [error, setError] = useState('');
     const [filter, setFilter] = useState('ALL'); // 'ALL' | 'Subscription' | 'Product'
+    const [readFilter, setReadFilter] = useState('ALL'); // 'ALL' | 'UNREAD' | 'READ'
 
     const [confirmClearAll, setConfirmClearAll] = useState(false);
     const [toast, setToast] = useState(null);
@@ -91,6 +88,7 @@ export default function NotificationsPage() {
             if (pending) return { ...item, isRead: pending.isRead };
             return item;
         });
+        savePageData('notifications', items);
         setNotifications(items);
         window.dispatchEvent(
             new CustomEvent('watchdog:notifications-updated', {
@@ -100,7 +98,7 @@ export default function NotificationsPage() {
                 },
             })
         );
-    }, []);
+    }, [savePageData]);
 
     const updateNotifications = useCallback((update) => {
         notificationsRef.current = update(notificationsRef.current);
@@ -235,18 +233,31 @@ export default function NotificationsPage() {
 
     useEffect(() => {
         isMountedRef.current = true;
-        fetchNotifications();
+        fetchNotifications({ silent: Boolean(savedNotifications) });
 
         return () => {
             isMountedRef.current = false;
             notificationsRequestRef.current += 1;
         };
-    }, [fetchNotifications]);
+    }, [fetchNotifications, savedNotifications]);
 
     const visibleNotifications = useMemo(() => {
-        if (filter === 'ALL') return notifications;
-        return notifications.filter((item) => getNotificationMeta(item).category === filter);
-    }, [notifications, filter]);
+        return notifications.filter((item) =>
+            (filter === 'ALL' || getNotificationMeta(item).category === filter) &&
+            (readFilter === 'ALL' || (item.isRead === true) === (readFilter === 'READ'))
+        );
+    }, [notifications, filter, readFilter]);
+
+    const emptyText = {
+        ALL: 'No notifications in this category.',
+        UNREAD: 'No unread notifications.',
+        READ: 'No read notifications.',
+    }[readFilter];
+
+    const showAllNotifications = () => {
+        setFilter('ALL');
+        setReadFilter('ALL');
+    };
 
     const handleDeleteOne = async (notificationId) => {
         if (!isMountedRef.current || mutationLockRef.current) return;
@@ -359,68 +370,82 @@ export default function NotificationsPage() {
             <div className="wd-notifications-page">
                 <PageHeader
                     title="Notifications"
-                    subtitle={`${notifications.length} ${notifications.length === 1 ? "notification" : "notifications"}`}
-                    illustration={detectiveDog}
+                    subtitle={getNotificationsSummary(notifications)}
+                    illustration={greenCapDog}
                     className="wd-notifications-hero"
-                    actions={
-                        <div className="wd-notification-header-actions">
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={handleMarkAllAsRead}
-                                disabled={isMutating || loading || Boolean(error) ||
-                                    countUnreadNotifications(notifications) === 0}
-                            >
-                                <CheckCheck aria-hidden="true" />
-                                Mark All as Read
-                            </Button>
-                            {notifications.length > 0 && (
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => {
-                                        if (!mutationLockRef.current) {
-                                            setConfirmClearAll(true);
-                                        }
-                                    }}
-                                    disabled={isMutating || loading || Boolean(error)}
-                                >
-                                    <Trash2 className="h-4 w-4 ml-1.5 text-red-500" />
-                                    Clear All ({notifications.length})
-                                </Button>
-                            )}
-                        </div>
-                    }
                 />
 
-                {/* Filter Bar */}
-                {notifications.length > 0 && (
-                    <div className="flex items-center justify-between">
+                <div className="wd-notification-toolbar">
+                    {notifications.length > 0 && (
                         <div className="wd-notification-tabs">
                             {[
-                                { key: 'ALL', label: `All (${notifications.length})` },
+                                { key: 'ALL', label: 'All' },
                                 { key: 'Subscription', label: 'Subscriptions & Billing' },
                                 { key: 'Product', label: 'Products & Warranties' },
                             ].map((tab) => (
                                 <button
                                     key={tab.key}
                                     type="button"
-                                    onClick={() => setFilter(tab.key)}
-                                    className={`rounded-lg px-3.5 py-1.5 font-medium transition-colors ${
-                                        filter === tab.key
-                                            ? 'bg-blue-600 text-white'
-                                            : 'text-slate-600 hover:text-slate-900'
-                                    }`}
+                                    aria-pressed={filter === tab.key}
+                                    onClick={() => (tab.key === 'ALL'
+                                        ? showAllNotifications()
+                                        : setFilter(tab.key))}
                                 >
                                     {tab.label}
                                 </button>
                             ))}
                         </div>
+                    )}
+
+                    <div className="wd-notification-tools">
+                        {notifications.length > 0 && (
+                            <div className="wd-notification-read-filter">
+                                {[
+                                    { key: 'UNREAD', label: 'Unread' },
+                                    { key: 'READ', label: 'Read' },
+                                ].map(({ key, label }) => (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        className={`wd-notification-read-filter--${key.toLowerCase()}`}
+                                        aria-pressed={readFilter === key}
+                                        onClick={() => setReadFilter((current) => (
+                                            current === key ? 'ALL' : key
+                                        ))}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                        <button
+                            type="button"
+                            className="wd-notification-text-button"
+                            onClick={handleMarkAllAsRead}
+                            disabled={isMutating || loading || Boolean(error) ||
+                                countUnreadNotifications(notifications) === 0}
+                        >
+                            Mark all as read
+                        </button>
+                        {notifications.length > 0 && (
+                            <button
+                                type="button"
+                                className="wd-notification-text-button"
+                                onClick={() => {
+                                    if (!mutationLockRef.current) {
+                                        setConfirmClearAll(true);
+                                    }
+                                }}
+                                disabled={isMutating || loading || Boolean(error)}
+                            >
+                                Clear all
+                            </button>
+                        )}
                     </div>
-                )}
+                </div>
 
                 {/* Content */}
-                {loading ? (
+                {loading ? isFirstPage && (
                     <div className="wd-notification-list">
                         {[1, 2, 3].map((n) => (
                             <Card key={n} className="wd-notification-loading">
@@ -463,9 +488,9 @@ export default function NotificationsPage() {
                     <Card className="wd-notification-empty">
                         <Bell className="mx-auto h-8 w-8 text-slate-300" />
                         <p className="text-sm font-medium text-slate-600">
-                            No notifications in this category.
+                            {emptyText}
                         </p>
-                        <Button variant="secondary" size="sm" onClick={() => setFilter('ALL')}>
+                        <Button variant="secondary" size="sm" onClick={showAllNotifications}>
                             View All Notifications
                         </Button>
                     </Card>
@@ -495,6 +520,7 @@ export default function NotificationsPage() {
                                         title={group.title}
                                         icon={group.icon}
                                         count={items.length}
+                                        emptyText={emptyText}
                                     >
                                         {items.map((notification) => {
                                             const notificationId = getNotificationId(notification);
@@ -509,7 +535,7 @@ export default function NotificationsPage() {
                                                     onNavigate={() => handleNavigateToEntity(notification)}
                                                     onDelete={() => handleDeleteOne(notificationId)}
                                                     actionsDisabled={isMutating || confirmClearAll}
-                                                    unreadDisabled={
+                                                    readToggleDisabled={
                                                         isMutating ||
                                                         confirmClearAll ||
                                                         readRequestsRef.current.has(notificationId)

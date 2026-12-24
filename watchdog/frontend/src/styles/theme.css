@@ -166,4 +166,8 @@
 
     --wd-products-danger: #9a3b2e;
     --wd-products-danger-chip: #f5d8d6;
+
+    /* The item that a notification points to */
+    --wd-highlight-background: #e1ecd9;
+    --wd-highlight-border: #4f8562;
 }

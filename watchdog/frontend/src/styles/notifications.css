@@ -1,86 +1,143 @@
 /* WatchDog - Notifications */
 
 .wd-notifications-page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wd-space-lg);
     min-width: 0;
+    color: var(--wd-products-text);
     font-family: var(--wd-ui-font);
-    color: var(--wd-brand-ink);
 }
 
-.wd-notifications-page .page-header {
-    margin-bottom: 0;
+/* The dog stands on the line under the title */
+
+.wd-notifications-page .wd-notifications-hero {
+    align-items: end;
+    margin: 0;
+    padding-bottom: 0;
+    border-bottom: 1.5px solid var(--wd-products-line);
 }
 
-.wd-notification-header-actions {
+.wd-notifications-hero .page-header-text {
+    padding-bottom: 24px;
+}
+
+.wd-notifications-hero .page-header-illustration {
+    margin: -34px 24px -3px 0;
+}
+
+/* Filters and page actions */
+
+.wd-notification-toolbar {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: space-between;
     flex-wrap: wrap;
-    gap: var(--wd-space-sm);
+    gap: 12px 24px;
+    margin: 16px 0 28px;
 }
 
-.wd-notifications-page .button {
-    display: inline-flex;
+.wd-notification-tabs,
+.wd-notification-tools,
+.wd-notification-read-filter {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-height: 36px;
-    padding: 8px 16px;
-    border: 1px solid var(--wd-ui-border);
-    border-radius: var(--wd-radius-pill);
+    flex-wrap: wrap;
+}
+
+.wd-notification-tabs {
+    gap: 8px 24px;
+}
+
+.wd-notification-tools {
+    gap: 8px 22px;
+    margin-left: auto;
+}
+
+.wd-notification-tabs button,
+.wd-notification-text-button {
+    padding: 5px 0;
+    border: none;
     background: transparent;
-    color: var(--wd-brand-forest);
-    font-family: inherit;
-    font-size: 12px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color var(--wd-transition);
+}
+
+.wd-notification-tabs button {
+    color: var(--wd-products-muted);
+}
+
+.wd-notification-tabs button:hover,
+.wd-notification-tabs button[aria-pressed='true'] {
+    color: var(--wd-products-text);
+}
+
+.wd-notification-tabs button[aria-pressed='true'] {
+    font-weight: 700;
+}
+
+.wd-notification-text-button {
+    color: var(--wd-products-forest);
+    font-size: 13px;
     font-weight: 600;
 }
 
-.wd-notifications-page .button:not(:disabled):hover {
-    background: var(--wd-brand-sage);
+.wd-notification-text-button:not(:disabled):hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
 }
 
-.wd-notifications-page .button:disabled {
+.wd-notification-text-button:disabled {
     opacity: .45;
     cursor: not-allowed;
 }
 
-.wd-notifications-page .button svg {
-    width: 15px;
-    height: 15px;
-    flex-shrink: 0;
-}
-
-/* Category filters */
-
-.wd-notification-tabs {
-    display: flex;
-    flex-wrap: wrap;
+.wd-notification-read-filter {
     gap: 8px;
 }
 
-.wd-notification-tabs button {
-    padding: 9px 16px;
-    border: 1px solid var(--wd-ui-border);
+.wd-notification-read-filter button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 13px;
+    border: 1px solid var(--wd-products-control);
     border-radius: var(--wd-radius-pill);
     background: transparent;
-    color: var(--wd-brand-forest);
+    color: var(--wd-products-text);
     font: inherit;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
-    transition: background var(--wd-transition);
+    transition: background var(--wd-transition),
+                border-color var(--wd-transition);
 }
 
-.wd-notification-tabs button:hover {
-    background: var(--wd-brand-sage);
+.wd-notification-read-filter button::before {
+    content: '';
+    box-sizing: border-box;
+    width: 11px;
+    height: 11px;
+    border: 1px solid #b5b6af;
+    border-radius: 4px;
+    background: var(--wd-products-card);
 }
 
-.wd-notification-tabs button.bg-blue-600 {
-    background: var(--wd-brand-forest);
-    border-color: var(--wd-brand-forest);
+.wd-notification-read-filter .wd-notification-read-filter--unread::before {
+    border-color: #a3c39f;
+    background: #cde2c8;
+}
+
+.wd-notification-read-filter button:hover {
+    border-color: var(--wd-products-forest);
+}
+
+.wd-notification-read-filter button[aria-pressed='true'] {
+    border-color: var(--wd-products-green);
+    background: var(--wd-products-green);
     color: var(--wd-ui-white);
+    font-weight: 600;
 }
 
 /* Notification groups */
@@ -89,7 +146,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
-    gap: var(--wd-space-lg);
+    gap: 32px 28px;
 }
 
 .wd-notification-groups--single {
@@ -97,85 +154,83 @@
 }
 
 .wd-notification-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wd-space-md);
+    container-type: inline-size;
     min-width: 0;
 }
 
 .wd-notification-group .wd-section-heading {
-    padding: 0 2px;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 0 4px;
+    color: var(--wd-products-text);
+}
+
+.wd-notification-group .wd-section-heading h2 {
+    font-size: 17px;
+}
+
+.wd-notification-group .wd-section-heading-count {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    background: transparent;
+    color: var(--wd-products-muted);
 }
 
 .wd-notification-list {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
 }
 
 .wd-notification-group-empty {
-    padding: 24px 16px;
     margin: 0;
-    border: 1px dashed var(--wd-ui-border);
-    border-radius: 18px;
-    color: var(--wd-ui-muted);
-    text-align: center;
+    padding: 24px 16px;
+    border: 1px dashed var(--wd-products-control);
+    border-radius: 20px;
+    color: var(--wd-products-muted);
     font-size: 13px;
+    text-align: center;
 }
 
-/* Notification cards */
+/*
+ * Notification cards: the actions sit under the text, and move beside it
+ * when the card is wide enough.
+ */
 
 .wd-notifications-page .wd-notification-card {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
     min-width: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--wd-ui-border);
-    border-radius: 18px;
-    background: var(--wd-ui-white);
-    box-shadow: var(--wd-shadow-card);
+    padding: 18px;
+    border: 1px solid #d9d4c9;
+    border-radius: 20px;
+    background: transparent;
+    box-shadow: none;
     transition: background var(--wd-transition),
-                box-shadow var(--wd-transition);
-}
-
-.wd-notifications-page .wd-notification-card--read {
-    background: var(--wd-ui-white);
+                border-color var(--wd-transition);
 }
 
 .wd-notifications-page .wd-notification-card--unread {
-    background: #fff3df;
-    border-color: #e7cfa7;
+    border-color: #d3e2cf;
+    background: #e8efe0;
     cursor: pointer;
 }
 
-.wd-notifications-page .wd-notification-card:hover {
-    box-shadow: var(--wd-shadow-raised);
-}
-
-.wd-notification-main {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    min-width: 0;
+.wd-notifications-page .wd-notification-card--unread:hover {
+    border-color: #b9d0b5;
 }
 
 .wd-notification-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: var(--wd-brand-sage);
-    color: var(--wd-brand-forest);
-}
-
-.wd-notification-icon.bg-amber-50 {
-    background: var(--wd-brand-peach);
-    color: #98701e;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: var(--wd-products-card);
+    color: var(--wd-products-green);
 }
 
 .wd-notification-icon svg {
@@ -183,97 +238,153 @@
     height: 18px;
 }
 
-.wd-notification-info {
-    flex: 1;
-    min-width: 0;
-}
-
 .wd-notification-title {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
 }
 
 .wd-notification-title h3 {
-    width: 100%;
+    min-width: 0;
     margin: 0;
-    color: var(--wd-brand-ink);
-    font-size: 14px;
+    color: var(--wd-products-text);
+    font-size: 15px;
     font-weight: 700;
-    line-height: 1.4;
+    letter-spacing: -0.2px;
+    line-height: 1.35;
     overflow-wrap: anywhere;
-}
-
-.wd-notification-message {
-    margin: 4px 0 5px;
-    color: var(--wd-ui-muted);
-    font-size: 13px;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-}
-
-.wd-notification-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 12px;
 }
 
 .wd-notification-time {
-    margin: 0;
-    color: var(--wd-ui-muted);
-    font-size: 11px;
+    position: relative;
+    flex-shrink: 0;
+    color: var(--wd-products-muted);
+    font-size: 12px;
 }
 
-.wd-notification-email {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--wd-ui-muted);
-    font-size: 11px;
+.wd-notification-hidden-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
-.wd-notification-email svg {
-    width: 13px;
-    height: 13px;
+.wd-notification-message {
+    margin: 4px 0 0;
+    color: var(--wd-products-muted);
+    font-size: 13.5px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+/* Read notifications step back */
+
+.wd-notification-card--read .wd-notification-icon {
+    background: rgba(27, 43, 36, 0.06);
+    color: var(--wd-products-muted);
+}
+
+.wd-notification-card--read .wd-notification-title h3,
+.wd-notifications-page .wd-notification-card--read .wd-notification-view {
+    color: var(--wd-products-muted);
+}
+
+.wd-notification-card--read .wd-notification-title h3 {
+    font-weight: 600;
 }
 
 /* Card actions */
 
 .wd-notification-actions {
     display: flex;
+    grid-column: 2;
     align-items: center;
     justify-content: flex-end;
-    flex-wrap: wrap;
     gap: 4px;
-    padding-top: 4px;
-    border-top: 1px solid var(--wd-ui-divider);
 }
 
-.wd-notification-actions .button {
+.wd-notifications-page .wd-notification-view {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    height: 36px;
     margin-right: auto;
-    padding: 4px 8px;
-    min-height: 28px;
-    border-color: transparent;
+    padding: 0 16px;
+    border: 1px solid var(--wd-products-control);
+    border-radius: var(--wd-radius-pill);
+    background: var(--wd-products-card);
+    color: var(--wd-products-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.wd-notifications-page .wd-notification-card--read .wd-notification-view {
+    background: transparent;
+}
+
+.wd-notifications-page .wd-notification-view:not(:disabled):hover {
+    border-color: var(--wd-products-forest);
+    background: var(--wd-products-card);
+}
+
+.wd-notification-view svg {
+    width: 14px;
+    height: 14px;
+}
+
+.wd-notification-actions .wd-notification-delete {
+    margin-right: -8px;
 }
 
 .wd-notification-actions .wd-icon-button {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+    width: 34px;
+    height: 34px;
+}
+
+.wd-notification-actions .wd-icon-button-symbol > svg {
+    width: 17px;
+    height: 17px;
+}
+
+.wd-notification-actions .wd-notification-read-toggle {
+    color: var(--wd-products-muted);
+}
+
+@container (max-width: 320px) {
+    .wd-notification-actions {
+        grid-column: 1 / -1;
+    }
+}
+
+@container (min-width: 540px) {
+    .wd-notifications-page .wd-notification-card {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .wd-notification-actions {
+        grid-column: 3;
+    }
 }
 
 /* Empty and error states */
 
-.wd-notification-empty {
+.wd-notifications-page .wd-notification-empty {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 16px;
-    padding: 48px 24px;
-    border-radius: var(--wd-radius-card);
-    background: var(--wd-ui-card);
+    padding: 40px 24px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
     text-align: center;
 }
 
@@ -310,6 +421,26 @@
 .wd-notification-empty-icon svg {
     width: 30px;
     height: 30px;
+}
+
+.wd-notification-empty .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 18px;
+    border: 1px solid var(--wd-products-control);
+    border-radius: var(--wd-radius-pill);
+    background: transparent;
+    color: var(--wd-products-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.wd-notification-empty .button svg {
+    width: 15px;
+    height: 15px;
 }
 
 /* Loading state */
@@ -354,6 +485,8 @@
 /* Accessibility */
 
 .wd-notification-tabs button:focus-visible,
+.wd-notification-text-button:focus-visible,
+.wd-notification-read-filter button:focus-visible,
 .wd-notifications-page .button:focus-visible {
     outline: 2px solid var(--wd-ui-focus);
     outline-offset: 3px;
@@ -368,17 +501,33 @@
 }
 
 @media (max-width: 600px) {
-    .wd-notifications-page {
-        gap: 18px;
+    .wd-notifications-hero .page-header-illustration {
+        margin: -12px 0 -2px;
     }
 
-
-.wd-notification-tabs button {
-        padding: 8px 12px;
+    .wd-notification-toolbar {
+        margin-bottom: 24px;
     }
 
-    .wd-notification-header-actions {
-        justify-content: flex-start;
+    .wd-notification-tabs {
+        gap: 4px 16px;
+    }
+
+    .wd-notification-tabs button {
+        font-size: 13px;
+    }
+
+    .wd-notification-tools {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .wd-notification-read-filter {
+        margin-right: auto;
+    }
+
+    .wd-notifications-page .wd-notification-card {
+        padding: 16px;
     }
 }
 
@@ -387,7 +536,7 @@
         animation: none;
     }
 
-    .wd-notification-card,
+    .wd-notifications-page .wd-notification-card,
     .wd-notification-tabs button {
         transition: none;
     }

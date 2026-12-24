@@ -170,6 +170,100 @@ export const getNextChargeFrequency = (sub) =>
         ? 'monthly'
         : sub.nextCharge?.frequency || sub.offer?.frequency || sub.frequency;
 
+/* Dashboard timeline */
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export const TIMELINE_DAYS = 21;
+
+// "Dec 31"
+export const formatShortDate = (value) => {
+    const timestamp = getValidTimestamp(value);
+    if (timestamp === null) return '—';
+
+    return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC'
+    }).format(new Date(timestamp));
+};
+
+export const getDaysUntil = (value, now = new Date()) => {
+    const timestamp = getValidTimestamp(value);
+    if (timestamp === null) return null;
+
+    return Math.floor(timestamp / MS_PER_DAY) - Math.floor(now.getTime() / MS_PER_DAY);
+};
+
+export const formatDaysUntil = (days) => {
+    if (days === 0) return 'today';
+    if (days === 1) return 'tomorrow';
+    return `in ${days} days`;
+};
+
+const OFFER_END_LABELS = {
+    Trial: 'trial ends',
+    Introductory: 'intro price ends'
+};
+
+const getTimelineEvents = (sub) => {
+    const chargeDate = getNextChargeDate(sub);
+    const amount = getNextChargeAmount(sub);
+    const events = [];
+
+    if (chargeDate && amount > 0) {
+        events.push({
+            date: chargeDate,
+            subscription: sub,
+            label: sub.name,
+            amount,
+            currency: getNextChargeCurrency(sub)
+        });
+    }
+
+    const offerLabel = OFFER_END_LABELS[sub.status];
+    if (offerLabel && getValidTimestamp(sub.offer?.endDate) !== null) {
+        const label = `${sub.name} ${offerLabel}`;
+        const sameDayCharge = events.find((event) =>
+            formatDate(event.date) === formatDate(sub.offer.endDate));
+
+        if (sameDayCharge) {
+            sameDayCharge.label = label;
+        } else {
+            events.push({ date: sub.offer.endDate, subscription: sub, label, amount: 0 });
+        }
+    }
+
+    return events;
+};
+
+/*
+ * The charges and ending offers of the next three weeks, one stop per day.
+ * Today is always the first stop.
+ */
+export const buildTimeline = (subscriptions, now = new Date()) => {
+    const eventsByDay = new Map([[0, []]]);
+
+    for (const sub of subscriptions) {
+        if (sub.status === 'Canceled') continue;
+
+        for (const { date, ...event } of getTimelineEvents(sub)) {
+            const day = getDaysUntil(date, now);
+            if (day < 0 || day > TIMELINE_DAYS) continue;
+            if (!eventsByDay.has(day)) eventsByDay.set(day, []);
+            eventsByDay.get(day).push(event);
+        }
+    }
+
+    return [...eventsByDay.entries()]
+        .sort(([dayA], [dayB]) => dayA - dayB)
+        .map(([day, events]) => ({
+            day,
+            date: new Date(now.getTime() + day * MS_PER_DAY).toISOString(),
+            events
+        }));
+};
+
 export const filterAndSortSubscriptions = (
     subscriptions,
     {

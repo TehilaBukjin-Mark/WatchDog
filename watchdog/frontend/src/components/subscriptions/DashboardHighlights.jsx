@@ -1,8 +1,10 @@
 import React from 'react';
-import { ArrowRight, CalendarDays, Clock3 } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import {
     formatCurrency,
-    formatDate,
+    formatDaysUntil,
+    formatShortDate,
+    getDaysUntil,
     getNextChargeDate,
     getNextChargeAmount,
     getNextChargeCurrency,
@@ -27,12 +29,9 @@ function getUpcoming(items, getDate) {
         )[0];
 }
 
-function shortDate(value) {
-    return formatDate(value).replace(/ \d{4}$/, '');
-}
-
 export default function DashboardHighlights({
     subscriptions = [],
+    summary,
     onViewDetails,
     onCategorySelect
 }) {
@@ -48,68 +47,64 @@ export default function DashboardHighlights({
         getNextChargeDate
     );
 
-    const nextTrial = getUpcoming(
-        available.filter(
-            (sub) =>
-                sub.status === 'Trial' &&
-                sub.offer?.type === 'freeTrial'
-        ),
-        (sub) => sub.offer?.endDate
-    );
-
     const currency = nextCharge ? getNextChargeCurrency(nextCharge) : undefined;
+    const [total, cents] = formatCurrency(summary?.totalExpectedILS, 'ILS').split('.');
 
     return (
         <section className="dashboard-highlights">
             <article className="highlight-card highlight-charge">
-                <div className="highlight-label">
-                    <CalendarDays size={16} />
-                    Next charge
-                </div>
+                <p className="highlight-label">Expected this month</p>
 
-                {nextCharge ? (
-                    <>
-                        <button
-                            type="button"
-                            className="highlight-title"
-                            onClick={() => onViewDetails(nextCharge)}
-                        >
-                            {shortDate(getNextChargeDate(nextCharge))}
-                            {' · '}
-                            {nextCharge.name}
-                        </button>
+                <p className="highlight-total">
+                    {total}
+                    {cents && <span>.{cents}</span>}
+                </p>
 
-                        <p className="highlight-description">
-                            {nextCharge.isShared
-                                ? `Shared with ${Math.max(
-                                    0,
-                                    (nextCharge.acceptedParticipantsCount || 1) - 1
-                                )} other(s)`
-                                : getFrequencyLabel(
-                                    getNextChargeFrequency(nextCharge)
-                                )}
-                        </p>
+                <div className="highlight-next">
+                    <CalendarDays size={18} aria-hidden="true" />
 
-                        <div className="highlight-amount">
-                            {formatCurrency(
-                                getNextChargeAmount(nextCharge),
-                                currency
-                            )}
-                        </div>
+                    {nextCharge ? (
+                        <>
+                            <div className="highlight-next-text">
+                                <button
+                                    type="button"
+                                    className="highlight-title"
+                                    onClick={() => onViewDetails(nextCharge)}
+                                >
+                                    Next charge
+                                    {' · '}
+                                    {formatShortDate(getNextChargeDate(nextCharge))}
+                                    {' · '}
+                                    {nextCharge.name}
+                                </button>
 
-                        {nextCharge.isShared && (
-                            <p className="highlight-description">
-                                Your share of{' '}
+                                <p className="highlight-description">
+                                    {nextCharge.isShared
+                                        ? `Your share of ${formatCurrency(
+                                            getNextChargeTotalAmount(nextCharge),
+                                            currency
+                                        )}`
+                                        : getFrequencyLabel(
+                                            getNextChargeFrequency(nextCharge)
+                                        )}
+                                    {' · '}
+                                    {formatDaysUntil(
+                                        getDaysUntil(getNextChargeDate(nextCharge))
+                                    )}
+                                </p>
+                            </div>
+
+                            <strong className="highlight-amount">
                                 {formatCurrency(
-                                    getNextChargeTotalAmount(nextCharge),
+                                    getNextChargeAmount(nextCharge),
                                     currency
                                 )}
-                            </p>
-                        )}
-                    </>
-                ) : (
-                    <h3>No upcoming charges</h3>
-                )}
+                            </strong>
+                        </>
+                    ) : (
+                        <p className="highlight-title">No upcoming charges</p>
+                    )}
+                </div>
             </article>
 
             <CategoryBreakdown

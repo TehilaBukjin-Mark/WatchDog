@@ -48,6 +48,7 @@ import {
 } from '../utils/products.utils.js';
 
 import { getNotificationTargetId } from '../utils/notifications.utils.js';
+import usePageData, { toProductsData } from '../context/PageDataContext.jsx';
 import useNotificationHighlight from '../hooks/useNotificationHighlight.js';
 
 import '../styles/products-redesign.css';
@@ -59,8 +60,10 @@ export default function ProductsPage() {
     const mutationLockRef = useRef(false);
     const [isMutating, setIsMutating] = useState(false);
 
-    const [products, setProducts] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const { read: readPageData, write: savePageData, isFirstPage } = usePageData();
+    const [savedProducts] = useState(() => readPageData('products'));
+    const [products, setProducts] = useState(savedProducts ?? []);
+    const [loading, setLoading] = useState(!savedProducts);
     const [error, setError] = useState('');
 
     // Local filter & sort controls
@@ -99,7 +102,9 @@ export default function ProductsPage() {
             const response = await listProducts();
 
             if (requestId === productsRequestRef.current) {
-                setProducts(response?.data?.products || []);
+                const items = toProductsData(response);
+                savePageData('products', items);
+                setProducts(items);
             }
         } catch (err) {
             if (requestId === productsRequestRef.current) {
@@ -110,15 +115,15 @@ export default function ProductsPage() {
                 setLoading(false);
             }
         }
-    }, []);
+    }, [savePageData]);
 
     useEffect(() => {
-        fetchProducts();
+        fetchProducts({ silent: Boolean(savedProducts) });
 
         return () => {
             productsRequestRef.current += 1;
         };
-    }, [fetchProducts]);
+    }, [fetchProducts, savedProducts]);
 
     const closeProductDetails = useCallback(() => {
         if (mutationLockRef.current) return;
@@ -375,7 +380,7 @@ export default function ProductsPage() {
                     onSortOrderChange={setSortOrder}
                 />
 
-                {loading ? (
+                {loading ? isFirstPage && (
                     <div
                         className="wd-products-grid"
                         aria-busy="true"
