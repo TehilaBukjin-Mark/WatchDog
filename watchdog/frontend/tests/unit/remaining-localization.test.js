@@ -160,3 +160,51 @@ describe('Remaining screens render in Hebrew and English', () => {
         assert.match(render(ProfilePage), /Account details/);
     });
 });
+
+describe('API error fallback localization', () => {
+    const translate = (locale) => (key, options = {}) =>
+        locale.messages[key.replace(/^messages\./, '')]
+        ?? options.defaultValue;
+
+    const cases = [
+        'Unable to connect to the server. Please try again.',
+        'Request timed out. Please try again.',
+        'Your session has expired. Please log in again.',
+        'Please log in again to continue.',
+        'Something went wrong on the server. Please try again.',
+        'Please check your input and try again.',
+        'The provided credentials are incorrect.',
+        'This link is invalid or has expired.',
+        'This email address is already registered.',
+        'The requested resource was not found.',
+        'You do not have permission to perform this action.',
+        'The resource has changed. Please refresh and try again.',
+        'This action is not allowed in the current state.',
+        'Only the subscription owner can perform this action.',
+        'You are not an eligible participant in this subscription.',
+        'You cannot invite yourself.',
+        'This participant is already in the subscription.',
+        'The owner cannot leave their own subscription.',
+        'Warranty information is required.',
+        'Unsupported or invalid file type.',
+        'The file exceeds the allowed size limit.',
+        'The maximum number of documents has been exceeded.',
+        'Authentication failed.',
+        'The requested action could not be completed.',
+        'Something went wrong. Please try again.'
+    ];
+
+    for (const message of cases) {
+        it(`localizes: ${message}`, () => {
+            assert.equal(
+                localizeMessage(message, translate(en)),
+                message
+            );
+
+            const hebrew = localizeMessage(message, translate(he));
+
+            assert.notEqual(hebrew, message);
+            assert.match(hebrew, /[\u0590-\u05FF]/u);
+        });
+    }
+});

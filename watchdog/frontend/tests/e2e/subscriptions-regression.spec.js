@@ -1020,3 +1020,114 @@ test.describe('Final shared subscription regression', () => {
         });
     });
 });
+test.describe('Shared subscription error localization', () => {
+    const cases = [
+        {
+            language: 'he',
+            code: 'BUSINESS_RULE_VIOLATION',
+            status: 422,
+            message: 'לא ניתן להוסיף משתתפים למנוי שבוטל'
+        },
+        {
+            language: 'en',
+            code: 'BUSINESS_RULE_VIOLATION',
+            status: 422,
+            message: 'Cannot add participants to a canceled subscription'
+        },
+        {
+            language: 'he',
+            code: 'VALIDATION_ERROR',
+            status: 400,
+            message: 'כתובת האימייל אינה תקינה',
+            validation: true
+        },
+        {
+            language: 'en',
+            code: 'VALIDATION_ERROR',
+            status: 400,
+            message: 'Invalid email address',
+            validation: true
+        },
+        {
+            language: 'en',
+            code: 'BUSINESS_RULE_VIOLATION',
+            status: 422,
+            message: 'Subscription "מנוי משפחתי" is cancelled'
+        }
+    ];
+
+    for (const [index, data] of cases.entries()) {
+        test(`preserves detailed ${data.language} error ${index + 1}`, async ({ page }) => {
+            await protect(page);
+            await register(page, account());
+
+            const name = 'מנוי משפחתי';
+
+            await createSubscription(page, name, '12');
+
+            const switcher = page.locator('.wd-language-switcher select');
+
+            await switcher.selectOption(data.language);
+
+            await expect(page.locator('html'))
+                .toHaveAttribute('lang', data.language);
+
+            const dialog = await details(page, name);
+
+            await page.route(
+                '**/api/v1/subscriptions/*/participants',
+                async route => {
+                    if (route.request().method() !== 'POST') {
+                        await route.fallback();
+                        return;
+                    }
+
+                    await route.fulfill({
+                        status: data.status,
+                        contentType: 'application/json',
+                        body: JSON.stringify({
+                            success: false,
+                            error: {
+                                code: data.code,
+                                message: data.validation
+                                    ? 'Invalid input'
+                                    : data.message,
+                                details: data.validation
+                                    ? [{ field: 'email', message: data.message }]
+                                    : []
+                            }
+                        })
+                    });
+                }
+            );
+
+            const input = dialog.locator('#participant-email');
+
+            await input.fill(account('QA Participant').email);
+
+            const responsePromise = apiResponse(
+                page, 'POST', '/participants'
+            );
+
+            await input.locator('xpath=ancestor::form[1]')
+                .locator('button[type="submit"]')
+                .click();
+
+            const response = await responsePromise;
+
+            expect(response.status()).toBe(data.status);
+
+            expect(response.request().headers()['accept-language'])
+                .toBe(data.language);
+
+            await expect(dialog.getByText(data.message, {
+                exact: true
+            })).toBeVisible();
+
+            await expect(input).toBeEnabled();
+            await expect(dialog).toBeVisible();
+
+            expect(browserErrors.get(page)).toEqual([]);
+        });
+    }
+});

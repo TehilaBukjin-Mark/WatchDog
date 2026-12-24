@@ -39,7 +39,7 @@ describe('API error message utility', () => {
         );
     });
 
-    it('skips validation details containing Hebrew text', () => {
+    it('preserves the first valid Hebrew validation detail', () => {
         const error = createError(
             'VALIDATION_ERROR',
             'Invalid input data',
@@ -52,7 +52,7 @@ describe('API error message utility', () => {
 
         assert.equal(
             getApiErrorMessage(error),
-            'Invalid email address'
+            '\u05E9\u05D2\u05D9\u05D0\u05D4'
         );
     });
 
@@ -69,7 +69,7 @@ describe('API error message utility', () => {
         );
     });
 
-    it('maps Hebrew server messages to English', () => {
+    it('preserves specific Hebrew server messages', () => {
         const error = createError(
             'NOT_SUBSCRIPTION_OWNER',
             '\u05E9\u05D2\u05D9\u05D0\u05D4',
@@ -78,7 +78,7 @@ describe('API error message utility', () => {
 
         assert.equal(
             getApiErrorMessage(error),
-            'Only the subscription owner can perform this action.'
+            '\u05E9\u05D2\u05D9\u05D0\u05D4'
         );
     });
 
@@ -197,6 +197,96 @@ describe('Invitation error messages', () => {
         assert.equal(
             getApiErrorMessage(error),
             'You cannot invite yourself.'
+        );
+    });
+});
+
+describe('Server message priority', () => {
+    const overrides = {
+        VALIDATION_ERROR: 'Please check your input.',
+        BUSINESS_RULE_VIOLATION:
+            'This action is not allowed in the current subscription state.'
+    };
+
+    const options = { preferServerMessage: true };
+
+    const resolve = (code, message, details = []) =>
+        getApiErrorMessage(
+            { status: 422, error: { code, message, details } },
+            'Fallback',
+            overrides,
+            options
+        );
+
+    it('preserves a specific Hebrew business error', () => {
+        const message = 'לא ניתן להוסיף משתתפים למנוי שבוטל';
+        assert.equal(
+            resolve('BUSINESS_RULE_VIOLATION', message),
+            message
+        );
+    });
+
+    it('preserves a specific English business error', () => {
+        const message = 'Cannot add participants to a canceled subscription';
+        assert.equal(
+            resolve('BUSINESS_RULE_VIOLATION', message),
+            message
+        );
+    });
+
+    it('preserves Hebrew validation details', () => {
+        const message = 'כתובת האימייל אינה תקינה';
+        assert.equal(
+            resolve('VALIDATION_ERROR', 'Invalid input', [{ message }]),
+            message
+        );
+    });
+
+    it('preserves English validation details', () => {
+        const message = 'Invalid email address';
+        assert.equal(
+            resolve('VALIDATION_ERROR', 'Invalid input', [{ message }]),
+            message
+        );
+    });
+
+    it('preserves mixed-language subscription names', () => {
+        const message = 'Subscription "מנוי משפחתי" is cancelled';
+        assert.equal(
+            resolve('BUSINESS_RULE_VIOLATION', message),
+            message
+        );
+    });
+
+    it('uses the contextual fallback when the server message is missing', () => {
+        assert.equal(
+            resolve('BUSINESS_RULE_VIOLATION', ''),
+            overrides.BUSINESS_RULE_VIOLATION
+        );
+    });
+
+    it('preserves intentional overrides by default', () => {
+        assert.equal(
+            getApiErrorMessage(
+                {
+                    error: {
+                        code: 'INVALID_GOOGLE_CREDENTIAL',
+                        message: 'Invalid credential'
+                    }
+                },
+                'Fallback',
+                {
+                    INVALID_GOOGLE_CREDENTIAL: 'Google authentication failed'
+                }
+            ),
+            'Google authentication failed'
+        );
+    });
+
+    it('keeps safe transport messages ahead of raw server content', () => {
+        assert.equal(
+            resolve('INTERNAL_SERVER_ERROR', 'Internal technical details'),
+            'Something went wrong on the server. Please try again.'
         );
     });
 });

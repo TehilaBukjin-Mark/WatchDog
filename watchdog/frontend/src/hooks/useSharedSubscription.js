@@ -100,7 +100,8 @@ export default function useSharedSubscription({
                 const message = getApiErrorMessage(
                     err,
                     'Unable to complete the action. Please try again.',
-                    SHARED_ACTION_ERROR_MESSAGES
+                    SHARED_ACTION_ERROR_MESSAGES,
+                    { preferServerMessage: true }
                 );
 
                 if (isCurrentSession()) {
