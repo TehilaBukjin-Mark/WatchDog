@@ -34,7 +34,7 @@
 .wd-products-hero-dog {
     position: absolute;
     top: -34px;
-    right: 0;
+    inset-inline-end: 0;
     height: 122px;
     pointer-events: none;
 }
@@ -131,20 +131,21 @@
 .wd-product-sort select {
     appearance: none;
     field-sizing: content;
-    padding: 3px 20px 3px 0;
+    padding-block: 3px;
+    padding-inline: 0 20px;
     border: none;
     border-radius: var(--wd-radius-sm);
     background: transparent;
     color: var(--wd-products-text);
     font: inherit;
     font-weight: 600;
-    text-align-last: right;
+    text-align-last: end;
     cursor: pointer;
 }
 
 .wd-product-sort svg {
     position: absolute;
-    right: 4px;
+    inset-inline-end: 4px;
     pointer-events: none;
 }
 
@@ -462,7 +463,7 @@
 
     .wd-products-hero-dog {
         top: auto;
-        right: 0;
+        inset-inline-end: 0;
         bottom: 26px;
         height: 72px;
     }
@@ -500,6 +501,12 @@
     }
 }
 
+html[dir="rtl"] .wd-product-details-arrow svg { transform: scaleX(-1); }
+html[dir="rtl"] .wd-products-hero h1 { letter-spacing: normal; }
+html[dir="rtl"] .wd-products-hero > div { padding-inline-end: 90px; }
+@media (max-width: 640px) {
+    html[dir="rtl"] .wd-products-hero > div { padding-inline-end: 65px; }
+}
 
 /* Notification target highlight */
 .wd-products-page .wd-product-card.product-card--notification-highlight {

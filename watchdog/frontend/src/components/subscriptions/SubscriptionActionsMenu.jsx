@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, {
     useEffect,
     useLayoutEffect,
@@ -12,6 +13,7 @@ export default function SubscriptionActionsMenu({
     disabled,
     children
 }) {
+    const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const triggerRef = useRef(null);
     const menuRef = useRef(null);
@@ -162,7 +164,7 @@ export default function SubscriptionActionsMenu({
                 ref={triggerRef}
                 type="button"
                 className="dashboard-row-trigger"
-                aria-label={`Actions for ${name}`}
+                aria-label={t("subscriptions.actionsFor", { name })}
                 aria-expanded={open}
                 disabled={disabled}
                 onClick={() => setOpen(value => !value)}

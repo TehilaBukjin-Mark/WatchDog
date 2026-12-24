@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { localizeMessage } from '../../i18n/messages.js';
 import { Mail, Trash2, ArrowRight } from 'lucide-react';
 import Card from '../common/Card';
 import Button from '../common/Button';
@@ -17,6 +19,7 @@ export default function NotificationCard({
     actionsDisabled = false,
     unreadDisabled = false,
 }) {
+    const { t } = useTranslation();
     const Icon = meta.icon;
 
     return (
@@ -34,28 +37,28 @@ export default function NotificationCard({
 
                 <div className="wd-notification-info">
                     <div className="wd-notification-title">
-                        <h3>{notification.title}</h3>
+                        <h3 dir="auto">{localizeMessage(notification.title, t)}</h3>
                         <StatusBadge variant={meta.badgeVariant}>
-                            {meta.badgeLabel}
+                            {meta.category === "Product" ? t("notifications.products") : t("notifications.subscriptions")}
                         </StatusBadge>
                     </div>
 
-                    <p className="wd-notification-message">
-                        {notification.message}
+                    <p className="wd-notification-message" dir="auto">
+                        {localizeMessage(notification.message, t)}
                     </p>
 
                     <div className="wd-notification-meta">
                         <span className="wd-notification-time">
-                            {formatRelativeNotificationTime(notification.createdAt)}
+                            {localizeMessage(formatRelativeNotificationTime(notification.createdAt), t)}
                         </span>
 
                         {notification.emailSent && (
                             <span
                                 className="wd-notification-email"
-                                title="This notification was also sent to your email"
+                                title={t("notifications.emailHint")}
                             >
                                 <Mail aria-hidden="true" />
-                                Sent by Email
+                                {t("notifications.sentEmail")}
                             </span>
                         )}
                     </div>
@@ -74,10 +77,10 @@ export default function NotificationCard({
                     >
                         <span>
                             {meta.category === 'Product'
-                                ? 'View Product'
+                                ? t("notifications.viewProduct")
                                 : notification.relatedEntityId
-                                    ? 'View Subscription'
-                                    : 'View Subscriptions'}
+                                    ? t("notifications.viewSubscription")
+                                    : t("notifications.viewSubscriptions")}
                         </span>
                         <ArrowRight aria-hidden="true" />
                     </Button>
@@ -85,7 +88,7 @@ export default function NotificationCard({
 
                 {notification.isRead === true && (
                     <IconButton
-                        label="Mark as unread"
+                        label={t("notifications.markUnread")}
                         className="wd-notification-unread"
                         indicator
                         disabled={unreadDisabled}
@@ -99,7 +102,7 @@ export default function NotificationCard({
                 )}
 
                 <IconButton
-                    label={`Delete Notification: ${notification.title}`}
+                    label={t("notifications.deleteNamed", { title: localizeMessage(notification.title, t) })}
                     className="wd-notification-delete"
                     variant="danger"
                     disabled={actionsDisabled}

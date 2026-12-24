@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
 import {
     getNextChargeDate,
     getNextChargeAmount,
@@ -52,5 +55,62 @@ describe('Server-calculated next charge', () => {
         assert.equal(getNextChargeAmount({ ...subscription, nextCharge: null }), 0);
         assert.equal(getNextChargeAmount({ ...subscription, status: 'Canceled' }), 0);
         assert.equal(getNextChargeDate({ ...subscription, status: 'Canceled' }), null);
+    });
+});
+
+describe('Next charge card in English and Hebrew', () => {
+    it('uses server amounts, currency and frequency in localized markup', async () => {
+        const server = await createServer({
+            server: { middlewareMode: true, hmr: false },
+            appType: 'custom',
+        });
+        try {
+            const { default: i18n } = await server.ssrLoadModule('/src/i18n/index.js');
+            const { default: DashboardHighlights } = await server.ssrLoadModule(
+                '/src/components/subscriptions/DashboardHighlights.jsx'
+            );
+            const date = new Date(Date.now() + 86400000 * 3).toISOString();
+            const sub = {
+                _id: 'localized-next-charge',
+                name: 'NextChargeTest',
+                category: 'Software',
+                status: 'Introductory',
+                currency: 'USD',
+                frequency: 'yearly',
+                offer: { currency: 'USD', frequency: 'weekly' },
+                totalActivePrice: 999,
+                personalShare: 499,
+                currentMonthExpectedILS: 45,
+                acceptedParticipantsCount: 2,
+                nextBillingDate: date,
+                nextCharge: { date, amount: 15, totalAmount: 30, currency: 'ILS', frequency: 'monthly', installmentsCount: 1 },
+            };
+            const render = (isShared) => {
+                const html = renderToStaticMarkup(React.createElement(DashboardHighlights, {
+                    subscriptions: [{ ...sub, isShared }],
+                    onViewDetails: () => {},
+                    onCategorySelect: () => {},
+                }));
+                const card = html.match(/<article class="highlight-card highlight-charge"[^>]*>[\s\S]*?<\/article>/)?.[0];
+                assert.ok(card);
+                return card;
+            };
+
+            await i18n.changeLanguage('en');
+            assert.match(render(false), /Monthly/);
+            assert.match(render(true), /Your share of ₪30\.00/);
+            assert.match(render(true), /₪15\.00/);
+            assert.doesNotMatch(render(true), /999\.00|499\.00|\$15\.00/);
+
+            await i18n.changeLanguage('he');
+            assert.match(render(false), /חודשי/);
+            assert.match(render(true), /החלק שלך מתוך/);
+            assert.ok(render(true).includes('30.00 ₪'));
+            assert.ok(render(true).includes('15.00 ₪'));
+            assert.doesNotMatch(render(true), /999\.00|499\.00|Weekly|Monthly/);
+            await i18n.changeLanguage('en');
+        } finally {
+            await server.close();
+        }
     });
 });

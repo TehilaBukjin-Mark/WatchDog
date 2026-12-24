@@ -31,6 +31,8 @@ describe('ChangePasswordModal', () => {
             server: { middlewareMode: true, hmr: false },
             appType: 'custom',
         });
+        const { default: i18n } = await server.ssrLoadModule("/src/i18n/index.js");
+        await i18n.changeLanguage("en");
         ChangePasswordModal = (
             await server.ssrLoadModule(
                 '/src/components/profile/ChangePasswordModal.jsx'

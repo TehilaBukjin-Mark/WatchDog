@@ -587,3 +587,74 @@
         transition: none;
     }
 }
+
+/* Internationalization: mirror the redesigned dialog in RTL. */
+html[dir="rtl"] .form-dialog .modal-header {
+    padding: 0 0 0 44px;
+}
+
+html[dir="rtl"] .modal-overlay .form-dialog .form-dialog-title {
+    text-align: start;
+    letter-spacing: normal;
+}
+
+html[dir="rtl"] .form-dialog .modal-close {
+    right: auto;
+    left: 24px;
+}
+
+html[dir="rtl"] .dialog-field-box select {
+    padding-right: 0;
+    padding-left: 22px;
+    background-position: left 0 center;
+}
+
+html[dir="rtl"] .dialog-field-box .dialog-inline-select {
+    padding: 0 10px 0 19px;
+    background-position: left 7px center;
+}
+
+html[dir="rtl"] .dialog-field-symbol {
+    margin-right: 0;
+    margin-left: 4px;
+}
+
+html[dir="rtl"] .dialog-field-add {
+    margin-right: 0;
+    margin-left: -5px;
+}
+
+html[dir="rtl"] .dialog-date-text {
+    left: auto;
+    right: 0;
+}
+
+html[dir="rtl"] .dialog-field-label,
+html[dir="rtl"] .dialog-field-box input,
+html[dir="rtl"] .dialog-field-box textarea {
+    letter-spacing: normal;
+}
+
+html[dir="rtl"] .dialog-choice {
+    height: auto;
+    min-height: 40px;
+    padding: 5px;
+    text-align: center;
+    white-space: normal;
+}
+
+html[dir="rtl"] .dialog-choices--compact .dialog-choice {
+    height: auto;
+    min-height: 31px;
+}
+
+html[dir="rtl"] .form-dialog-file select {
+    padding: 0 11px 0 24px;
+    background-position: left 8px center;
+}
+
+@media (max-width: 600px) {
+    html[dir="rtl"] .form-dialog .modal-close {
+        left: 18px;
+    }
+}

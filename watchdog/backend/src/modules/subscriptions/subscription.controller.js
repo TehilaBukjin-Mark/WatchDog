@@ -1,3 +1,4 @@
+const { requestLanguage, translateMessage } = require('../../utils/localization');
 const { asyncHandler } = require('../../utils/asyncHandler');
 const { subscriptionService } = require('./subscription.service');
 
@@ -74,7 +75,7 @@ const subscriptionController = {
 
     return res.status(200).json({
       success: true,
-      message: 'Subscription deleted successfully',
+      message: translateMessage('Subscription deleted successfully', requestLanguage(req)),
     });
   }),
 };

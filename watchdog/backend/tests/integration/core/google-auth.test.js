@@ -37,8 +37,9 @@ describe('Google Authentication Integration', () => {
       })
     );
 
-  const request = async (method, path, data, token) => {
+  const request = async (method, path, data, token, language) => {
     const headers = { 'Content-Type': 'application/json' };
+    if (language) headers['Accept-Language'] = language;
 
     if (token) {
       headers.Authorization = `Bearer ${token}`;
@@ -58,10 +59,10 @@ describe('Google Authentication Integration', () => {
     };
   };
 
-  const googleLogin = () =>
+  const googleLogin = (language) =>
     request('POST', '/auth/google', {
       credential: 'mock-google-token',
-    });
+    }, undefined, language);
 
   const assertNoSecrets = (user) => {
     for (const field of [
@@ -158,6 +159,58 @@ describe('Google Authentication Integration', () => {
 
     const decoded = jwt.verify(token, env.jwtSecret);
     assert.equal(String(decoded.userId), String(user._id));
+  });
+
+  it('uses the initial request language only for new Google accounts and preserves the saved preference', async (t) => {
+    const payload = identity('language-preference');
+    mockGoogle(t, payload);
+
+    const first = await googleLogin('he-IL,en;q=0.8');
+    assert.equal(first.status, 200);
+    assert.equal(first.body.message, 'ההתחברות באמצעות Google הצליחה');
+    const { user, token } = first.body.data;
+    assert.equal(user.authProvider, 'google');
+    assert.equal(user.preferredLanguage, 'he');
+    assertNoSecrets(user);
+    assert.equal((await User.findById(user._id)).preferredLanguage, 'he');
+
+    const returning = await googleLogin('en');
+    assert.equal(returning.status, 200);
+    assert.equal(returning.body.data.user._id, user._id);
+    assert.equal(returning.body.data.user.preferredLanguage, 'he');
+    assert.equal(returning.body.message, 'Google authentication successful');
+
+    const profile = await request('GET', '/users/me', undefined, token, 'en');
+    assert.equal(profile.status, 200);
+    assert.equal(profile.body.data.preferredLanguage, 'he');
+    assert.equal(profile.body.data.authProvider, 'google');
+
+    const updated = await request('PATCH', '/users/me', { preferredLanguage: 'en' }, token, 'he');
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.preferredLanguage, 'en');
+    assert.equal(updated.body.data.authProvider, 'google');
+    assert.equal((await User.findById(user._id)).preferredLanguage, 'en');
+
+    const last = await googleLogin('he');
+    assert.equal(last.status, 200);
+    assert.equal(last.body.data.user.preferredLanguage, 'en');
+  });
+
+  it('localizes Google credential validation and verification errors without changing codes', async (t) => {
+    const invalid = await request('POST', '/auth/google', { credential: 123 }, undefined, 'he');
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.body.error.code, 'VALIDATION_ERROR');
+    assert.ok(invalid.body.error.details.some(detail =>
+      detail.field === 'credential' && detail.message === 'פרטי האימות של Google חייבים להיות מחרוזת'
+    ));
+
+    t.mock.method(OAuth2Client.prototype, 'verifyIdToken', async () => {
+      throw new Error('Invalid Google token');
+    });
+    const denied = await googleLogin('he');
+    assert.equal(denied.status, 401);
+    assert.equal(denied.body.error.code, 'INVALID_GOOGLE_CREDENTIAL');
+    assert.equal(denied.body.error.message, 'ההתחברות באמצעות Google נכשלה. יש לנסות שוב.');
   });
 
   it('reuses the existing account on subsequent Google login', async (t) => {

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { ArrowRight, Eye, EyeOff, X } from 'lucide-react';
 import Button from '../common/Button.jsx';
@@ -7,6 +8,7 @@ import { MIN_PASSWORD_LENGTH } from '../../utils/auth.utils.js';
 import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
 
 function PasswordField({ id, label, value, onChange, autoComplete, disabled }) {
+    const { t } = useTranslation();
     const [isVisible, setIsVisible] = useState(false);
 
     return (
@@ -26,7 +28,7 @@ function PasswordField({ id, label, value, onChange, autoComplete, disabled }) {
 
             <button
                 type="button"
-                aria-label={`${isVisible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+                aria-label={isVisible ? t("profile.hidePassword", { defaultValue: "Hide {{label}}", label: label.toLowerCase() }) : t("profile.showPassword", { defaultValue: "Show {{label}}", label: label.toLowerCase() })}
                 onClick={() => setIsVisible((visible) => !visible)}
             >
                 {isVisible ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -48,6 +50,7 @@ export default function ChangePasswordModal({
     confirmPassword,
     onConfirmPasswordChange,
 }) {
+    const { t } = useTranslation();
     if (!isOpen) return null;
 
     return (
@@ -77,10 +80,9 @@ export default function ChangePasswordModal({
                     </div>
 
                     <div>
-                        <h3>Your watchdog keeps the door locked.</h3>
+                        <h3>{t("profile.locked", { defaultValue: "Your watchdog keeps the door locked." })}</h3>
                         <p>
-                            A strong password keeps your subscriptions
-                            and warranties private.
+                            {t("profile.strong", { defaultValue: "A strong password keeps your subscriptions and warranties private." })}
                         </p>
                     </div>
                 </aside>
@@ -93,22 +95,22 @@ export default function ChangePasswordModal({
                     <button
                         type="button"
                         className="password-dialog-close"
-                        aria-label="Close"
+                        aria-label={t("profile.close", { defaultValue: "Close" })}
                         onClick={onClose}
                         disabled={loading}
                     >
                         <X size={16} />
                     </button>
 
-                    <h2 id="password-dialog-title">Change password</h2>
-                    <p>Use at least {MIN_PASSWORD_LENGTH} characters.</p>
+                    <h2 id="password-dialog-title">{t("profile.changePassword", { defaultValue: "Change password" })}</h2>
+                    <p>{t("profile.passwordLength", { defaultValue: "Use at least {{min}} characters.", min: MIN_PASSWORD_LENGTH })}</p>
 
                     <div className="password-dialog-fields">
                         {error && <Error message={error} />}
 
                         <PasswordField
                             id="current-password"
-                            label="Current password"
+                            label={t("profile.currentPassword", { defaultValue: "Current password" })}
                             value={currentPassword}
                             onChange={onCurrentPasswordChange}
                             autoComplete="current-password"
@@ -117,7 +119,7 @@ export default function ChangePasswordModal({
 
                         <PasswordField
                             id="new-password"
-                            label="New password"
+                            label={t("profile.newPassword", { defaultValue: "New password" })}
                             value={newPassword}
                             onChange={onNewPasswordChange}
                             autoComplete="new-password"
@@ -126,7 +128,7 @@ export default function ChangePasswordModal({
 
                         <PasswordField
                             id="confirm-new-password"
-                            label="Repeat new password"
+                            label={t("profile.repeatPassword", { defaultValue: "Repeat new password" })}
                             value={confirmPassword}
                             onChange={onConfirmPasswordChange}
                             autoComplete="new-password"
@@ -140,7 +142,7 @@ export default function ChangePasswordModal({
                             className="password-dialog-submit"
                             disabled={loading}
                         >
-                            {loading ? 'Updating...' : 'Update password'}
+                            {loading ? t("profile.updating", { defaultValue: "Updating..." }) : t("profile.updatePassword", { defaultValue: "Update password" })}
                             <span><ArrowRight size={15} /></span>
                         </Button>
 
@@ -150,7 +152,7 @@ export default function ChangePasswordModal({
                             onClick={onClose}
                             disabled={loading}
                         >
-                            Cancel
+                            {t("profile.cancel", { defaultValue: "Cancel" })}
                         </button>
                     </div>
                 </form>

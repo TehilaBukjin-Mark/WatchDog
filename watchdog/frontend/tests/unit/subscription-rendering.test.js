@@ -114,6 +114,12 @@ describe('Subscription component rendering (Issue 5.4)', () => {
             appType: 'custom'
         });
 
+        const { default: i18n } = await server.ssrLoadModule(
+            '/src/i18n/index.js'
+        );
+
+        await i18n.changeLanguage('en');
+
         SubscriptionTable = (
             await server.ssrLoadModule(
                 '/src/components/subscriptions/SubscriptionTable.jsx'

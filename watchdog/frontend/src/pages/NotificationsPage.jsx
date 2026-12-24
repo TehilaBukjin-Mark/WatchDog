@@ -1,3 +1,5 @@
+import { localizeMessage } from '../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/api-error.utils.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -60,6 +62,8 @@ function getNotificationId(notification) {
 }
 
 export default function NotificationsPage() {
+    const { t, i18n } = useTranslation();
+    const language = i18n.resolvedLanguage;
     const navigate = useNavigate();
     const notificationsRequestRef = useRef(0);
     const isMountedRef = useRef(false);
@@ -241,7 +245,7 @@ export default function NotificationsPage() {
             isMountedRef.current = false;
             notificationsRequestRef.current += 1;
         };
-    }, [fetchNotifications]);
+    }, [fetchNotifications, language]);
 
     const visibleNotifications = useMemo(() => {
         if (filter === 'ALL') return notifications;
@@ -358,8 +362,8 @@ export default function NotificationsPage() {
 
             <div className="wd-notifications-page">
                 <PageHeader
-                    title="Notifications"
-                    subtitle={`${notifications.length} ${notifications.length === 1 ? "notification" : "notifications"}`}
+                    title={t("notifications.title")}
+                    subtitle={t("notifications.totalCount", { count: notifications.length })}
                     illustration={detectiveDog}
                     className="wd-notifications-hero"
                     actions={
@@ -372,7 +376,7 @@ export default function NotificationsPage() {
                                     countUnreadNotifications(notifications) === 0}
                             >
                                 <CheckCheck aria-hidden="true" />
-                                Mark All as Read
+                                {t("notifications.markAllRead")}
                             </Button>
                             {notifications.length > 0 && (
                                 <Button
@@ -386,7 +390,7 @@ export default function NotificationsPage() {
                                     disabled={isMutating || loading || Boolean(error)}
                                 >
                                     <Trash2 className="h-4 w-4 ml-1.5 text-red-500" />
-                                    Clear All ({notifications.length})
+                                    {t("notifications.clearCount", { n: notifications.length })}
                                 </Button>
                             )}
                         </div>
@@ -398,9 +402,9 @@ export default function NotificationsPage() {
                     <div className="flex items-center justify-between">
                         <div className="wd-notification-tabs">
                             {[
-                                { key: 'ALL', label: `All (${notifications.length})` },
-                                { key: 'Subscription', label: 'Subscriptions & Billing' },
-                                { key: 'Product', label: 'Products & Warranties' },
+                                { key: 'ALL', label: t("notifications.allCount", { defaultValue: "All ({{n}})", n: notifications.length }) },
+                                { key: 'Subscription', label: t("notifications.subscriptions", { defaultValue: "Subscriptions & Billing" }) },
+                                { key: 'Product', label: t("notifications.products", { defaultValue: "Products & Warranties" }) },
                             ].map((tab) => (
                                 <button
                                     key={tab.key}
@@ -438,12 +442,12 @@ export default function NotificationsPage() {
                             <AlertTriangle className="h-6 w-6" />
                         </div>
                         <div className="space-y-1">
-                            <h3 className="text-base font-bold text-slate-900">Failed to load notifications</h3>
-                            <p className="text-sm text-slate-500">{error}</p>
+                            <h3 className="text-base font-bold text-slate-900">{t("notifications.loadFailed", { defaultValue: "Failed to load notifications" })}</h3>
+                            <p className="text-sm text-slate-500">{localizeMessage(error, t)}</p>
                         </div>
                         <Button variant="secondary" onClick={fetchNotifications}>
                             <RefreshCw className="h-4 w-4 ml-1.5" />
-                            Try Again
+                            {t("notifications.retry", { defaultValue: "Try Again" })}
                         </Button>
                     </Card>
                 ) : notifications.length === 0 ? (
@@ -452,10 +456,9 @@ export default function NotificationsPage() {
                             <CheckCircle2 className="h-7 w-7" />
                         </div>
                         <div className="max-w-md mx-auto space-y-1.5">
-                            <h3 className="text-lg font-bold text-slate-900">No new notifications</h3>
+                            <h3 className="text-lg font-bold text-slate-900">{t("notifications.empty", { defaultValue: "No new notifications" })}</h3>
                             <p className="text-sm text-slate-500">
-                                You are all caught up! We will notify you about upcoming subscription charges and warranty expirations
-                                right here (and by email if enabled).
+                                {t("notifications.emptyHint", { defaultValue: "You are all caught up! We will notify you about upcoming subscription charges and warranty expirations right here (and by email if enabled)." })}
                             </p>
                         </div>
                     </Card>
@@ -463,10 +466,10 @@ export default function NotificationsPage() {
                     <Card className="wd-notification-empty">
                         <Bell className="mx-auto h-8 w-8 text-slate-300" />
                         <p className="text-sm font-medium text-slate-600">
-                            No notifications in this category.
+                            {t("notifications.emptyCategory", { defaultValue: "No notifications in this category." })}
                         </p>
                         <Button variant="secondary" size="sm" onClick={() => setFilter('ALL')}>
-                            View All Notifications
+                            {t("notifications.viewAll", { defaultValue: "View All Notifications" })}
                         </Button>
                     </Card>
                 ) : (
@@ -474,12 +477,12 @@ export default function NotificationsPage() {
                         {[
                             {
                                 category: 'Subscription',
-                                title: 'Subscriptions & Billing',
+                                title: t("notifications.subscriptions"),
                                 icon: CreditCard,
                             },
                             {
                                 category: 'Product',
-                                title: 'Products & Warranties',
+                                title: t("notifications.products"),
                                 icon: ShieldAlert,
                             },
                         ]
@@ -533,14 +536,14 @@ export default function NotificationsPage() {
                     }
                 }}
                 onConfirm={handleClearAll}
-                title="Clear All Notifications"
-                confirmLabel="Yes, Clear All"
-                pendingLabel="Clearing..."
+                title={t("notifications.clearTitle", { defaultValue: "Clear All Notifications" })}
+                confirmLabel={t("notifications.clearConfirm", { defaultValue: "Yes, Clear All" })}
+                pendingLabel={t("notifications.clearing", { defaultValue: "Clearing..." })}
                 confirmVariant="danger"
                 isPending={isMutating}
             >
                 <p>
-                    Are you sure you want to permanently delete all {notifications.length} notifications?
+                    {t("notifications.clearQuestion", { n: notifications.length })}
                 </p>
             </ConfirmationModal>
         </>

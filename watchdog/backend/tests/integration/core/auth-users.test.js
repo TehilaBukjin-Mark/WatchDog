@@ -7,6 +7,8 @@ const Subscription = require('../../../src/models/subscription.model');
 
 const User = require('../../../src/models/user.model');
 const emailService = require('../../../src/services-shared/email.service');
+const Notification = require('../../../src/models/notification.model');
+const notificationService = require('../../../src/modules/notifications/notification.service');
 const app = require('../../../src/app');
 
 describe('Auth & Users Integration Tests (Issue 2.4)', () => {
@@ -23,8 +25,10 @@ describe('Auth & Users Integration Tests (Issue 2.4)', () => {
   const hashToken = (token) =>
     createHash('sha256').update(token).digest('hex');
 
-  const request = async (method, path, data, token) => {
+  const request = async (method, path, data, token, language) => {
     const headers = { 'Content-Type': 'application/json' };
+
+    if (language) headers['Accept-Language'] = language;
 
     if (token) {
       headers.Authorization = `Bearer ${token}`;
@@ -800,6 +804,93 @@ describe('Auth & Users Integration Tests (Issue 2.4)', () => {
     assert.equal(stored.resetPasswordToken, hashToken(token));
     assert.ok(stored.resetPasswordExpires > new Date());
     assert.ok(!JSON.stringify(known.body).includes(token));
+  });
+
+
+  it('persists the preferred language and uses it for account and notification emails', async () => {
+    const localeEmail = `localization-${randomUUID()}@example.com`;
+    const registered = await request('POST', '/auth/register', {
+      name: 'Localization User', email: localeEmail, password, preferredLanguage: 'he',
+    }, undefined, 'he');
+    assert.equal(registered.status, 201);
+    assert.equal(registered.body.data.user.preferredLanguage, 'he');
+    assert.match(registered.body.message, /[א-ת]/);
+    const id = registered.body.data.user._id;
+    const token = registered.body.data.token;
+    assert.equal((await User.findById(id)).preferredLanguage, 'he');
+
+    const loggedIn = await request('POST', '/auth/login', { email: localeEmail, password });
+    assert.equal(loggedIn.body.data.user.preferredLanguage, 'he');
+    const profile = await request('GET', '/users/me', undefined, token);
+    assert.equal(profile.body.data.preferredLanguage, 'he');
+
+    const invalid = await request('PATCH', '/users/me', { preferredLanguage: ['he'] }, token, 'he');
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.body.error.code, 'VALIDATION_ERROR');
+    assert.ok(invalid.body.error.details.some((detail) =>
+      detail.field === 'preferredLanguage' && /[א-ת]/.test(detail.message)));
+    assert.equal((await User.findById(id)).preferredLanguage, 'he');
+
+    sentEmails.length = 0;
+    const known = await request('POST', '/auth/forgot-password', { email: localeEmail }, undefined, 'en');
+    const unknown = await request('POST', '/auth/forgot-password', { email: `${randomUUID()}@example.com` }, undefined, 'en');
+    assert.deepEqual(known.body, unknown.body);
+    assert.match(sentEmails[0].subject, /[א-ת]/);
+    assert.match(sentEmails[0].text, /reset-password\?token=[a-f0-9]+/);
+
+    const emailChange = await request('POST', '/users/me/email-change', {
+      newEmail: `${randomUUID()}@example.com`, currentPassword: password,
+    }, token);
+    assert.equal(emailChange.status, 200);
+    assert.match(sentEmails[1].subject, /[א-ת]/);
+    assert.match(sentEmails[1].text, /verify-email-change\?token=[a-f0-9]+/);
+
+    const original = 'You have been invited to join the shared subscription Netflix.';
+    const created = await notificationService.dispatchNotification({
+      userId: id, type: 'SharedInvite',
+      title: 'Shared subscription invitation', message: original,
+      dedupKey: `i18n-test:${id}`,
+    });
+    assert.ok(created);
+    assert.match(sentEmails[2].subject, /[א-ת]/);
+    assert.match(sentEmails[2].text, /Netflix/);
+
+    const he = await request('GET', '/notifications', undefined, token, 'he-IL');
+    const en = await request('GET', '/notifications', undefined, token, 'en');
+    assert.equal(he.status, 200);
+    assert.equal(en.status, 200);
+    assert.equal(he.body.data.notifications[0]._id, String(created._id));
+    assert.match(he.body.data.notifications[0].message, /[א-ת].*Netflix/);
+    assert.equal(en.body.data.notifications[0].message, original);
+    assert.equal((await Notification.findById(created._id)).message, original);
+
+    const updated = await request('PATCH', '/users/me', { preferredLanguage: 'en' }, token, 'en');
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.preferredLanguage, 'en');
+    assert.equal((await User.findById(id)).preferredLanguage, 'en');
+    await request('POST', '/auth/forgot-password', { email: localeEmail }, undefined, 'he');
+    assert.equal(sentEmails[3].subject, 'Password Reset - WatchDog');
+  });
+
+  it('defaults missing legacy account preferences to English and rejects invalid registration preferences', async () => {
+    const localeEmail = `legacy-${randomUUID()}@example.com`;
+    const invalid = await request('POST', '/auth/register', {
+      name: 'Invalid Locale', email: localeEmail, password, preferredLanguage: 'fr',
+    }, undefined, 'he');
+    assert.equal(invalid.status, 400);
+    assert.equal(await User.countDocuments({ email: localeEmail }), 0);
+
+    const created = await request('POST', '/auth/register', {
+      name: 'Legacy Locale', email: localeEmail, password,
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.data.user.preferredLanguage, 'en');
+    await User.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(created.body.data.user._id) },
+      { $unset: { preferredLanguage: '' } }
+    );
+    const result = await request('GET', '/users/me', undefined, created.body.data.token);
+    assert.equal(result.body.data.preferredLanguage, 'en');
   });
 
 });

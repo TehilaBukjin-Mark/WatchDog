@@ -1,3 +1,6 @@
+import { formatLocalizedDate } from '../../i18n/formatters.js';
+import { localizeMessage } from '../../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/api-error.utils.js';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -29,8 +32,6 @@ import { fetchDocumentBlob } from '../../api/products.api';
 
 const toSentenceCase = (text) => text.charAt(0) + text.slice(1).toLowerCase();
 
-const getDocumentTypeLabel = (type) => toSentenceCase(DOCUMENT_TYPE_LABELS[type] || type || '');
-
 export default function ProductDetailDrawer({
     product,
     loading = false,
@@ -43,6 +44,13 @@ export default function ProductDetailDrawer({
     onNotify,
 }) {
     const fileInputRef = useRef(null);
+    const { t, i18n } = useTranslation();
+    const isHebrew = i18n.resolvedLanguage === 'he';
+    const localizedDate = (value) => isHebrew ? formatLocalizedDate(value, 'he') : formatDate(value);
+    const getDocumentTypeLabel = (type) => {
+        const label = DOCUMENT_TYPE_LABELS[type] || type || '';
+        return isHebrew ? t(`documentTypes.${type}`, { defaultValue: label }) : toSentenceCase(label);
+    };
     const previewRequestRef = useRef(0);
     const [selectedUploadType, setSelectedUploadType] = useState('Receipt');
     const [isChoosingType, setIsChoosingType] = useState(false);
@@ -191,17 +199,17 @@ export default function ProductDetailDrawer({
                     className="modal form-dialog product-details"
                     role="dialog"
                     aria-modal="true"
-                    aria-label="Product Details & Documents"
+                    aria-label={t("products.drawerAria")}
                 >
                     <div className="modal-header">
-                        <FormDialogTitle action="Product" subject="details" />
+                        <FormDialogTitle action={t("products.detailsAction")} subject={t("products.detailsSubject")} />
 
                         <button
                             type="button"
                             className="modal-close"
                             onClick={onClose}
                             disabled={isMutating}
-                            aria-label="Close product details"
+                            aria-label={t("products.closeDetails")}
                         >
                             <X size={18} />
                         </button>
@@ -209,7 +217,7 @@ export default function ProductDetailDrawer({
 
                     <div className="modal-content">
                         {!product ? (
-                            <div className="product-details-loading" role="status" aria-label="Loading product details">
+                            <div className="product-details-loading" role="status" aria-label={t("products.loadingDetails")}>
                                 <div />
                                 <div />
                                 <div />
@@ -223,13 +231,13 @@ export default function ProductDetailDrawer({
                                         <div className="product-details-name">
                                             <h3 dir="auto">{product.name}</h3>
                                             <span className="product-details-chip">
-                                                {toSentenceCase(warrantyMeta.label)}
+                                                {isHebrew ? localizeMessage(warrantyMeta.label, t) : toSentenceCase(warrantyMeta.label)}
                                             </span>
                                         </div>
 
                                         <p className="product-details-countdown">
-                                            {warrantyMeta.subLabel
-                                                .split(/(\d+ days?)/)
+                                            {(isHebrew ? localizeMessage(warrantyMeta.subLabel, t) : warrantyMeta.subLabel)
+                                                .split(/(\d+ days?|\d+ ימים)/)
                                                 .map((part, index) =>
                                                     index % 2 ? <strong key={index}>{part}</strong> : part
                                                 )}
@@ -239,7 +247,7 @@ export default function ProductDetailDrawer({
                                             <p className="product-details-store">
                                                 <Store size={13} aria-hidden="true" />
                                                 <span>
-                                                    Purchased at <bdi>{product.storeName}</bdi>
+                                                    {t("products.purchasedAt")}{' '}<bdi>{product.storeName}</bdi>
                                                 </span>
                                             </p>
                                         )}
@@ -248,34 +256,34 @@ export default function ProductDetailDrawer({
 
                                 <dl className="product-details-facts">
                                     <div>
-                                        <dt className="dialog-field-label">Purchase date</dt>
-                                        <dd>{formatDate(product.purchaseDate)}</dd>
+                                        <dt className="dialog-field-label">{t("products.purchaseDateRedesign")}</dt>
+                                        <dd>{localizedDate(product.purchaseDate)}</dd>
                                     </div>
 
                                     <div className={`product-details-end is-${warrantyMeta.key}`}>
                                         <dt className="dialog-field-label">
-                                            {warrantyMeta.key === 'expired' ? 'Warranty ended' : 'Warranty ends'}
+                                            {warrantyMeta.key === 'expired' ? t("products.warrantyEnded") : t("products.warrantyEnds")}
                                         </dt>
-                                        <dd>{formatDate(product.warrantyEndDate)}</dd>
+                                        <dd>{localizedDate(product.warrantyEndDate)}</dd>
                                     </div>
 
                                     {product.notes && (
                                         <div className="product-details-notes">
-                                            <dt className="dialog-field-label">Notes &amp; serial number</dt>
+                                            <dt className="dialog-field-label">{t("products.serialNotesRedesign")}</dt>
                                             <dd dir="auto">{product.notes}</dd>
                                         </div>
                                     )}
                                 </dl>
 
-                                <section className="product-details-documents" aria-label="Documents">
+                                <section className="product-details-documents" aria-label={t("products.documentsHeading")}>
                                     <div className="product-details-documents-header">
-                                        <h4 className="dialog-field-label">Documents</h4>
-                                        <span>{documents.length} of {MAX_PRODUCT_DOCUMENTS}</span>
+                                        <h4 className="dialog-field-label">{t("products.documentsHeading")}</h4>
+                                        <span>{t("products.documentsCapacity", { n: documents.length, max: MAX_PRODUCT_DOCUMENTS })}</span>
                                     </div>
 
                                     {documents.length === 0 ? (
                                         <p className="product-details-empty">
-                                            No documents or receipts attached yet.
+                                            {t("products.noDocuments")}
                                         </p>
                                     ) : (
                                         <ul className="wd-document-list">
@@ -294,7 +302,7 @@ export default function ProductDetailDrawer({
                                                             <bdi>{doc.fileName}</bdi>
                                                         </p>
                                                         <small>
-                                                            {getDocumentTypeLabel(doc.type)} · {formatDate(doc.uploadedAt)}
+                                                            {getDocumentTypeLabel(doc.type)} · {localizedDate(doc.uploadedAt)}
                                                         </small>
                                                     </div>
 
@@ -303,16 +311,16 @@ export default function ProductDetailDrawer({
                                                             type="button"
                                                             onClick={() => handlePreviewDocument(doc)}
                                                             disabled={loadingPreview}
-                                                            title="Preview"
-                                                            aria-label={`Preview ${doc.fileName}`}
+                                                            title={t("products.preview")}
+                                                            aria-label={t("products.previewName", { name: doc.fileName })}
                                                         >
                                                             <Eye size={15} />
                                                         </button>
                                                         <button
                                                             type="button"
                                                             onClick={() => handleDownloadDocument(doc)}
-                                                            title="Download"
-                                                            aria-label={`Download ${doc.fileName}`}
+                                                            title={t("products.download")}
+                                                            aria-label={t("products.downloadName", { name: doc.fileName })}
                                                         >
                                                             <Download size={15} />
                                                         </button>
@@ -321,8 +329,8 @@ export default function ProductDetailDrawer({
                                                             className="is-danger"
                                                             onClick={() => handleRemoveDocument(doc._id)}
                                                             disabled={isMutating || deletingDocId !== null}
-                                                            title="Delete"
-                                                            aria-label={`Delete ${doc.fileName}`}
+                                                            title={t("products.delete")}
+                                                            aria-label={t("products.deleteName", { name: doc.fileName })}
                                                         >
                                                             <Trash2 size={15} />
                                                         </button>
@@ -342,15 +350,15 @@ export default function ProductDetailDrawer({
                                                 onClick={() => setIsChoosingType((open) => !open)}
                                             >
                                                 <Upload size={14} aria-hidden="true" />
-                                                <strong>{uploadingDocs ? 'Uploading...' : 'Add document'}</strong>
-                                                <span>· {remainingSlots} left, up to {MAX_FILE_SIZE_MB}MB</span>
+                                                <strong>{uploadingDocs ? t("products.uploading") : t("products.addDocument")}</strong>
+                                                <span>· {t("products.remainingDocuments", { n: remainingSlots, size: MAX_FILE_SIZE_MB })}</span>
                                             </button>
 
                                             {isChoosingType && (
                                                 <div
                                                     className="product-details-types"
                                                     role="group"
-                                                    aria-label="Document type"
+                                                    aria-label={t("products.documentTypeRedesign")}
                                                 >
                                                     {DOCUMENT_TYPE_OPTIONS.map((option) => (
                                                         <button
@@ -362,7 +370,7 @@ export default function ProductDetailDrawer({
                                                                 fileInputRef.current?.click();
                                                             }}
                                                         >
-                                                            {toSentenceCase(option.label)}
+                                                            {getDocumentTypeLabel(option.value)}
                                                         </button>
                                                     ))}
                                                 </div>
@@ -381,7 +389,7 @@ export default function ProductDetailDrawer({
                                             />
 
                                             {uploadError && (
-                                                <p className="dialog-field-error" role="alert">{uploadError}</p>
+                                                <p className="dialog-field-error" role="alert">{localizeMessage(uploadError, t)}</p>
                                             )}
                                         </>
                                     )}
@@ -393,10 +401,10 @@ export default function ProductDetailDrawer({
                                         className="product-details-delete"
                                         onClick={() => onDeleteProduct(product)}
                                         disabled={isMutating}
-                                        aria-label="Delete product"
+                                        aria-label={t("products.deleteProductRedesign")}
                                     >
                                         <Trash2 size={14} aria-hidden="true" />
-                                        Delete
+                                        {t("products.delete")}
                                     </Button>
 
                                     <Button
@@ -405,7 +413,7 @@ export default function ProductDetailDrawer({
                                         disabled={isMutating}
                                     >
                                         <Pencil size={14} aria-hidden="true" />
-                                        Edit details
+                                        {t("products.editDetailsRedesign")}
                                     </Button>
                                 </div>
                             </>
@@ -420,13 +428,13 @@ export default function ProductDetailDrawer({
                     className="wd-preview-overlay"
                     role="dialog"
                     aria-modal="true"
-                    aria-label={`Preview: ${previewDoc.fileName}`}
+                    aria-label={t("products.previewTitle", { defaultValue: "Preview: {{name}}", name: previewDoc.fileName })}
                 >
                     <div className="wd-preview-modal">
                         <div className="wd-preview-header">
                             <div>
                                 <p>
-                                    {previewDoc.fileName}
+                                    <bdi>{previewDoc.fileName}</bdi>
                                 </p>
                                 <p>
                                     {getDocumentTypeLabel(previewDoc.type)}
@@ -440,12 +448,12 @@ export default function ProductDetailDrawer({
                                     onClick={() => handleDownloadDocument(previewDoc)}
                                 >
                                     <Download size={16} />
-                                    Download
+                                    {t("products.download")}
                                 </Button>
                                 <button
                                     type="button"
                                     onClick={closePreview}
-                                    aria-label="Close preview"
+                                    aria-label={t("products.closePreview")}
                                 >
                                     <X size={20} />
                                 </button>

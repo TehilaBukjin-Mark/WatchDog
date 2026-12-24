@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { PieChart } from 'lucide-react';
 
@@ -21,6 +22,7 @@ export default function CategoryBreakdown({
     subscriptions = [],
     onCategorySelect
 }) {
+    const { t } = useTranslation();
     const data = buildCategoryChartData(subscriptions);
 
     const total = data.reduce(
@@ -54,8 +56,8 @@ export default function CategoryBreakdown({
 
             <div className="breakdown-header">
                 <div>
-                    <h3>Spending breakdown</h3>
-                    <p>Monthly spending by category</p>
+                    <h3>{t("dashboard.spendingBreakdown")}</h3>
+                    <p>{t("dashboard.monthlySpendingByCategory")}</p>
                 </div>
 
                 <PieChart size={20} />
@@ -68,7 +70,7 @@ export default function CategoryBreakdown({
                         <svg
                             viewBox="0 0 150 150"
                             role="img"
-                            aria-label="Monthly spending by category"
+                            aria-label={t("dashboard.monthlySpendingByCategory")}
                         >
                             <circle
                                 cx="75"
@@ -119,7 +121,7 @@ export default function CategoryBreakdown({
                                 />
 
                                 <span className="breakdown-category">
-                                    <strong>{segment.category}</strong>
+                                    <strong>{t(`categories.${segment.category}`, { defaultValue: segment.category })}</strong>
 
                                     <small>
                                         {segment.percentage.toFixed(1)}%
@@ -139,9 +141,9 @@ export default function CategoryBreakdown({
             ) : (
                 <div className="breakdown-empty">
                     <PieChart size={32} />
-                    <p>No spending this month</p>
+                    <p>{t("subscriptions.noSpending")}</p>
                     <small>
-                        Your subscription expenses will appear here.
+                        {t("subscriptions.expensesAppearHere")}
                     </small>
                 </div>
             )}

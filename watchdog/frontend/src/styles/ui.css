@@ -239,6 +239,8 @@
         transition: none;
     }
 }
+html[dir="rtl"] .wd-toggle-track::after { right: 3px; left: auto; }
+html[dir="rtl"] .wd-toggle input:checked + .wd-toggle-track::after { transform: translateX(-18px); }
 /* Shared icon button */
 
 .wd-icon-button {
@@ -273,7 +275,7 @@
 .wd-icon-button-indicator {
     position: absolute;
     top: -2px;
-    right: -3px;
+    inset-inline-end: -3px;
     width: 9px;
     height: 9px;
     box-sizing: border-box;

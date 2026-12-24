@@ -106,3 +106,4 @@
     font-size: 0.95rem;
     cursor: pointer;
 }
+.auth-language-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }

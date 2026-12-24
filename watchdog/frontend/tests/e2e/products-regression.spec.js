@@ -533,7 +533,7 @@ test.describe('Products - edit, documents and delete', () => {
         await createProduct(page, 'Before Edit', { ends, store: 'KSP', files: [pdf()] });
 
         const drawer = await openDetails(page, 'Before Edit');
-        await drawer.getByRole('button', { name: 'Edit Details' }).click();
+        await drawer.getByRole('button', { name: 'Edit details' }).click();
 
         const dialog = formDialog(page, 'Edit');
         await expect(drawer).toBeHidden();
@@ -570,7 +570,7 @@ test.describe('Products - edit, documents and delete', () => {
         await createProduct(page, 'Keep Me');
 
         const drawer = await openDetails(page, 'Keep Me');
-        await drawer.getByRole('button', { name: 'Edit Details' }).click();
+        await drawer.getByRole('button', { name: 'Edit details' }).click();
 
         const dialog = formDialog(page, 'Edit');
         await dialog.locator('#product-name').fill('Changed');
@@ -638,7 +638,7 @@ test.describe('Products - edit, documents and delete', () => {
         await expect(card(page, 'Delete Me')).toHaveCount(1);
 
         await remove.click();
-        await confirmation.getByRole('button', { name: 'Yes, Delete Product' }).click();
+        await confirmation.getByRole('button', { name: 'Yes, delete product' }).click();
         await expect(page.getByText('Product "Delete Me" deleted')).toBeVisible();
         await expect(card(page, 'Delete Me')).toHaveCount(0);
 

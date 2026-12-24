@@ -1,4 +1,5 @@
-﻿import React from 'react';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
 import SectionHeading from '../common/SectionHeading';
 
 export default function NotificationGroup({
@@ -7,6 +8,7 @@ export default function NotificationGroup({
     count,
     children,
 }) {
+    const { t } = useTranslation();
     return (
         <section className="wd-notification-group">
             <SectionHeading
@@ -18,7 +20,7 @@ export default function NotificationGroup({
             <div className="wd-notification-list">
                 {count > 0 ? children : (
                     <p className="wd-notification-group-empty">
-                        No notifications in this category.
+                        {t("notifications.emptyCategory")}
                     </p>
                 )}
             </div>

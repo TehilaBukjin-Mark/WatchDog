@@ -1,12 +1,18 @@
+import { formatLocalizedCurrency } from '../../i18n/formatters.js';
+import { useTranslation } from 'react-i18next';
+import LanguageSwitcher from '../common/LanguageSwitcher.jsx';
 import React from 'react';
-import { GoogleLogin } from '@react-oauth/google';
+import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { PawPrint } from 'lucide-react';
 import Button from '../common/Button.jsx';
 import detectiveDog from '../../assets/watchdog/detective-dog.png';
 import '../../styles/auth-redesign.css';
 
 function GoogleAuthButton({ onSuccess, onError, disabled }) {
+    const { t, i18n } = useTranslation();
+    const googleLocale = i18n.resolvedLanguage === 'he' ? 'he' : 'en';
     const isGoogleConfigured =
+        typeof window !== 'undefined' &&
         Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()) &&
         import.meta.env.VITE_USE_MOCK_API !== 'true';
 
@@ -18,18 +24,18 @@ function GoogleAuthButton({ onSuccess, onError, disabled }) {
                     aria-busy={disabled}
                     inert={disabled ? '' : undefined}
                 >
-                    <GoogleLogin
+                    <GoogleOAuthProvider key={googleLocale} clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID.trim()} locale={googleLocale}>
+                        <GoogleLogin
                         onSuccess={onSuccess}
                         onError={onError}
                         theme="outline"
                         size="large"
                         text="continue_with"
-                        shape="rectangular"
-                        locale="en"
-                    />
+                        shape="rectangular" />
+                    </GoogleOAuthProvider>
                 </div>
                 <div className="wd-auth-divider">
-                    <span>or continue with email</span>
+                    <span>{t("auth.continueEmail")}</span>
                 </div>
             </>
         );
@@ -45,11 +51,11 @@ function GoogleAuthButton({ onSuccess, onError, disabled }) {
                         <path fill="#FBBC05" d="M12.6 27.9a12 12 0 0 1 0-7.8v-5.2H5.8a20 20 0 0 0 0 18.2z"/>
                         <path fill="#EA4335" d="M24 11.7c3 0 5.7 1 7.8 3.1l5.8-5.8A19.2 19.2 0 0 0 24 4 20 20 0 0 0 5.8 14.9l6.8 5.2c1.6-4.8 6.1-8.4 11.4-8.4z"/>
                     </svg>
-                    Continue with Google
+                    {t("auth.google", { defaultValue: "Continue with Google" })}
                 </span>
             </Button>
             <div className="wd-auth-divider">
-                <span>or continue with email</span>
+                <span>{t("auth.continueEmail", { defaultValue: "or continue with email" })}</span>
             </div>
         </>
     );
@@ -62,10 +68,12 @@ export default function AuthLayout({
     onGoogleError,
     isSubmitting = false
 }) {
+    const { t, i18n } = useTranslation();
     const isRegister = mode === 'register';
 
     return (
         <main className={`wd-auth-page wd-auth-page--${mode}`}>
+            <div className="wd-auth-topbar">
             <div className="wd-auth-brand">
                 <span className="wd-auth-brand-icon">
                     <PawPrint size={18} />
@@ -73,33 +81,35 @@ export default function AuthLayout({
                 <span>WatchDog</span>
             </div>
 
+            <LanguageSwitcher />
+            </div>
+
             <div className="wd-auth-grid">
                 <section className="wd-auth-intro">
                     <h2>
-                        {isRegister ? 'Meet your' : 'Nothing'}
+                        {isRegister ? t("auth.meetYour", { defaultValue: "Meet your" }) : t("auth.nothing", { defaultValue: "Nothing" })}
                         <span>
-                            {isRegister ? 'watchdog.' : 'slips past.'}
+                            {isRegister ? t("auth.watchdog", { defaultValue: "watchdog." }) : t("auth.slipsPast", { defaultValue: "slips past." })}
                         </span>
                     </h2>
                     <p>
-                        Every subscription, trial and warranty,
-                        watched in one calm place.
+                        {t("auth.intro", { defaultValue: "Every subscription, trial and warranty, watched in one calm place." })}
                     </p>
 
                     <div className="wd-auth-preview" aria-hidden="true">
                         <div className="wd-auth-notice">
                             <span className="wd-notice-icon wd-notice-netflix">N</span>
                             <div>
-                                <strong>Netflix charges tomorrow</strong>
-                                <small>{'\u20AA'}18.30 - your share</small>
+                                <strong>{t("auth.netflix", { defaultValue: "Netflix charges tomorrow" })}</strong>
+                                <small>{t("auth.yourShare", { defaultValue: "{{amount}} - your share", amount: formatLocalizedCurrency(18.30, "ILS", i18n.language) })}</small>
                             </div>
                         </div>
 
                         <div className="wd-auth-notice">
                             <span className="wd-notice-icon wd-notice-spotify">S</span>
                             <div>
-                                <strong>Spotify trial ends tomorrow</strong>
-                                <small>Then {'\u20AA'}23.90 per month</small>
+                                <strong>{t("auth.spotify", { defaultValue: "Spotify trial ends tomorrow" })}</strong>
+                                <small>{t("auth.thenMonthly", { defaultValue: "Then {{amount}} per month", amount: formatLocalizedCurrency(23.90, "ILS", i18n.language) })}</small>
                             </div>
                         </div>
                     </div>
@@ -114,13 +124,13 @@ export default function AuthLayout({
                         <header className="wd-auth-heading">
                             <h1>
                                 {isRegister
-                                    ? 'Create your account'
-                                    : 'Welcome back'}
+                                    ? t("auth.createAccount", { defaultValue: "Create your account" })
+                                    : t("auth.welcome", { defaultValue: "Welcome back" })}
                             </h1>
                             <p>
                                 {isRegister
-                                    ? 'Start tracking in under a minute.'
-                                    : 'Log in to see what is coming out of your account.'}
+                                    ? t("auth.registerIntro", { defaultValue: "Start tracking in under a minute." })
+                                    : t("auth.loginIntro", { defaultValue: "Log in to see what is coming out of your account." })}
                             </p>
                         </header>
 

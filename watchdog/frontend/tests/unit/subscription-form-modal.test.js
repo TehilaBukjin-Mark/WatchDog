@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 
 let server;
 let SubscriptionFormModal;
+let i18n;
 
 const render = (props = {}) =>
     renderToStaticMarkup(
@@ -23,6 +24,8 @@ describe('SubscriptionFormModal', () => {
             server: { middlewareMode: true, hmr: false },
             appType: 'custom'
         });
+        ({ default: i18n } = await server.ssrLoadModule("/src/i18n/index.js"));
+        await i18n.changeLanguage("en");
         SubscriptionFormModal = (
             await server.ssrLoadModule(
                 '/src/components/subscriptions/SubscriptionFormModal.jsx'
@@ -90,5 +93,38 @@ describe('SubscriptionFormModal', () => {
         assert.match(html, /role="alert"><p>Could not save\.<\/p>/);
         assert.match(html, /Saving\.\.\./);
         assert.match(html, /<input[^>]*id="sub-name"[^>]*disabled=""/);
+    });
+
+    it('renders the redesigned form in Hebrew and preserves API values', async () => {
+        await i18n.changeLanguage('he');
+        try {
+            const html = render();
+            assert.match(html, /aria-label="הוספת מנוי חדש"/);
+            assert.match(html, /הוספת <strong>מנוי<\/strong>/);
+            assert.match(html, /שם השירות/);
+            assert.match(html, /יצירת מנוי/);
+            assert.match(html, /aria-label="מטבע"/);
+            assert.match(html, /aria-label="סגירה"/);
+            assert.match(html, /value="none"/);
+            assert.match(html, /value="monthly"/);
+            assert.match(html, /value="ILS"/);
+            const { default: BrandAutocomplete } = await server.ssrLoadModule(
+                '/src/components/subscriptions/BrandAutocomplete.jsx'
+            );
+            const branded = renderToStaticMarkup(React.createElement(BrandAutocomplete, {
+                id: 'sub-name',
+                label: 'שם השירות',
+                value: 'Netflix',
+                icon: 'brandfetch:netflix.com',
+                category: 'Streaming',
+                onChange: () => {},
+                onSelect: () => {},
+                onRemoveLogo: () => {}
+            }));
+            assert.match(branded, /aria-label="הסרת לוגו"/);
+            assert.match(branded, /value="Netflix"/);
+        } finally {
+            await i18n.changeLanguage('en');
+        }
     });
 });

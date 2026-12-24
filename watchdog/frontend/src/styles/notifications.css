@@ -252,7 +252,7 @@
 }
 
 .wd-notification-actions .button {
-    margin-right: auto;
+    margin-inline-end: auto;
     padding: 4px 8px;
     min-height: 28px;
     border-color: transparent;
@@ -392,3 +392,5 @@
         transition: none;
     }
 }
+
+html[dir="rtl"] .wd-notification-actions .lucide-arrow-right { transform: scaleX(-1); }

@@ -1,4 +1,5 @@
 import React, { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { Field } from '../common/FormDialog.jsx';
 import BrandLogo from './BrandLogo.jsx';
@@ -17,6 +18,7 @@ export default function BrandAutocomplete({
     disabled = false,
     ...inputProps
 }) {
+    const { t } = useTranslation();
     const listId = useId();
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
@@ -131,8 +133,8 @@ export default function BrandAutocomplete({
                 <button
                     type="button"
                     className="dialog-field-add"
-                    aria-label="Remove logo"
-                    title="Remove logo"
+                    aria-label={t("brandSearch.removeLogo")}
+                    title={t("brandSearch.removeLogo")}
                     onClick={onRemoveLogo}
                     disabled={disabled}
                 >
@@ -150,23 +152,23 @@ export default function BrandAutocomplete({
                 >
                     {isLoading && (
                         <div className="brand-autocomplete-message" role="status">
-                            Searching brands...
+                            {t("brandSearch.searching")}
                         </div>
                     )}
 
                     {error && (
                         <div className="brand-autocomplete-message" role="status">
-                            Brand search is unavailable. You can enter a custom name.
+                            {t("brandSearch.unavailable")}
                         </div>
                     )}
 
                     {!isLoading && !error && !results.length && (
                         <div className="brand-autocomplete-message" role="status">
-                            No matching brands found.
+                            {t("brandSearch.noMatches")}
                         </div>
                     )}
 
-                    <div id={listId} role="listbox" aria-label="Brands">
+                    <div id={listId} role="listbox" aria-label={t("brandSearch.brands")}>
                         {results.map((brand, index) => (
                             <div
                                 key={`${brand.domain}-${index}`}
@@ -188,7 +190,7 @@ export default function BrandAutocomplete({
 
                                 <div className="brand-autocomplete-info">
                                     <strong dir="auto">{brand.name}</strong>
-                                    <span>{brand.domain}</span>
+                                    <span dir="ltr">{brand.domain}</span>
                                 </div>
                             </div>
                         ))}
@@ -201,7 +203,7 @@ export default function BrandAutocomplete({
                         className="brand-autocomplete-custom"
                         onClick={closeDropdown}
                     >
-                        Use "{value.trim()}" as a custom name
+                        {t("brandSearch.customName", { name: value.trim() })}
                     </button>
                 </div>
             )}

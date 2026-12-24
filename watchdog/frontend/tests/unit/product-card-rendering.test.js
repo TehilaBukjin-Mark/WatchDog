@@ -6,6 +6,8 @@ import { createServer } from 'vite';
 
 let server;
 let ProductCard;
+let ProductCardView;
+let ProductFiltersView;
 let ProductThumbnail;
 let ProductFilters;
 let Button;
@@ -36,7 +38,7 @@ const getText = (html) =>
 
 const getButtons = (html) => html.match(/<button\b[\s\S]*?<\/button>/g) || [];
 
-// ProductCard has no hooks, so its element tree can be inspected directly.
+// The pure ProductCardView exposes the same event handlers without hooks.
 const findButtonElements = (node) => {
     if (Array.isArray(node)) return node.flatMap(findButtonElements);
     if (!React.isValidElement(node)) return [];
@@ -51,17 +53,15 @@ describe('ProductCard', () => {
             appType: 'custom',
         });
 
-        ProductCard = (
-            await server.ssrLoadModule('/src/components/products/ProductCard.jsx')
-        ).default;
+        const { default: i18n } = await server.ssrLoadModule("/src/i18n/index.js");
+        await i18n.changeLanguage("en");
+        ({ default: ProductCard, ProductCardView } = await server.ssrLoadModule('/src/components/products/ProductCard.jsx'));
 
         ProductThumbnail = (
             await server.ssrLoadModule('/src/components/products/ProductThumbnail.jsx')
         ).default;
 
-        ProductFilters = (
-            await server.ssrLoadModule('/src/components/products/ProductFilters.jsx')
-        ).default;
+        ({ default: ProductFilters, ProductFiltersView } = await server.ssrLoadModule('/src/components/products/ProductFilters.jsx'));
 
         Button = (
             await server.ssrLoadModule('/src/components/common/Button.jsx')
@@ -104,7 +104,7 @@ describe('ProductCard', () => {
         const calls = [];
 
         const [details, remove, ...rest] = findButtonElements(
-            ProductCard({
+            ProductCardView({
                 product,
                 onOpen: (id) => calls.push(['open', id]),
                 onDelete: (item) => calls.push(['delete', item]),
@@ -154,7 +154,7 @@ describe('ProductCard', () => {
 
     it('offers every sort field and direction in one menu', () => {
         const calls = [];
-        const tree = ProductFilters({
+        const tree = ProductFiltersView({
             search: '',
             status: 'ALL',
             sortBy: 'warrantyEndDate',

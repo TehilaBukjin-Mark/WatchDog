@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import LanguageSwitcher from './LanguageSwitcher.jsx';
 import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -5,6 +7,7 @@ import { LogOut, UserRound } from 'lucide-react';
 import PawIcon from './PawIcon.jsx';
 
 export default function DashboardHeader({ user, onLogout }) {
+    const { t } = useTranslation();
 
 
     const accountRef = useRef(null);
@@ -53,11 +56,12 @@ export default function DashboardHeader({ user, onLogout }) {
             </Link>
 
             <div className="dashboard-header-actions">
+                <LanguageSwitcher />
 
                 <details ref={accountRef} className="dashboard-account">
                     <summary
                         className="dashboard-avatar"
-                        aria-label="Account menu"
+                        aria-label={t('account.accountMenu')}
                     >
                         {initial}
                     </summary>
@@ -68,18 +72,18 @@ export default function DashboardHeader({ user, onLogout }) {
                                 {initial}
                             </span>
                             <div className="dashboard-account-name">
-                                <strong>{user?.name?.trim() || 'User'}</strong>
-                                <small title={user?.email}>{user?.email || "My account"}</small>
+                                <strong dir="auto">{user?.name?.trim() || t('account.user')}</strong>
+                                <small title={user?.email}><bdi>{user?.email || t('account.myAccount')}</bdi></small>
                             </div>
                         </div>
                         <Link to="/profile" onClick={closeAccountMenu}>
                             <UserRound size={17} />
-                            My profile
+                            {t('account.myProfile')}
                         </Link>
 
                         <button type="button" onClick={() => { closeAccountMenu(); onLogout(); }}>
                             <LogOut size={17} />
-                            Logout
+                            {t('account.logout')}
                         </button>
                     </div>
                 </details>

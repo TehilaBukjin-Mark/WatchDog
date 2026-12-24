@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { ArrowDownUp, Search, X } from 'lucide-react';
 
@@ -19,6 +20,7 @@ export default function SubscriptionFilters({
     sortOrder,
     onSortChange
 }) {
+    const { t } = useTranslation();
     return (
         <>
             <div style={{ marginBottom: 16 }}>
@@ -27,8 +29,8 @@ export default function SubscriptionFilters({
 
                     <input
                         type="search"
-                        placeholder="Sniff out a subscription or date..."
-                        aria-label="Search subscriptions"
+                        placeholder={t("subscriptions.searchPlaceholder")}
+                        aria-label={t("subscriptions.searchSubscriptions")}
                         value={searchQuery}
                         onChange={e => onSearchChange(e.target.value)}
                     />
@@ -36,7 +38,7 @@ export default function SubscriptionFilters({
                     {searchQuery && (
                         <button
                             type="button"
-                            aria-label="Clear search"
+                            aria-label={t("subscriptions.clearSearch")}
                             onClick={() => onSearchChange('')}
                         >
                             <X size={15} />
@@ -64,7 +66,7 @@ export default function SubscriptionFilters({
                             aria-pressed={status === value}
                             onClick={() => onStatusChange(value)}
                         >
-                            {label}
+                            {value === "Trial" ? t("subscriptions.freeTrial") : value === "Introductory" ? t("subscriptions.introPrice") : t(`statuses.${value}`, { defaultValue: label })}
                             <span>{count}</span>
                         </button>
                     );
@@ -75,7 +77,7 @@ export default function SubscriptionFilters({
                 <ArrowDownUp size={15} />
 
                 <select
-                    aria-label="Sort subscriptions"
+                    aria-label={t("subscriptions.sortSubscriptions")}
                     value={`${sortBy}:${sortOrder}`}
                     onChange={e => {
                         const [field, order] =
@@ -85,23 +87,19 @@ export default function SubscriptionFilters({
                     }}
                 >
                     <option value="nextBillingDate:asc">
-                        Sort: Next charge
+                        {t("subscriptions.sortNextCharge")}
                     </option>
                     <option value="nextBillingDate:desc">
-                        Latest charge
+                        {t("subscriptions.sortLatestCharge")}
                     </option>
                     <option value="currentMonthExpectedILS:desc">
-                        Cost: High to low
+                        {t("subscriptions.sortCostDesc")}
                     </option>
                     <option value="currentMonthExpectedILS:asc">
-                        Cost: Low to high
+                        {t("subscriptions.sortCostAsc")}
                     </option>
-                    <option value="name:asc">
-                        Name: AΓאףZ
-                    </option>
-                    <option value="name:desc">
-                        Name: ZΓאףA
-                    </option>
+                    <option value="name:asc">{t("subscriptions.sortNameAsc")}</option>
+                    <option value="name:desc">{t("subscriptions.sortNameDesc")}</option>
                 </select>
             </div>
             </div>

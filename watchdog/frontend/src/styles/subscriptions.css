@@ -306,7 +306,7 @@
 }
 
 .sub-card-pricing {
-    text-align: right;
+    text-align: end;
 }
 
 .sub-price-primary {
@@ -480,7 +480,7 @@
 
 @media (max-width: 640px) {
     .sub-card-pricing {
-        text-align: left;
+        text-align: start;
     }
 
     .sub-price-primary {
@@ -799,7 +799,7 @@
 .brand-autocomplete-dropdown {
     position: absolute;
     top: 100%;
-    left: 0;
+    inset-inline-start: 0;
     z-index: 20;
     width: max(100%, 260px);
     max-height: 264px;
@@ -876,7 +876,7 @@
 }
 
 .brand-autocomplete-selected {
-    margin-right: 9px;
+    margin-inline-end: 9px;
 }
 
 /* Subscription card brand */

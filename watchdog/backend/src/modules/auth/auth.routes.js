@@ -1,6 +1,7 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const { AppError } = require('../../utils/AppError');
+const { isSupportedLanguage } = require('../../utils/localization');
 const { authController } = require('./auth.controller');
 
 const router = express.Router();
@@ -35,6 +36,10 @@ const registerValidation = [
     .withMessage('Password is required')
     .isLength({ min: 8 })
     .withMessage('Password must contain at least 8 characters'),
+  body('preferredLanguage')
+    .optional()
+    .custom(isSupportedLanguage)
+    .withMessage('Preferred language must be en or he'),
   validateRequest,
 ];
 

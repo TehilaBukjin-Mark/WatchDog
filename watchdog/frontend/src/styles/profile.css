@@ -549,7 +549,7 @@
 
 .password-dialog-form h2 {
     margin-bottom: 4px;
-    padding-right: 40px;
+    padding-inline-end: 40px;
     font-size: 26px;
     font-weight: 700;
     letter-spacing: -0.9px;
@@ -559,7 +559,7 @@
 .password-dialog-close {
     position: absolute;
     top: 20px;
-    right: 20px;
+    inset-inline-end: 20px;
     display: grid;
     place-items: center;
     width: 32px;
@@ -648,7 +648,7 @@
     place-items: center;
     width: 32px;
     height: 32px;
-    margin-right: -7px;
+    margin-inline-end: -7px;
     padding: 0;
     border: none;
     border-radius: 50%;
@@ -670,7 +670,8 @@
     align-items: center;
     justify-content: space-between;
     min-height: 46px;
-    padding: 0 8px 0 20px;
+    padding-block: 0;
+    padding-inline: 20px 8px;
     background: var(--wd-products-green);
     font-size: 14px;
 }
@@ -724,3 +725,9 @@
         padding: 26px 22px 22px;
     }
 }
+
+/* Keep switches and password characters predictable in both directions. */
+html[dir="rtl"] .password-dialog-submit svg { transform: scaleX(-1); }
+html[dir="rtl"] .password-field input { direction: ltr; text-align: start; }
+html[dir="rtl"] .profile-switch-track::after { right: 3px; left: auto; }
+html[dir="rtl"] .profile-switch input:checked + .profile-switch-track::after { transform: translateX(-17px); }

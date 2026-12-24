@@ -1,3 +1,5 @@
+import { localizeMessage } from '../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import {
     getApiErrorMessage,
     shouldRefreshAfterMutationError,
@@ -53,6 +55,7 @@ import useNotificationHighlight from '../hooks/useNotificationHighlight.js';
 import '../styles/products-redesign.css';
 
 export default function ProductsPage() {
+    const { t } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
     const productsRequestRef = useRef(0);
     const detailRequestRef = useRef(0);
@@ -379,7 +382,7 @@ export default function ProductsPage() {
                     <div
                         className="wd-products-grid"
                         aria-busy="true"
-                        aria-label="Loading products"
+                        aria-label={t("products.loading", { defaultValue: "Loading products" })}
                     >
                         {[1, 2, 3].map((item) => (
                             <Card
@@ -399,27 +402,26 @@ export default function ProductsPage() {
                             className="wd-products-error-icon"
                         />
 
-                        <h3>Failed to load products</h3>
+                        <h3>{t("products.loadFailed", { defaultValue: "Failed to load products" })}</h3>
 
-                        <p>{error}</p>
+                        <p>{localizeMessage(error, t)}</p>
 
                         <Button
                             variant="outline"
                             onClick={() => fetchProducts()}
                         >
                             <RefreshCw size={16} />
-                            Try again
+                            {t("products.retry", { defaultValue: "Try again" })}
                         </Button>
                     </Card>
                 ) : products.length === 0 ? (
                     <Card className="wd-card wd-products-state">
                         <ShieldCheck size={36} />
 
-                        <h3>No products yet</h3>
+                        <h3>{t("products.empty", { defaultValue: "No products yet" })}</h3>
 
                         <p>
-                            Keep your receipts, warranty certificates
-                            and expiration dates in one place.
+                            {t("products.emptyHint", { defaultValue: "Keep your receipts, warranty certificates and expiration dates in one place." })}
                         </p>
 
                         <Button
@@ -431,18 +433,17 @@ export default function ProductsPage() {
                                 setIsFormOpen(true);
                             }}
                         >
-                            Add your first product
+                            {t("products.addFirst", { defaultValue: "Add your first product" })}
                         </Button>
                     </Card>
                 ) : visibleProducts.length === 0 ? (
                     <Card className="wd-card wd-products-state">
                         <SearchX size={36} />
 
-                        <h3>No matching products</h3>
+                        <h3>{t("products.noMatches", { defaultValue: "No matching products" })}</h3>
 
                         <p>
-                            Try changing your search or resetting
-                            the filters.
+                            {t("products.filterHint", { defaultValue: "Try changing your search or resetting the filters." })}
                         </p>
 
                         <Button
@@ -452,7 +453,7 @@ export default function ProductsPage() {
                                 setStatusFilter('ALL');
                             }}
                         >
-                            Reset filters
+                            {t("products.resetFilters", { defaultValue: "Reset filters" })}
                         </Button>
                     </Card>
                 ) : (
@@ -507,16 +508,16 @@ export default function ProductsPage() {
                     }
                 }}
                 onConfirm={handleConfirmDeleteProduct}
-                title="Delete this product?"
-                confirmLabel="Yes, delete product"
-                pendingLabel="Deleting..."
+                title={t("products.deleteQuestion")}
+                confirmLabel={t("products.deleteConfirmRedesign")}
+                pendingLabel={t("products.deleting")}
                 confirmVariant="danger"
                 isPending={isMutating}
             >
                 <p>
-                    Are you sure you want to delete{' '}
-                    <strong><bdi>{productToDelete?.name}</bdi></strong>?
-                    This will also permanently delete all attached receipts and documents.
+                    {t("products.deletePrefix")}{' '}
+                    <strong><bdi>{productToDelete?.name}</bdi></strong>
+                    {t("products.deleteSuffix")}
                 </p>
             </ConfirmationModal>
         </>

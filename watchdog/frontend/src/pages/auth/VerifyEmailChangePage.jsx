@@ -1,3 +1,6 @@
+import { localizeMessage } from '../../i18n/messages.js';
+import LanguageSwitcher from '../../components/common/LanguageSwitcher.jsx';
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Error from '../../components/common/Error.jsx';
@@ -7,6 +10,7 @@ import * as userApi from '../../api/user.api.js';
 import { getApiErrorMessage } from '../../utils/auth.utils.js';
 
 export default function VerifyEmailChangePage() {
+    const { t } = useTranslation();
     const [searchParams] = useSearchParams();
     const { isAuthenticated, refreshUser } = useAuth();
 
@@ -57,7 +61,8 @@ export default function VerifyEmailChangePage() {
     return (
         <main className="auth-page">
             <section className="auth-card">
-                <h1>Email Verification</h1>
+                <div className="auth-language-row"><LanguageSwitcher /></div>
+                <h1>{t("auth.verification", { defaultValue: "Email Verification" })}</h1>
 
                 {status === 'loading' && (
                     <Loading message="Verifying your new email address..." />
@@ -67,10 +72,10 @@ export default function VerifyEmailChangePage() {
 
                 {status === 'success' && (
                     <div className="status-banner status-banner--success" role="status">
-                        <p>{message}</p>
+                        <p>{localizeMessage(message, t)}</p>
                         {verifiedEmail && (
                             <p>
-                                Your email is now <strong>{verifiedEmail}</strong>.
+                                {t("auth.emailNow", { defaultValue: "Your email is now" })}{' '}<strong><bdi>{verifiedEmail}</bdi></strong>.
                             </p>
                         )}
                     </div>
@@ -78,9 +83,9 @@ export default function VerifyEmailChangePage() {
 
                 <div className="auth-links">
                     {isAuthenticated ? (
-                        <Link to="/profile">Back to Profile</Link>
+                        <Link to="/profile">{t("auth.backProfile", { defaultValue: "Back to Profile" })}</Link>
                     ) : (
-                        <Link to="/login">Go to Sign In</Link>
+                        <Link to="/login">{t("auth.goSignIn", { defaultValue: "Go to Sign In" })}</Link>
                     )}
                 </div>
             </section>

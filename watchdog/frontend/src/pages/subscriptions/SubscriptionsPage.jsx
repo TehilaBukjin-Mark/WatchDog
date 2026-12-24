@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
@@ -27,6 +28,7 @@ import '../../styles/dashboard.css';
 import DashboardHighlights from '../../components/subscriptions/DashboardHighlights.jsx';
 
 export default function SubscriptionsPage() {
+    const { t } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
     const { user } = useAuth();
     const openDetailsModal = (subscription) => {
@@ -377,7 +379,7 @@ export default function SubscriptionsPage() {
 
                         {pendingInvitation && (
                             <section
-                                aria-label="Pending subscription invitation"
+                                aria-label={t("subscriptions.pendingInvitationLabel")}
                                 data-subscription-id={getNotificationTargetId(pendingInvitation)}
                                 className={`dashboard-table-card dashboard-invitation-card ${
                                     highlightedId === getNotificationTargetId(pendingInvitation)
@@ -386,11 +388,11 @@ export default function SubscriptionsPage() {
                                 }`}
                             >
                                 <div>
-                                    <h2>{pendingInvitation.name}</h2>
-                                    <p>Pending shared subscription invitation</p>
+                                    <h2 dir="auto">{pendingInvitation.name}</h2>
+                                    <p>{t("subscriptions.pendingInvitation")}</p>
                                 </div>
                                 <Button variant="secondary" onClick={() => openDetailsModal(pendingInvitation)}>
-                                    Review invitation
+                                    {t("subscriptions.reviewInvitation")}
                                 </Button>
                             </section>
                         )}
@@ -438,32 +440,32 @@ export default function SubscriptionsPage() {
                             isMutating={isMutating}
                         >
                             <details className="dashboard-advanced-filters">
-                                <summary>More filters</summary>
+                                <summary>{t("subscriptions.moreFilters")}</summary>
 
                                 <div className="dashboard-advanced-controls">
 
                                     <select
-                                        aria-label="Filter by category"
+                                        aria-label={t("subscriptions.filterCategory")}
                                         value={categoryFilter}
                                         onChange={e => setCategoryFilter(e.target.value)}
                                     >
-                                        <option value="ALL">All categories</option>
+                                        <option value="ALL">{t("subscriptions.allCategories")}</option>
 
                                         {SUBSCRIPTION_CATEGORIES.map(category => (
                                             <option key={category} value={category}>
-                                                {category}
+                                                {t(`categories.${category}`, { defaultValue: category })}
                                             </option>
                                         ))}
                                     </select>
 
                                     <select
-                                        aria-label="Filter by ownership"
+                                        aria-label={t("subscriptions.filterOwnership")}
                                         value={ownershipFilter}
                                         onChange={e => setOwnershipFilter(e.target.value)}
                                     >
-                                        <option value="ALL">Personal & Shared</option>
-                                        <option value="PERSONAL">Personal only</option>
-                                        <option value="SHARED">Shared only</option>
+                                        <option value="ALL">{t("subscriptions.allOwnership")}</option>
+                                        <option value="PERSONAL">{t("subscriptions.personalOnly")}</option>
+                                        <option value="SHARED">{t("subscriptions.sharedOnly")}</option>
                                     </select>
 
                                     {hasActiveFilters && (
@@ -472,7 +474,7 @@ export default function SubscriptionsPage() {
                                             className="dashboard-filter-tab"
                                             onClick={resetFilters}
                                         >
-                                            Reset
+                                            {t("subscriptions.reset")}
                                         </button>
                                     )}
                                 </div>
@@ -504,7 +506,7 @@ export default function SubscriptionsPage() {
                     <Modal
                         isOpen
                         onClose={requestClose}
-                        title="Subscription Details"
+                        title={t("subscriptionActions.detailsTitle", { defaultValue: "Subscription Details" })}
                     >
                         {detailsError ? (
                             <Error
@@ -543,17 +545,17 @@ export default function SubscriptionsPage() {
                     }
                 }}
                 onConfirm={handleConfirmCancel}
-                title="Cancel Subscription"
-                cancelLabel="Keep Active"
-                confirmLabel="Confirm Cancellation"
-                pendingLabel="Canceling..."
+                title={t("subscriptionActions.cancelTitle", { defaultValue: "Cancel Subscription" })}
+                cancelLabel={t("subscriptionActions.keepActive", { defaultValue: "Keep Active" })}
+                confirmLabel={t("subscriptionActions.confirmCancel", { defaultValue: "Confirm Cancellation" })}
+                pendingLabel={t("subscriptionActions.canceling", { defaultValue: "Canceling..." })}
                 isPending={isMutating}
             >
                 {actionError && <Error message={actionError} />}
                 <p>
-                    Are you sure you want to mark{' '}
-                    <strong>{subscriptionToCancel?.name}</strong> as <strong>Canceled</strong>?
-                    Remember to also cancel directly with the service provider. The record will be kept for 30 days.
+                    {t("subscriptionActions.cancelPrefix", { defaultValue: "Are you sure you want to mark" })}{' '}
+                    <strong><bdi>{subscriptionToCancel?.name}</bdi></strong>{' '}{t("subscriptionActions.asCanceled", { defaultValue: "as" })}{' '}<strong>{t("statuses.Canceled")}</strong>?{" "}
+                    {t("subscriptionActions.cancelHint", { defaultValue: "Remember to also cancel directly with the service provider. The record will be kept for 30 days." })}
                 </p>
             </ConfirmationModal>
 
@@ -567,27 +569,27 @@ export default function SubscriptionsPage() {
                     }
                 }}
                 onConfirm={handleConfirmDelete}
-                title={isLeaveAction ? "Leave & Delete Subscription" : "Delete Subscription"}
-                cancelLabel="Keep Subscription"
-                confirmLabel={isLeaveAction ? "Leave & Delete" : "Delete"}
-                pendingLabel={isLeaveAction ? "Leaving..." : "Deleting..."}
+                title={isLeaveAction ? t("subscriptionActions.leaveTitle", { defaultValue: "Leave & Delete Subscription" }) : t("subscriptionActions.deleteTitle", { defaultValue: "Delete Subscription" })}
+                cancelLabel={t("subscriptionActions.keepSubscription", { defaultValue: "Keep Subscription" })}
+                confirmLabel={isLeaveAction ? t("subscriptionActions.leaveDelete", { defaultValue: "Leave & Delete" }) : t("subscriptionActions.delete", { defaultValue: "Delete" })}
+                pendingLabel={isLeaveAction ? t("subscriptionActions.leaving", { defaultValue: "Leaving..." }) : t("subscriptionActions.deleting", { defaultValue: "Deleting..." })}
                 isPending={isMutating}
             >
                 {actionError && <Error message={actionError} />}
                 <p>
-                    {isLeaveAction ? "Leave and remove" : "Remove"}{' '}
-                    <strong>{subscriptionToDelete?.name}</strong>{' '}
-                    from your subscriptions?
+                    {isLeaveAction ? t("subscriptionActions.leaveRemove", { defaultValue: "Leave and remove" }) : t("subscriptionActions.remove", { defaultValue: "Remove" })}{' '}
+                    <strong><bdi>{subscriptionToDelete?.name}</bdi></strong>{' '}
+                    {t("subscriptionActions.removeSuffix", { defaultValue: "from your subscriptions?" })}
                     {isLeaveAction && (
-                        <> Your membership will end and the remaining participants' shares will be recalculated.</>
+                        <>{" "}{t("subscriptionActions.leaveHint", { defaultValue: "Your membership will end and the remaining participants' shares will be recalculated." })}</>
                     )}
                     {subscriptionToDelete?.status === 'Canceled' && (
-                        <> This will only remove the subscription from your list.</>
+                        <>{" "}{t("subscriptionActions.canceledHint", { defaultValue: "This will only remove the subscription from your list." })}</>
                     )}
                     {subscriptionToDelete?.isOwner &&
                         subscriptionToDelete?.isShared &&
                         subscriptionToDelete?.status !== 'Canceled' && (
-                            <> The subscription will be canceled for all participants and removed from your list. Other participants will be notified.</>
+                            <>{" "}{t("subscriptionActions.sharedHint", { defaultValue: "The subscription will be canceled for all participants and removed from your list. Other participants will be notified." })}</>
                         )}
                 </p>
             </ConfirmationModal>

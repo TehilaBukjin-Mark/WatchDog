@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 
 let server;
+let i18n;
 let Toast;
 
 const render = (props) => renderToStaticMarkup(React.createElement(Toast, props));
@@ -15,6 +16,8 @@ describe('Toast', () => {
             server: { middlewareMode: true, hmr: false },
             appType: 'custom'
         });
+        i18n = (await server.ssrLoadModule('/src/i18n/index.js')).default;
+        await i18n.changeLanguage('en');
         Toast = (await server.ssrLoadModule('/src/components/common/Toast.jsx')).default;
     });
 
@@ -42,4 +45,16 @@ describe('Toast', () => {
             icon(render({ message: 'x' }))
         );
     });
+    it('localizes the message and dismiss control in Hebrew', async () => {
+        try {
+            await i18n.changeLanguage('he');
+            const html = render({ message: 'Document deleted', onClose: () => {} });
+            assert.match(html, /המסמך נמחק/);
+            assert.match(html, /dog-face--success/);
+            assert.ok(html.includes(i18n.t('feedback.dismiss')));
+        } finally {
+            await i18n.changeLanguage('en');
+        }
+    });
+
 });

@@ -445,7 +445,7 @@
     font-size: 19px;
     font-weight: 650;
     line-height: 1.4;
-    text-align: left;
+    text-align: start;
 }
 
 button.highlight-title {
@@ -524,7 +524,7 @@ button.highlight-title {
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
-    text-align: left;
+    text-align: start;
 }
 
 .dashboard-table th {
@@ -561,7 +561,7 @@ button.highlight-title {
     background: transparent;
     font: inherit;
     color: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 
@@ -757,7 +757,7 @@ button.highlight-title {
     font: inherit;
     font-size: 12px;
     color: var(--dash-ink);
-    text-align: left;
+    text-align: start;
     white-space: nowrap;
     cursor: pointer;
 }
@@ -1047,7 +1047,7 @@ button.highlight-title {
     background: transparent;
     color: inherit;
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     transition: background 160ms ease;
 }
@@ -1286,3 +1286,26 @@ button.highlight-title {
 }
 
 /* End Account Identity */
+/* RTL subscription table alignment */
+html[dir="rtl"] .dashboard-table th,
+html[dir="rtl"] .dashboard-table td {
+    text-align: start;
+}
+
+html[dir="rtl"] .dashboard-table td.dashboard-empty-row {
+    text-align: center;
+}
+
+/* Keep the account menu inside the viewport in RTL. */
+html[dir="rtl"] .dashboard-account-menu {
+    right: auto;
+    left: 0;
+    text-align: start;
+}
+
+html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:first-child {
+    box-shadow: inset -4px 0 0 #9c7048;
+}
+html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:last-child {
+    box-shadow: inset 2px 0 0 #9c7048;
+}

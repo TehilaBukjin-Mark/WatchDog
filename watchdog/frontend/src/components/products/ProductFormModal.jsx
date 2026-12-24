@@ -1,3 +1,6 @@
+import { formatLocalizedDate } from '../../i18n/formatters.js';
+import { localizeMessage } from '../../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import Button from '../common/Button';
@@ -61,6 +64,7 @@ export default function ProductFormModal({
     submitting = false,
 }) {
     const isEditMode = Boolean(initialProduct);
+    const { t, i18n } = useTranslation();
 
     const [form, setForm] = useState(() => buildInitialForm(initialProduct));
     const [attachments, setAttachments] = useState([]);
@@ -84,8 +88,8 @@ export default function ProductFormModal({
             form.warrantyDurationValue,
             form.warrantyDurationUnit
         );
-        return end ? formatShortMonthDate(end.toISOString()) : null;
-    }, [form.warrantyMode, form.purchaseDate, form.warrantyDurationValue, form.warrantyDurationUnit]);
+        return end ? (i18n.language === "he" ? formatLocalizedDate(end.toISOString(), "he") : formatShortMonthDate(end.toISOString())) : null;
+    }, [form.warrantyMode, form.purchaseDate, form.warrantyDurationValue, form.warrantyDurationUnit, i18n.language]);
 
     if (!isOpen) return null;
 
@@ -220,19 +224,19 @@ export default function ProductFormModal({
                 className="modal form-dialog"
                 role="dialog"
                 aria-modal="true"
-                aria-label={isEditMode ? 'Edit Product & Warranty' : 'Add Product & Warranty'}
+                aria-label={isEditMode ? t("products.editDialog", { defaultValue: "Edit Product & Warranty" }) : t("products.addDialog", { defaultValue: "Add Product & Warranty" })}
             >
                 <div className="modal-header">
                     <FormDialogTitle
-                        action={isEditMode ? 'Edit' : 'New'}
-                        subject="product"
+                        action={isEditMode ? t("products.editAction", { defaultValue: "Edit" }) : t("products.newAction", { defaultValue: "New" })}
+                        subject={t("products.subject", { defaultValue: "product" })}
                     />
                     <button
                         type="button"
                         className="modal-close"
                         onClick={onClose}
                         disabled={submitting}
-                        aria-label="Close"
+                        aria-label={t("products.close", { defaultValue: "Close" })}
                     >
                         <X size={18} />
                     </button>
@@ -240,7 +244,7 @@ export default function ProductFormModal({
 
                 <div className="modal-content">
                     <form noValidate onSubmit={handleSubmit} className="form-dialog-form">
-                        <Field id="product-name" label="Product" error={fieldErrors.name}>
+                        <Field id="product-name" label={t("products.product", { defaultValue: "Product" })} error={fieldErrors.name}>
                             <input
                                 id="product-name"
                                 type="text"
@@ -253,7 +257,7 @@ export default function ProductFormModal({
                             />
                         </Field>
 
-                        <Field id="product-store" label="Store">
+                        <Field id="product-store" label={t("products.store", { defaultValue: "Store" })}>
                             <input
                                 id="product-store"
                                 type="text"
@@ -264,8 +268,9 @@ export default function ProductFormModal({
                         </Field>
 
                         <DateField
+                            formatValue={i18n.language === "he" ? (value) => formatLocalizedDate(value, "he") : undefined}
                             id="product-purchase-date"
-                            label="Purchased"
+                            label={t("products.purchased", { defaultValue: "Purchased" })}
                             value={form.purchaseDate}
                             max={new Date().toISOString().slice(0, 10)}
                             onChange={(e) => handleChange('purchaseDate', e.target.value)}
@@ -276,7 +281,7 @@ export default function ProductFormModal({
                         {form.warrantyMode === 'duration' ? (
                             <Field
                                 id="product-warranty-duration"
-                                label="Warranty length"
+                                label={t("products.warrantyLength", { defaultValue: "Warranty length" })}
                                 error={fieldErrors.warrantyDurationValue}
                             >
                                 <input
@@ -298,7 +303,7 @@ export default function ProductFormModal({
                                 />
                                 <select
                                     className="dialog-inline-select dialog-inline-select--unit"
-                                    aria-label="Warranty length unit"
+                                    aria-label={t("products.unit", { defaultValue: "Warranty length unit" })}
                                     value={form.warrantyDurationUnit}
                                     onChange={(e) =>
                                         handleChange('warrantyDurationUnit', e.target.value)
@@ -306,15 +311,16 @@ export default function ProductFormModal({
                                 >
                                     {WARRANTY_DURATION_UNITS.map((u) => (
                                         <option key={u.value} value={u.value}>
-                                            {u.label}
+                                            {t(`warrantyUnits.${u.value}`, { defaultValue: u.label })}
                                         </option>
                                     ))}
                                 </select>
                             </Field>
                         ) : (
                             <DateField
+                                formatValue={i18n.language === "he" ? (value) => formatLocalizedDate(value, "he") : undefined}
                                 id="product-warranty-end"
-                                label="Warranty ends"
+                                label={t("products.warrantyEnds", { defaultValue: "Warranty ends" })}
                                 value={form.warrantyEndDate}
                                 min={form.purchaseDate || undefined}
                                 onChange={(e) => handleChange('warrantyEndDate', e.target.value)}
@@ -325,7 +331,7 @@ export default function ProductFormModal({
 
                         <Field
                             id="product-notes"
-                            label="Notes"
+                            label={t("products.notes", { defaultValue: "Notes" })}
                             className={isEditMode ? 'form-dialog-wide' : ''}
                         >
                             <textarea
@@ -340,7 +346,7 @@ export default function ProductFormModal({
                         {!isEditMode && (
                             <label
                                 className={`dialog-field form-dialog-upload ${isDragging ? 'is-dragging' : ''}`.trim()}
-                                title={`PDF, JPG, PNG or WEBP. Up to ${MAX_PRODUCT_DOCUMENTS} files, ${MAX_FILE_SIZE_MB}MB each.`}
+                                title={t("products.uploadHint", { defaultValue: "PDF, JPG, PNG or WEBP. Up to {{max}} files, {{size}}MB each.", max: MAX_PRODUCT_DOCUMENTS, size: MAX_FILE_SIZE_MB })}
                                 onDragOver={(e) => {
                                     e.preventDefault();
                                     setIsDragging(true);
@@ -352,7 +358,7 @@ export default function ProductFormModal({
                                     handleAddFiles(e.dataTransfer.files);
                                 }}
                             >
-                                <span className="dialog-field-label">Receipts</span>
+                                <span className="dialog-field-label">{t("products.receipts", { defaultValue: "Receipts" })}</span>
                                 <span className="dialog-field-box">
                                     <input
                                         type="file"
@@ -365,20 +371,20 @@ export default function ProductFormModal({
                                     />
                                     <span className="form-dialog-upload-text">
                                         {attachments.length > 0 &&
-                                            `${attachments.length} of ${MAX_PRODUCT_DOCUMENTS} added`}
+                                            t("products.filesAdded", { n: attachments.length, max: MAX_PRODUCT_DOCUMENTS })}
                                     </span>
                                     <span className="dialog-field-add" aria-hidden="true">
                                         <Plus size={15} />
                                     </span>
                                 </span>
                                 <small className="form-dialog-upload-note">
-                                    Up to {MAX_PRODUCT_DOCUMENTS} files, PDF or image
+                                    {t("products.receiptsHelp", { max: MAX_PRODUCT_DOCUMENTS })}
                                 </small>
                             </label>
                         )}
 
                         {fileError && (
-                            <p className="dialog-field-error form-dialog-wide" role="alert">{fileError}</p>
+                            <p className="dialog-field-error form-dialog-wide" role="alert">{localizeMessage(fileError, t)}</p>
                         )}
 
                         {attachments.length > 0 && (
@@ -396,7 +402,7 @@ export default function ProductFormModal({
                                                 onChange={(e) =>
                                                     handleAttachmentTypeChange(item.id, e.target.value)
                                                 }
-                                                aria-label={`File type for ${item.file.name}`}
+                                                aria-label={t("products.fileTypeFor", { defaultValue: "File type for {{name}}", name: item.file.name })}
                                             >
                                                 {DOCUMENT_TYPE_OPTIONS.map((opt) => (
                                                     <option
@@ -404,14 +410,14 @@ export default function ProductFormModal({
                                                         value={opt.value}
                                                         disabled={opt.value === 'ProductImage' && !isImage}
                                                     >
-                                                        {opt.label}
+                                                        {t(`documentTypes.${opt.value}`, { defaultValue: opt.label })}
                                                     </option>
                                                 ))}
                                             </select>
                                             <button
                                                 type="button"
                                                 onClick={() => handleRemoveAttachment(item.id)}
-                                                aria-label={`Remove ${item.file.name}`}
+                                                aria-label={t("products.removeFile", { defaultValue: "Remove {{name}}", name: item.file.name })}
                                             >
                                                 <Trash2 size={14} />
                                             </button>
@@ -423,10 +429,10 @@ export default function ProductFormModal({
 
                         <ChoiceField
                             label={calculatedPreviewDate
-                                ? `Warranty · until ${calculatedPreviewDate}`
-                                : 'Warranty'}
+                                ? t("products.until", { defaultValue: "Warranty · until {{date}}", date: calculatedPreviewDate })
+                                : t("products.warranty", { defaultValue: "Warranty" })}
                             name="product-warranty-mode"
-                            options={WARRANTY_MODE_OPTIONS}
+                            options={WARRANTY_MODE_OPTIONS.map(option => ({ ...option, label: t(`warrantyModes.${option.value}`, { defaultValue: option.label }) }))}
                             value={form.warrantyMode}
                             onChange={(value) => handleChange('warrantyMode', value)}
                         />
@@ -438,14 +444,14 @@ export default function ProductFormModal({
                                 onClick={onClose}
                                 disabled={submitting}
                             >
-                                Cancel
+                                {t("products.cancel", { defaultValue: "Cancel" })}
                             </Button>
                             <Button type="submit" className="form-dialog-submit" disabled={submitting}>
                                 {submitting
-                                    ? 'Saving...'
+                                    ? t("products.saving", { defaultValue: "Saving..." })
                                     : isEditMode
-                                    ? 'Save changes'
-                                    : 'Create product'}
+                                    ? t("products.saveChanges", { defaultValue: "Save changes" })
+                                    : t("products.create", { defaultValue: "Create product" })}
                             </Button>
                         </div>
                     </form>

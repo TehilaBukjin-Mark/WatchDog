@@ -29,8 +29,9 @@ function signExpiredToken(user) {
     );
 }
 
-async function callApi(method, path, { user, authorization, body } = {}) {
+async function callApi(method, path, { user, authorization, body, language } = {}) {
     const headers = {};
+    if (language) headers['Accept-Language'] = language;
     if (body !== undefined) {
         headers['Content-Type'] = 'application/json';
     }
@@ -400,5 +401,53 @@ describe('DELETE /api/v1/notifications', () => {
         assert.equal(response.status, 200);
         assert.deepEqual(response.body.data, { deletedCount: 0 });
         assert.equal(await Notification.countDocuments({}), 1);
+    });
+});
+
+describe('Notification localization and read-state integration (Issue 6.2 + 6.7)', () => {
+    it('localizes responses while preserving counters, read state and canonical messages', async () => {
+        const message = 'Netflix will be billed tomorrow (24/12/2026): total ILS 90.00, your share ILS 45.00.';
+        const target = await insertNotification(alice, { message });
+        const options = { user: alice, language: 'he' };
+        const readPath = `/${target._id}/read`;
+
+        const localized = await callApi('GET', '', options);
+        assert.equal(localized.status, 200);
+        assert.deepEqual(localized.body.meta, { totalCount: 1, unreadCount: 1 });
+        const notice = localized.body.data.notifications[0];
+        assert.equal(notice.title, 'חיוב מנוי קרוב');
+        assert.equal(notice.message, 'המנוי Netflix יחויב מחר (24/12/2026): סך הכול ILS 90.00, חלקך בתשלום ILS 45.00.');
+        assert.equal(notice.isRead, false);
+
+        const read = await callApi('PATCH', readPath, { ...options, body: { isRead: true } });
+        assert.equal(read.status, 200);
+        assert.equal(read.body.message, 'ההתראה סומנה כנקראה');
+        assert.equal(read.body.data.notification.message, notice.message);
+        assert.equal(read.body.data.notification.isRead, true);
+        assert.equal(read.body.meta.unreadCount, 0);
+
+        const unread = await callApi('PATCH', readPath, { ...options, body: { isRead: false } });
+        assert.equal(unread.status, 200);
+        assert.equal(unread.body.message, 'ההתראה סומנה כלא נקראה');
+        assert.equal(unread.body.data.notification.isRead, false);
+        assert.equal(unread.body.meta.unreadCount, 1);
+
+        const invalid = await callApi('PATCH', readPath, { ...options, body: { isRead: 'yes' } });
+        assertErrorEnvelope(invalid, 400, 'VALIDATION_ERROR');
+        assert.deepEqual(invalid.body.error.details, [
+            { field: 'isRead', message: 'סטטוס הקריאה חייב להיות ערך בוליאני' },
+        ]);
+
+        const bulk = await callApi('PATCH', '/read-all', options);
+        assert.equal(bulk.status, 200);
+        assert.equal(bulk.body.message, 'כל ההתראות סומנו כנקראו');
+        assert.equal(bulk.body.meta.unreadCount, 0);
+
+        const english = await callApi('GET', '', { user: alice, language: 'en' });
+        assert.equal(english.status, 200);
+        assert.equal(english.body.data.notifications[0].message, message);
+        assert.equal(english.body.data.notifications[0].isRead, true);
+        assert.equal(english.body.meta.unreadCount, 0);
+        assert.equal((await Notification.findById(target._id).lean()).message, message);
     });
 });

@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 
 let server;
+let i18n;
 let ProductDetailDrawer;
 
 const product = {
@@ -35,6 +36,8 @@ describe('ProductDetailDrawer', () => {
             server: { middlewareMode: true, hmr: false },
             appType: 'custom'
         });
+        i18n = (await server.ssrLoadModule('/src/i18n/index.js')).default;
+        await i18n.changeLanguage('en');
         ProductDetailDrawer = (
             await server.ssrLoadModule('/src/components/products/ProductDetailDrawer.jsx')
         ).default;
@@ -92,4 +95,20 @@ describe('ProductDetailDrawer', () => {
         assert.match(full, /5 of 5/);
         assert.doesNotMatch(full, /Add document/);
     });
+    it('localizes the redesigned product details without translating filenames', async () => {
+        try {
+            await i18n.changeLanguage('he');
+            const html = render({ product: { ...product, documents: documents(2) } });
+            assert.match(html, /פרטי <strong>המוצר<\/strong>/);
+            assert.match(html, /מסמכים וקבלות/);
+            assert.match(html, /2 מתוך 5/);
+            assert.match(html, /הוספת מסמך/);
+            assert.match(html, /file-0\.pdf/);
+            assert.match(html, /נותרו/);
+            assert.match(html, /עריכת פרטים/);
+        } finally {
+            await i18n.changeLanguage('en');
+        }
+    });
+
 });

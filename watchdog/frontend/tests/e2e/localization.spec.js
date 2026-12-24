@@ -1,0 +1,24 @@
+import { test, expect } from '@playwright/test';
+
+test('language switch updates direction, labels and survives navigation and reload', async ({ page }) => {
+    await page.goto('/login');
+    const switcher = page.locator('.wd-language-switcher select');
+    await switcher.selectOption('he');
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'ברוכים השבים' })).toBeVisible();
+    await expect(page.getByLabel('דוא״ל', { exact: true })).toBeVisible();
+
+    await page.getByRole('link', { name: 'שכחת סיסמה?' }).click();
+    await expect(page.getByRole('heading', { name: 'שכחת סיסמה' })).toBeVisible();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(switcher).toHaveValue('he');
+
+    await switcher.selectOption('en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('heading', { name: 'Forgot Password' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to Sign In' })).toBeVisible();
+});
