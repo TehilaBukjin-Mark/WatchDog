@@ -19,8 +19,10 @@
 }
 
 .dashboard-shell {
-    /* 90% of the window, up to 1440px of content */
-    --shell-gutter: max(20px, 5%, calc(50% - 720px));
+    /* The header reaches the corners; the content is a narrower, centered column */
+    --shell-header-gutter: clamp(20px, 2.5%, 40px);
+    /* The content is a centered column of up to 900px */
+    --shell-gutter: max(20px, 5%, calc(50% - 450px));
     --wd-font: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
     --wd-ui-font: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
 
@@ -38,15 +40,19 @@
     width: 100%;
     max-width: none;
     margin: 0;
+}
+
+.dashboard-shell .page-container {
     padding-inline: var(--shell-gutter);
 }
 
 .dashboard-shell .dashboard-header {
-    padding-block: 14px;
+    padding-inline: var(--shell-header-gutter);
+    padding-block: 26px 22px;
 }
 
 .dashboard-shell .page-container {
-    padding-block: 28px 120px;
+    padding-block: 28px 130px;
 }
 
 /* Page titles */
@@ -75,11 +81,11 @@
 /* Header */
 
 .dashboard-shell .dashboard-brand {
-    gap: 11px;
+    gap: 15px;
     color: var(--wd-products-text);
-    font-size: 19px;
+    font-size: 28px;
     font-weight: 700;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.6px;
 }
 
 .dashboard-shell .dashboard-brand-icon,
@@ -88,19 +94,19 @@
 }
 
 .dashboard-shell .dashboard-brand-icon {
-    width: 28px;
-    height: 28px;
+    width: 46px;
+    height: 46px;
 }
 
 .dashboard-shell .dashboard-brand-icon svg {
-    width: 18px;
-    height: 18px;
+    width: 30px;
+    height: 30px;
 }
 
 .dashboard-shell .dashboard-avatar {
-    width: 36px;
-    height: 36px;
-    font-size: 14px;
+    width: 48px;
+    height: 48px;
+    font-size: 18px;
 }
 
 /* Navigation */
@@ -113,7 +119,6 @@
 
 .dashboard-shell .floating-bone {
     color: var(--wd-products-yellow);
-    transform: scale(1.07, 1.18);
 }
 
 .dashboard-shell .floating-add-symbol {
@@ -135,6 +140,31 @@
 }
 
 @media (max-width: 640px) {
+    .dashboard-shell .dashboard-header {
+        padding-block: 18px 14px;
+    }
+
+    .dashboard-shell .dashboard-brand {
+        gap: 12px;
+        font-size: 24px;
+    }
+
+    .dashboard-shell .dashboard-brand-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .dashboard-shell .dashboard-brand-icon svg {
+        width: 26px;
+        height: 26px;
+    }
+
+    .dashboard-shell .dashboard-avatar {
+        width: 42px;
+        height: 42px;
+        font-size: 16px;
+    }
+
     .dashboard-shell .page-container {
         padding-top: 24px;
     }

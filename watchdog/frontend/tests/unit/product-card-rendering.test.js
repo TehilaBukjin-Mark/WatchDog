@@ -168,19 +168,19 @@ describe('ProductCard', () => {
         const find = (node) => {
             if (Array.isArray(node)) return node.map(find).find(Boolean);
             if (!React.isValidElement(node)) return undefined;
-            return node.type === 'select' ? node : find(node.props.children);
+            return node.props.options ? node : find(node.props.children);
         };
         const select = find(tree);
 
         assert.equal(select.props.value, 'warrantyEndDate:asc');
         assert.deepEqual(
-            select.props.children.map((option) => option.props.value).sort(),
+            select.props.options.map((option) => option.value).sort(),
             ['warrantyEndDate', 'purchaseDate', 'name']
                 .flatMap((field) => [`${field}:asc`, `${field}:desc`])
                 .sort()
         );
 
-        select.props.onChange({ target: { value: 'name:desc' } });
+        select.props.onChange('name:desc');
         assert.deepEqual(calls, ['name', 'desc']);
     });
 

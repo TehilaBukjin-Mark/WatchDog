@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowDownUp, Search, X } from 'lucide-react';
+import DropdownSelect from '../common/DropdownSelect.jsx';
 
 const statusOptions = [
     { value: 'ALL', label: 'All' },
@@ -7,6 +8,16 @@ const statusOptions = [
     { value: 'Trial', label: 'Free trial' },
     { value: 'Introductory', label: 'Intro price' },
     { value: 'Canceled', label: 'Cancelled' }
+];
+
+// Each value is "<sort field>:<direction>".
+const sortOptions = [
+    { value: 'nextBillingDate:asc', label: 'Next charge' },
+    { value: 'nextBillingDate:desc', label: 'Latest charge' },
+    { value: 'currentMonthExpectedILS:desc', label: 'Cost: high to low' },
+    { value: 'currentMonthExpectedILS:asc', label: 'Cost: low to high' },
+    { value: 'name:asc', label: 'Name: A–Z' },
+    { value: 'name:desc', label: 'Name: Z–A' }
 ];
 
 export default function SubscriptionFilters({
@@ -21,30 +32,6 @@ export default function SubscriptionFilters({
 }) {
     return (
         <>
-            <div style={{ marginBottom: 16 }}>
-                <div className="dashboard-global-search">
-                    <Search size={19} />
-
-                    <input
-                        type="search"
-                        placeholder="Sniff out a subscription or date..."
-                        aria-label="Search subscriptions"
-                        value={searchQuery}
-                        onChange={e => onSearchChange(e.target.value)}
-                    />
-
-                    {searchQuery && (
-                        <button
-                            type="button"
-                            aria-label="Clear search"
-                            onClick={() => onSearchChange('')}
-                        >
-                            <X size={15} />
-                        </button>
-                    )}
-                </div>
-            </div>
-
             <div className="dashboard-filters">
             <div className="dashboard-filter-tabs">
                 {statusOptions.map(({ value, label }) => {
@@ -71,39 +58,35 @@ export default function SubscriptionFilters({
                 })}
             </div>
 
-            <div className="dashboard-sort">
-                <ArrowDownUp size={15} />
+            <div className="dashboard-global-search">
+                <Search size={16} />
 
-                <select
-                    aria-label="Sort subscriptions"
-                    value={`${sortBy}:${sortOrder}`}
-                    onChange={e => {
-                        const [field, order] =
-                            e.target.value.split(':');
+                <input
+                    type="search"
+                    placeholder="Sniff out a name or date"
+                    aria-label="Search subscriptions"
+                    value={searchQuery}
+                    onChange={e => onSearchChange(e.target.value)}
+                />
 
-                        onSortChange(field, order);
-                    }}
-                >
-                    <option value="nextBillingDate:asc">
-                        Sort: Next charge
-                    </option>
-                    <option value="nextBillingDate:desc">
-                        Latest charge
-                    </option>
-                    <option value="currentMonthExpectedILS:desc">
-                        Cost: High to low
-                    </option>
-                    <option value="currentMonthExpectedILS:asc">
-                        Cost: Low to high
-                    </option>
-                    <option value="name:asc">
-                        Name: AΓאףZ
-                    </option>
-                    <option value="name:desc">
-                        Name: ZΓאףA
-                    </option>
-                </select>
+                {searchQuery && (
+                    <button
+                        type="button"
+                        aria-label="Clear search"
+                        onClick={() => onSearchChange('')}
+                    >
+                        <X size={15} />
+                    </button>
+                )}
             </div>
+
+            <DropdownSelect
+                label="Sort subscriptions"
+                icon={ArrowDownUp}
+                value={`${sortBy}:${sortOrder}`}
+                options={sortOptions}
+                onChange={value => onSortChange(...value.split(':'))}
+            />
             </div>
         </>
     );

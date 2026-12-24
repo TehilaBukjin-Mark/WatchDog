@@ -1,0 +1,98 @@
+/* WatchDog - the dog that looks around when entering WatchDog */
+
+.dog-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+    padding: 48px 20px;
+    color: var(--wd-products-muted);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.dog-loading p {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.dog-loading-scene {
+    width: min(320px, 80vw);
+    border-bottom: 2px solid #ddd8c6;
+}
+
+/* The paws stay on the line while the dog leans in for a closer look */
+.dog-loading-dog {
+    position: relative;
+    width: 190px;
+    margin: 0 auto -4px;
+    transform-origin: 24% 97%;
+    animation: dog-loading-look 2.4s ease-in-out infinite;
+}
+
+.dog-loading-dog img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 820 / 613;
+}
+
+@keyframes dog-loading-look {
+    0%, 100% { transform: rotate(-2deg); }
+    40%, 60% { transform: rotate(4deg) scale(1.03); }
+}
+
+/* Light passing over the glass, placed on the lens in the picture */
+.dog-loading-lens {
+    position: absolute;
+    top: 29.5%;
+    left: 63.5%;
+    width: 24%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 50%;
+}
+
+.dog-loading-lens::before {
+    content: '';
+    position: absolute;
+    inset: -20% 25%;
+    background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.75), transparent);
+    transform: translateX(-250%) rotate(25deg);
+    animation: dog-loading-glint 2.4s ease-in-out infinite;
+}
+
+@keyframes dog-loading-glint {
+    0%, 25% { transform: translateX(-250%) rotate(25deg); }
+    70%, 100% { transform: translateX(250%) rotate(25deg); }
+}
+
+/* The full screen shown when entering the main page */
+
+.entry-splash {
+    position: fixed;
+    z-index: 10000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background:
+        radial-gradient(ellipse 75% 85% at 18% 4%, #ffe1cb, transparent),
+        radial-gradient(ellipse 75% 90% at 100% 82%, #dfebda, transparent),
+        var(--wd-products-background);
+}
+
+.entry-splash .dog-loading-dog {
+    width: 230px;
+}
+
+.entry-splash.is-leaving {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dog-loading-dog,
+    .dog-loading-lens::before {
+        animation: none;
+    }
+}

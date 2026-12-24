@@ -122,30 +122,12 @@
     border-color: var(--wd-ui-focus);
 }
 
-.wd-product-sort {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.wd-product-sort select {
-    appearance: none;
-    field-sizing: content;
-    padding: 3px 20px 3px 0;
+.wd-products-page .wd-product-sort .wd-select-trigger {
+    height: 30px;
+    padding: 0 4px;
     border: none;
-    border-radius: var(--wd-radius-sm);
     background: transparent;
-    color: var(--wd-products-text);
-    font: inherit;
-    font-weight: 600;
-    text-align-last: right;
-    cursor: pointer;
-}
-
-.wd-product-sort svg {
-    position: absolute;
-    right: 4px;
-    pointer-events: none;
+    font-size: inherit;
 }
 
 /* Product grid */
@@ -165,7 +147,7 @@
 .wd-products-page .wd-product-card {
     display: flex;
     flex-direction: column;
-    padding: 20px 21px 19px;
+    padding: 20px 18px 19px;
     border: 1.5px solid var(--wd-products-border);
     border-radius: 18px;
     background: var(--wd-products-card);
@@ -245,7 +227,7 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: var(--wd-space-sm);
+    gap: 4px;
     margin-top: auto;
     padding-top: 11px;
 }
@@ -253,10 +235,10 @@
 .wd-product-card-footer .button.wd-product-details-button {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     height: 34px;
     min-height: 0;
-    padding: 0 6px 0 14px;
+    padding: 0 6px 0 12px;
     border: 1.5px solid var(--wd-products-control);
     color: var(--wd-products-text);
     font-size: inherit;
@@ -293,7 +275,7 @@
     place-items: center;
     width: 32px;
     height: 32px;
-    margin: 0 -4px 0 auto;
+    margin: 0 -8px 0 auto;
     padding: 0;
     border: none;
     background: transparent;
@@ -311,12 +293,7 @@
     cursor: not-allowed;
 }
 
-/* Expiring-soon card */
-
-.wd-products-page .wd-product-card--expiring {
-    border-color: var(--wd-products-warning-border);
-    background: var(--wd-products-warning-card);
-}
+/* Expiring-soon card: same colour as the other valid ones, only the chip and the days stand out */
 
 .wd-product-card--expiring .wd-product-chip {
     background: var(--wd-products-warning-chip);
@@ -425,13 +402,7 @@
 
 /* Responsive */
 
-@media (min-width: 1500px) {
-    .wd-products-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 940px) {
+@media (max-width: 999px) {
     .wd-products-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -503,9 +474,8 @@
 
 /* Notification target highlight */
 .wd-products-page .wd-product-card.product-card--notification-highlight {
-    background-color: #fff0d6;
-    border-color: #9c7048;
-    outline: 2px solid #9c7048;
-    outline-offset: 2px;
+    border-color: var(--wd-highlight-border);
+    outline: 1px solid var(--wd-highlight-border);
+    background: var(--wd-highlight-background);
     opacity: 1;
 }

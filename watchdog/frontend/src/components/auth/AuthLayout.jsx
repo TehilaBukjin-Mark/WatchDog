@@ -1,8 +1,8 @@
 import React from 'react';
 import { GoogleLogin } from '@react-oauth/google';
-import { PawPrint } from 'lucide-react';
 import Button from '../common/Button.jsx';
-import detectiveDog from '../../assets/watchdog/detective-dog.png';
+import PawIcon from '../common/PawIcon.jsx';
+import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
 import '../../styles/auth-redesign.css';
 
 function GoogleAuthButton({ onSuccess, onError, disabled }) {
@@ -68,7 +68,7 @@ export default function AuthLayout({
         <main className={`wd-auth-page wd-auth-page--${mode}`}>
             <div className="wd-auth-brand">
                 <span className="wd-auth-brand-icon">
-                    <PawPrint size={18} />
+                    <PawIcon />
                 </span>
                 <span>WatchDog</span>
             </div>
@@ -107,7 +107,7 @@ export default function AuthLayout({
 
                 <div className="wd-auth-panel">
                     <div className="wd-auth-mascot">
-                        <img src={detectiveDog} alt="" />
+                        <img src={greenCapDog} alt="" />
                     </div>
 
                     <section className="wd-auth-card">

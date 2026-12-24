@@ -469,6 +469,7 @@ export const mockNotificationsResponse = {
                 message: 'Your Netflix subscription renews on December 31, 2026. Your share is ILS 23.30.',
                 relatedEntityId: '674f20001122334455667788',
                 relatedEntityType: 'Subscription',
+                canNavigate: true,
                 emailSent: true,
                 isRead: false,
                 createdAt: '2026-12-15T09:00:00.000Z'
@@ -480,6 +481,7 @@ export const mockNotificationsResponse = {
                 message: 'Dana Cohen invited you to join YouTube Premium.',
                 relatedEntityId: mockPendingSubscription._id,
                 relatedEntityType: 'Subscription',
+                canNavigate: true,
                 emailSent: true,
                 isRead: false,
                 createdAt: '2026-12-15T09:00:00.000Z'
@@ -491,6 +493,7 @@ export const mockNotificationsResponse = {
                 message: 'Your Apple TV+ trial ends on December 31, 2026. The regular price is ILS 34.90 per month.',
                 relatedEntityId: '674f20001122334455667792',
                 relatedEntityType: 'Subscription',
+                canNavigate: true,
                 emailSent: true,
                 isRead: true,
                 createdAt: '2026-12-14T18:30:00.000Z'
@@ -502,6 +505,7 @@ export const mockNotificationsResponse = {
                 message: 'Your MacBook Pro warranty expires on December 28, 2026.',
                 relatedEntityId: '674f30001122334455667701',
                 relatedEntityType: 'Product',
+                canNavigate: true,
                 emailSent: false,
                 isRead: true,
                 createdAt: '2026-12-13T08:00:00.000Z'
