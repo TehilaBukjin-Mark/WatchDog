@@ -1,3 +1,4 @@
+import PageEmptyState from '../components/common/PageEmptyState.jsx';
 import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/api-error.utils.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -472,18 +473,7 @@ export default function NotificationsPage() {
                         </Button>
                     </Card>
                 ) : notifications.length === 0 ? (
-                    <Card className="wd-notification-empty">
-                        <div className="wd-notification-empty-icon wd-notification-success">
-                            <CheckCircle2 className="h-7 w-7" />
-                        </div>
-                        <div className="max-w-md mx-auto space-y-1.5">
-                            <h3 className="text-lg font-bold text-slate-900">No new notifications</h3>
-                            <p className="text-sm text-slate-500">
-                                You are all caught up! We will notify you about upcoming subscription charges and warranty expirations
-                                right here (and by email if enabled).
-                            </p>
-                        </div>
-                    </Card>
+                    <PageEmptyState icon={CheckCircle2} title="No new notifications" />
                 ) : visibleNotifications.length === 0 ? (
                     <Card className="wd-notification-empty">
                         <Bell className="mx-auto h-8 w-8 text-slate-300" />

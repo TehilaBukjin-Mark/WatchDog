@@ -40,7 +40,7 @@ describe('Issue 1.5 Backend Scaffold - Exports & Route Signatures', () => {
     }
   });
 
-  it('registers all 8 product endpoints on product.routes.js', () => {
+  it('registers all 9 product endpoints on product.routes.js', () => {
     const routes = extractRoutes(productRoutes);
 
     assert.deepEqual(routes, [
@@ -49,6 +49,7 @@ describe('Issue 1.5 Backend Scaffold - Exports & Route Signatures', () => {
       { path: '/', methods: ['post'] },
       { path: '/:id', methods: ['put'] },
       { path: '/:id/documents', methods: ['post'] },
+      { path: '/:id/documents/:docId', methods: ['patch'] },
       { path: '/:id/documents/:docId', methods: ['delete'] },
       { path: '/:id', methods: ['delete'] },
       { path: '/:id/documents/:docId/file', methods: ['get'] },

@@ -1,5 +1,6 @@
-import { ArrowRight, File, Trash2 } from 'lucide-react';
+import { ArrowRight, File, Pencil, Trash2 } from 'lucide-react';
 import Card from '../common/Card.jsx';
+import ProductThumbnail from './ProductThumbnail.jsx';
 import Button from '../common/Button.jsx';
 
 import {
@@ -34,6 +35,7 @@ function getCountdown(product, isExpired) {
 export default function ProductCard({
     product,
     onOpen,
+    onEdit,
     onDelete,
     disabled = false,
     productId = product._id,
@@ -44,6 +46,9 @@ export default function ProductCard({
     const isExpired = meta.key === 'expired';
     const countdown = getCountdown(product, isExpired);
     const documentsCount = product.documentsCount ?? 0;
+    const photosCount = product.documents?.filter(
+        doc => doc.type === 'ProductImage'
+    ).length ?? 0;
 
     return (
         <Card
@@ -53,12 +58,20 @@ export default function ProductCard({
             }`}
         >
             <div className="wd-product-card-header">
+                <div className="wd-product-card-image">
+                    <ProductThumbnail product={product} iconFallback />
+                    {photosCount > 1 && (
+                        <span className="wd-product-photo-count">
+                            +{photosCount - 1}
+                        </span>
+                    )}
+                </div>
                 <div className="wd-product-card-info">
-                    <h3 dir="auto">{product.name}</h3>
-                    {product.storeName && <p dir="auto">{product.storeName}</p>}
+                    <h3 dir="auto" title={product.name}>{product.name}</h3>
+                    {product.storeName && <p dir="auto" title={product.storeName}>{product.storeName}</p>}
                 </div>
 
-                {chip && <span className="wd-product-chip">{chip.label}</span>}
+
             </div>
 
             <div className="wd-product-countdown">
@@ -70,6 +83,7 @@ export default function ProductCard({
                 ) : (
                     <span>{meta.subLabel}</span>
                 )}
+                {chip && <span className="wd-product-chip">{chip.label}</span>}
             </div>
 
             <p className="wd-product-end-date">
@@ -97,6 +111,18 @@ export default function ProductCard({
                     </span>
                 </Button>
 
+                <div className="wd-product-icon-actions">
+                <button
+                    type="button"
+                    className="wd-product-edit-button"
+                    disabled={disabled}
+                    onClick={() => onEdit?.(product)}
+                    aria-label={`Edit ${product.name}`}
+                    title="Edit"
+                >
+                    <Pencil size={16} strokeWidth={1.75} />
+                </button>
+
                 <button
                     type="button"
                     className="wd-product-delete-button"
@@ -107,6 +133,7 @@ export default function ProductCard({
                 >
                     <Trash2 size={15} strokeWidth={1.75} />
                 </button>
+                </div>
             </div>
         </Card>
     );

@@ -134,8 +134,9 @@
 
 .wd-form-actions {
     display: flex;
-    justify-content: flex-end;
-    gap: var(--wd-space-sm);
+    justify-content: var(--wd-dialog-action-align);
+    gap: var(--wd-dialog-action-gap);
+    flex-wrap: wrap;
 }
 
 .wd-form-hint {
@@ -222,7 +223,7 @@
 }
 
 .wd-ui .modal-header h2 {
-    font-size: var(--wd-font-lg);
+    font-size: var(--wd-dialog-title-size);
     font-weight: var(--wd-weight-bold);
 }
 

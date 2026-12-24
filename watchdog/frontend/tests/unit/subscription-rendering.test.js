@@ -229,6 +229,13 @@ describe('Subscription component rendering (Issue 5.4)', () => {
     }
 
     it('renders installment date instead of annual renewal', () => {
+        const displayDate = value => new Intl.DateTimeFormat('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            timeZone: 'UTC',
+        }).format(new Date(value));
+
         const sub = makeSubscription({
             frequency: 'yearly',
             installmentsCount: 12,
@@ -239,11 +246,11 @@ describe('Subscription component rendering (Issue 5.4)', () => {
         const row = getRow(renderTable([sub], 10), sub.name);
 
         assert.ok(row.includes(
-            formattedDate(sub.nextInstallmentDate)
+            displayDate(sub.nextInstallmentDate)
         ));
 
         assert.ok(!row.includes(
-            formattedDate(sub.nextBillingDate)
+            displayDate(sub.nextBillingDate)
         ));
     });
 

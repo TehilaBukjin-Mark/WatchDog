@@ -58,7 +58,7 @@ describe('ProductDetailDrawer', () => {
         assert.match(html, /Expiring soon/);
         assert.match(html, /<strong>13 days<\/strong> remaining/);
         assert.match(html, /<bdi>iDigital<\/bdi>/);
-        assert.match(html, /28\/12\/2025/);
+        assert.match(html, /Dec 28, 2025/);
         assert.match(html, /Warranty ends/);
     });
 
