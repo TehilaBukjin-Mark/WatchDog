@@ -508,17 +508,15 @@ export default function ProductsPage() {
                 }}
                 onConfirm={handleConfirmDeleteProduct}
                 title="Delete this product?"
-                confirmLabel="Yes, Delete Product"
+                confirmLabel="Yes, delete product"
                 pendingLabel="Deleting..."
                 confirmVariant="danger"
                 isPending={isMutating}
             >
-                <p className="text-sm text-slate-600">
+                <p>
                     Are you sure you want to delete{' '}
-                    <span dir="auto" className="font-semibold text-slate-900">
-                        "{productToDelete?.name}"
-                    </span>
-                    ? This will also permanently delete all attached receipts and documents.
+                    <strong><bdi>{productToDelete?.name}</bdi></strong>?
+                    This will also permanently delete all attached receipts and documents.
                 </p>
             </ConfirmationModal>
         </>

@@ -1,0 +1,50 @@
+.dog-face {
+    --dog-size: 48px;
+    --dog-accent: var(--wd-products-forest);
+    --dog-tile: var(--wd-products-tile);
+
+    position: relative;
+    flex: none;
+}
+
+.dog-face--danger {
+    --dog-accent: var(--wd-products-danger);
+    --dog-tile: var(--wd-products-danger-chip);
+}
+
+.dog-face-picture {
+    display: block;
+    width: var(--dog-size);
+    height: var(--dog-size);
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--dog-tile);
+}
+
+/* The picture shows the whole dog, so only its face is kept in the circle */
+.dog-face-picture img {
+    display: block;
+    width: calc(var(--dog-size) * 1.375);
+    max-width: none;
+    margin: calc(var(--dog-size) * 0.125) 0 0 calc(var(--dog-size) * -0.27);
+}
+
+.dog-face-status {
+    position: absolute;
+    right: -3px;
+    bottom: -2px;
+    display: grid;
+    box-sizing: border-box;
+    place-items: center;
+    width: calc(var(--dog-size) * 0.375);
+    height: calc(var(--dog-size) * 0.375);
+    border: 2px solid var(--wd-products-card);
+    border-radius: 50%;
+    background: var(--dog-accent);
+    color: #fff;
+}
+
+.dog-face-status svg {
+    width: 58%;
+    height: 58%;
+}
