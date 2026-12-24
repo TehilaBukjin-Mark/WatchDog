@@ -10,12 +10,9 @@ import {
     FileText,
     Image as ImageIcon,
     Store,
-    Calendar,
-    ShieldCheck,
-    AlertCircle,
 } from 'lucide-react';
 import Button from '../common/Button';
-import StatusBadge from '../common/StatusBadge';
+import { FormDialogTitle } from '../common/FormDialog';
 import ProductThumbnail from './ProductThumbnail';
 import {
     MAX_PRODUCT_DOCUMENTS,
@@ -29,6 +26,10 @@ import {
     validateSingleDocumentFile,
 } from '../../utils/products.utils';
 import { fetchDocumentBlob } from '../../api/products.api';
+
+const toSentenceCase = (text) => text.charAt(0) + text.slice(1).toLowerCase();
+
+const getDocumentTypeLabel = (type) => toSentenceCase(DOCUMENT_TYPE_LABELS[type] || type || '');
 
 export default function ProductDetailDrawer({
     product,
@@ -44,6 +45,7 @@ export default function ProductDetailDrawer({
     const fileInputRef = useRef(null);
     const previewRequestRef = useRef(0);
     const [selectedUploadType, setSelectedUploadType] = useState('Receipt');
+    const [isChoosingType, setIsChoosingType] = useState(false);
     const [uploadingDocs, setUploadingDocs] = useState(false);
     const [deletingDocId, setDeletingDocId] = useState(null);
     const [uploadError, setUploadError] = useState('');
@@ -56,6 +58,7 @@ export default function ProductDetailDrawer({
     useEffect(() => {
         setUploadError('');
         setSelectedUploadType('Receipt');
+        setIsChoosingType(false);
         setPreviewDoc(null);
         setPreviewUrl(null);
         setLoadingPreview(false);
@@ -161,6 +164,7 @@ export default function ProductDetailDrawer({
             attachments.push({ file, type: effectiveType });
         }
 
+        setIsChoosingType(false);
         setUploadingDocs(true);
         try {
             await onUploadDocuments(product._id, attachments);
@@ -182,272 +186,231 @@ export default function ProductDetailDrawer({
 
     return (
         <>
-            <div
-                className="wd-drawer-overlay"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Product Details & Documents"
-            >
-                <div className="wd-drawer">
-                    {/* Top Bar */}
-                    <div className="wd-drawer-header">
-                        <h2 className="text-lg font-bold text-slate-900">Product Details & Warranty</h2>
+            <div className="modal-overlay product-details-overlay">
+                <div
+                    className="modal form-dialog product-details"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Product Details & Documents"
+                >
+                    <div className="modal-header">
+                        <FormDialogTitle action="Product" subject="details" />
+
                         <button
                             type="button"
+                            className="modal-close"
                             onClick={onClose}
                             disabled={isMutating}
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
                             aria-label="Close product details"
                         >
-                            <X className="h-5 w-5" />
+                            <X size={18} />
                         </button>
                     </div>
 
-                    {/* Body */}
-                    <div className="wd-drawer-body">
-                        {loading && !product ? (
-                            <div className="wd-drawer-loading">
-                                <div className="h-20 rounded-2xl bg-slate-100" />
-                                <div className="h-32 rounded-2xl bg-slate-100" />
-                                <div className="h-44 rounded-2xl bg-slate-100" />
+                    <div className="modal-content">
+                        {!product ? (
+                            <div className="product-details-loading" role="status" aria-label="Loading product details">
+                                <div />
+                                <div />
+                                <div />
                             </div>
                         ) : (
                             <>
-                                {/* Header Info Card */}
-                                <div className="wd-drawer-product">
+                                <div className={`product-details-summary is-${warrantyMeta.key}`}>
                                     <ProductThumbnail product={product} size="lg" />
-                                    <div className="wd-drawer-product-info">
-                                        <div className="wd-drawer-between">
-                                            <h3 dir="auto" className="text-lg font-bold text-slate-900 truncate">
-                                                {product.name}
-                                            </h3>
-                                            <StatusBadge variant={warrantyMeta.variant}>
-                                                {warrantyMeta.label}
-                                            </StatusBadge>
+
+                                    <div className="product-details-info">
+                                        <div className="product-details-name">
+                                            <h3 dir="auto">{product.name}</h3>
+                                            <span className="product-details-chip">
+                                                {toSentenceCase(warrantyMeta.label)}
+                                            </span>
                                         </div>
-                                        <p className="text-sm font-medium text-slate-600">
-                                            {warrantyMeta.subLabel}
+
+                                        <p className="product-details-countdown">
+                                            {warrantyMeta.subLabel
+                                                .split(/(\d+ days?)/)
+                                                .map((part, index) =>
+                                                    index % 2 ? <strong key={index}>{part}</strong> : part
+                                                )}
                                         </p>
+
                                         {product.storeName && (
-                                            <p className="text-xs text-slate-500 wd-document-actions">
-                                                <Store className="h-3.5 w-3.5 text-slate-400" />
-                                                Purchased at <bdi>{product.storeName}</bdi>
+                                            <p className="product-details-store">
+                                                <Store size={13} aria-hidden="true" />
+                                                <span>
+                                                    Purchased at <bdi>{product.storeName}</bdi>
+                                                </span>
                                             </p>
                                         )}
                                     </div>
                                 </div>
 
-                                {/* Dates & Notes Grid */}
-                                <div className="wd-drawer-dates">
-                                    <div className="wd-drawer-date">
-                                        <span className="text-xs text-slate-500 wd-document-actions">
-                                            <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                                            Purchase Date
-                                        </span>
-                                        <p className="mt-1 text-sm font-semibold text-slate-900">
-                                            {formatDate(product.purchaseDate)}
-                                        </p>
+                                <dl className="product-details-facts">
+                                    <div>
+                                        <dt className="dialog-field-label">Purchase date</dt>
+                                        <dd>{formatDate(product.purchaseDate)}</dd>
                                     </div>
 
-                                    <div className="wd-drawer-date">
-                                        <span className="text-xs text-slate-500 wd-document-actions">
-                                            <ShieldCheck className="h-3.5 w-3.5 text-blue-500" />
-                                            Warranty Expiration Date
-                                        </span>
-                                        <p className="mt-1 text-sm font-semibold text-slate-900">
-                                            {formatDate(product.warrantyEndDate)}
-                                        </p>
+                                    <div className={`product-details-end is-${warrantyMeta.key}`}>
+                                        <dt className="dialog-field-label">
+                                            {warrantyMeta.key === 'expired' ? 'Warranty ended' : 'Warranty ends'}
+                                        </dt>
+                                        <dd>{formatDate(product.warrantyEndDate)}</dd>
                                     </div>
-                                </div>
 
-                                {product.notes && (
-                                    <div className="wd-drawer-notes">
-                                        <span className="block text-xs font-semibold text-slate-500 mb-1">
-                                            Notes & Serial Number
-                                        </span>
-                                        <p className="text-sm text-slate-700 whitespace-pre-line">
-                                            {product.notes}
-                                        </p>
-                                    </div>
-                                )}
+                                    {product.notes && (
+                                        <div className="product-details-notes">
+                                            <dt className="dialog-field-label">Notes &amp; serial number</dt>
+                                            <dd dir="auto">{product.notes}</dd>
+                                        </div>
+                                    )}
+                                </dl>
 
-                                {/* Documents Vault Section */}
-                                <div className="wd-drawer-documents">
-                                    <div className="wd-drawer-between">
-                                        <h4 className="text-sm font-bold text-slate-900">
-                                            Documents & Receipts ({documents.length}/{MAX_PRODUCT_DOCUMENTS})
-                                        </h4>
+                                <section className="product-details-documents" aria-label="Documents">
+                                    <div className="product-details-documents-header">
+                                        <h4 className="dialog-field-label">Documents</h4>
+                                        <span>{documents.length} of {MAX_PRODUCT_DOCUMENTS}</span>
                                     </div>
 
                                     {documents.length === 0 ? (
-                                        <div className="wd-drawer-empty">
+                                        <p className="product-details-empty">
                                             No documents or receipts attached yet.
-                                        </div>
+                                        </p>
                                     ) : (
                                         <ul className="wd-document-list">
-                                            {documents.map((doc) => {
-                                                const isImage = doc.mimeType?.startsWith('image/');
-                                                return (
-                                                    <li
-                                                        key={doc._id}
-                                                        className="wd-document-row"
-                                                    >
-                                                        <div className="wd-document-info">
-                                                            <div
-                                                                className={`wd-document-icon ${
-                                                                    isImage
-                                                                        ? 'bg-blue-50 text-blue-600'
-                                                                        : 'bg-amber-50 text-amber-600'
-                                                                }`}
-                                                            >
-                                                                {isImage ? (
-                                                                    <ImageIcon className="h-4 w-4" />
-                                                                ) : (
-                                                                    <FileText className="h-4 w-4" />
-                                                                )}
-                                                            </div>
-                                                            <div className="min-w-0">
-                                                                <p className="truncate text-sm font-medium text-slate-900">
-                                                                    {doc.fileName}
-                                                                </p>
-                                                                <div className="wd-document-meta">
-                                                                    <span className="font-medium text-slate-600">
-                                                                        {DOCUMENT_TYPE_LABELS[doc.type] ||
-                                                                            doc.type}
-                                                                    </span>
-                                                                    <span>•</span>
-                                                                    <span>
-                                                                        {formatDate(doc.uploadedAt)}
-                                                                    </span>
-                                                                </div>
-                                                            </div>
-                                                        </div>
+                                            {documents.map((doc) => (
+                                                <li key={doc._id} className="wd-document-row">
+                                                    <span className="wd-document-icon" aria-hidden="true">
+                                                        {doc.mimeType?.startsWith('image/') ? (
+                                                            <ImageIcon size={14} />
+                                                        ) : (
+                                                            <FileText size={14} />
+                                                        )}
+                                                    </span>
 
-                                                        <div className="wd-document-actions">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handlePreviewDocument(doc)}
-                                                                disabled={loadingPreview}
-                                                                className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition-colors"
-                                                                title="Preview"
-                                                                aria-label={`Preview ${doc.fileName}`}
-                                                            >
-                                                                <Eye className="h-4 w-4" />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleDownloadDocument(doc)}
-                                                                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
-                                                                title="Download File"
-                                                                aria-label={`Download ${doc.fileName}`}
-                                                            >
-                                                                <Download className="h-4 w-4" />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleRemoveDocument(doc._id)}
-                                                                disabled={isMutating || deletingDocId !== null}
-                                                                className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
-                                                                title="Delete Document"
-                                                                aria-label={`Delete ${doc.fileName}`}
-                                                            >
-                                                                <Trash2 className="h-4 w-4" />
-                                                            </button>
-                                                        </div>
-                                                    </li>
-                                                );
-                                            })}
+                                                    <div className="wd-document-info">
+                                                        <p title={doc.fileName}>
+                                                            <bdi>{doc.fileName}</bdi>
+                                                        </p>
+                                                        <small>
+                                                            {getDocumentTypeLabel(doc.type)} · {formatDate(doc.uploadedAt)}
+                                                        </small>
+                                                    </div>
+
+                                                    <div className="wd-document-actions">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handlePreviewDocument(doc)}
+                                                            disabled={loadingPreview}
+                                                            title="Preview"
+                                                            aria-label={`Preview ${doc.fileName}`}
+                                                        >
+                                                            <Eye size={15} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDownloadDocument(doc)}
+                                                            title="Download"
+                                                            aria-label={`Download ${doc.fileName}`}
+                                                        >
+                                                            <Download size={15} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="is-danger"
+                                                            onClick={() => handleRemoveDocument(doc._id)}
+                                                            disabled={isMutating || deletingDocId !== null}
+                                                            title="Delete"
+                                                            aria-label={`Delete ${doc.fileName}`}
+                                                        >
+                                                            <Trash2 size={15} />
+                                                        </button>
+                                                    </div>
+                                                </li>
+                                            ))}
                                         </ul>
                                     )}
 
-                                    {/* Add Document Strip */}
                                     {remainingSlots > 0 && (
-                                        <div className="wd-drawer-upload">
-                                            <div className="wd-drawer-between">
-                                                <span className="text-xs font-medium text-slate-700">
-                                                    Add Document ({remainingSlots} slots remaining, up to {MAX_FILE_SIZE_MB}MB):
-                                                </span>
-                                                <div className="wd-form-inline">
-                                                    <select
-                                                        value={selectedUploadType}
-                                                        disabled={isMutating}
-                                                        onChange={(e) =>
-                                                            setSelectedUploadType(e.target.value)
-                                                        }
-                                                        aria-label="Document Type"
-                                                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
-                                                    >
-                                                        {DOCUMENT_TYPE_OPTIONS.map((opt) => (
-                                                            <option key={opt.value} value={opt.value}>
-                                                                {opt.label}
-                                                            </option>
-                                                        ))}
-                                                    </select>
+                                        <>
+                                            <button
+                                                type="button"
+                                                className="product-details-add"
+                                                aria-expanded={isChoosingType}
+                                                disabled={isMutating || uploadingDocs}
+                                                onClick={() => setIsChoosingType((open) => !open)}
+                                            >
+                                                <Upload size={14} aria-hidden="true" />
+                                                <strong>{uploadingDocs ? 'Uploading...' : 'Add document'}</strong>
+                                                <span>· {remainingSlots} left, up to {MAX_FILE_SIZE_MB}MB</span>
+                                            </button>
 
-                                                    <input
-                                                        ref={fileInputRef}
-                                                        type="file"
-                                                        multiple
-                                                        accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                                                        onChange={(e) => {
-                                                            handleFilesSelected(e.target.files);
-                                                            e.target.value = '';
-                                                        }}
-                                                        className="hidden"
-                                                    />
-
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        variant="secondary"
-                                                        disabled={isMutating || uploadingDocs}
-                                                        onClick={() => fileInputRef.current?.click()}
-                                                    >
-                                                        <Upload className="h-3.5 w-3.5 ml-1.5" />
-                                                        {uploadingDocs ? 'Uploading...' : 'Upload File'}
-                                                    </Button>
-                                                </div>
-                                            </div>
-
-                                            {uploadError && (
-                                                <div className="wd-file-error">
-                                                    <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                                    <span>{uploadError}</span>
+                                            {isChoosingType && (
+                                                <div
+                                                    className="product-details-types"
+                                                    role="group"
+                                                    aria-label="Document type"
+                                                >
+                                                    {DOCUMENT_TYPE_OPTIONS.map((option) => (
+                                                        <button
+                                                            key={option.value}
+                                                            type="button"
+                                                            disabled={isMutating || uploadingDocs}
+                                                            onClick={() => {
+                                                                setSelectedUploadType(option.value);
+                                                                fileInputRef.current?.click();
+                                                            }}
+                                                        >
+                                                            {toSentenceCase(option.label)}
+                                                        </button>
+                                                    ))}
                                                 </div>
                                             )}
-                                        </div>
+
+                                            <input
+                                                ref={fileInputRef}
+                                                type="file"
+                                                hidden
+                                                multiple
+                                                accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                                                onChange={(e) => {
+                                                    handleFilesSelected(e.target.files);
+                                                    e.target.value = '';
+                                                }}
+                                            />
+
+                                            {uploadError && (
+                                                <p className="dialog-field-error" role="alert">{uploadError}</p>
+                                            )}
+                                        </>
                                     )}
+                                </section>
+
+                                <div className="form-dialog-actions">
+                                    <Button
+                                        variant="secondary"
+                                        className="product-details-delete"
+                                        onClick={() => onDeleteProduct(product)}
+                                        disabled={isMutating}
+                                        aria-label="Delete product"
+                                    >
+                                        <Trash2 size={14} aria-hidden="true" />
+                                        Delete
+                                    </Button>
+
+                                    <Button
+                                        className="form-dialog-submit"
+                                        onClick={() => onEdit(product)}
+                                        disabled={isMutating}
+                                    >
+                                        <Pencil size={14} aria-hidden="true" />
+                                        Edit details
+                                    </Button>
                                 </div>
                             </>
                         )}
                     </div>
-
-                    {/* Footer Actions */}
-                    {product && (
-                        <div className="wd-drawer-footer">
-                            <Button
-                                type="button"
-                                variant="danger"
-                                size="sm"
-                                onClick={() => onDeleteProduct(product)}
-                                disabled={isMutating}
-                            >
-                                <Trash2 className="h-4 w-4 ml-1.5" />
-                                Delete Product
-                            </Button>
-
-                            <Button
-                                type="button"
-                                variant="primary"
-                                size="sm"
-                                onClick={() => onEdit(product)}
-                                disabled={isMutating}
-                            >
-                                <Pencil className="h-4 w-4 ml-1.5" />
-                                Edit Details
-                            </Button>
-                        </div>
-                    )}
                 </div>
             </div>
 
@@ -461,12 +424,12 @@ export default function ProductDetailDrawer({
                 >
                     <div className="wd-preview-modal">
                         <div className="wd-preview-header">
-                            <div className="min-w-0">
-                                <p className="truncate text-sm font-bold text-slate-900">
+                            <div>
+                                <p>
                                     {previewDoc.fileName}
                                 </p>
-                                <p className="text-xs text-slate-500">
-                                    {DOCUMENT_TYPE_LABELS[previewDoc.type] || previewDoc.type}
+                                <p>
+                                    {getDocumentTypeLabel(previewDoc.type)}
                                 </p>
                             </div>
                             <div className="wd-form-inline">
@@ -476,16 +439,15 @@ export default function ProductDetailDrawer({
                                     variant="secondary"
                                     onClick={() => handleDownloadDocument(previewDoc)}
                                 >
-                                    <Download className="h-4 w-4 ml-1.5" />
+                                    <Download size={16} />
                                     Download
                                 </Button>
                                 <button
                                     type="button"
                                     onClick={closePreview}
-                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                                     aria-label="Close preview"
                                 >
-                                    <X className="h-5 w-5" />
+                                    <X size={20} />
                                 </button>
                             </div>
                         </div>
