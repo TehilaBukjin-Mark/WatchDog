@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import DashboardHeader from '../common/DashboardHeader';
 import FloatingNavigation from '../common/FloatingNavigation';
 import '../../styles/dashboard.css';
+import '../../styles/page-shell.css';
 import { useAuth } from '../../context/AuthContext';
 import { listNotifications } from '../../api/notifications.api';
 import { countUnreadNotifications } from '../../utils/notifications.utils.js';

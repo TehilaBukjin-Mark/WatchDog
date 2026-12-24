@@ -2,9 +2,6 @@
 
 .profile-redesign {
     width: 100%;
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: 24px 24px 100px;
     color: var(--dash-ink, #192c25);
     box-sizing: border-box;
 }
@@ -16,24 +13,14 @@
 }
 
 .profile-page-heading h1 {
-    margin: 0 0 6px;
-    font-size: 32px;
-    font-weight: 800;
-    letter-spacing: -1.5px;
-    line-height: 1.2;
-}
-
-.profile-page-heading p {
     margin: 0;
-    font-size: 13px;
-    color: #626c64;
 }
 
 /* Main layout */
 
 .profile-grid {
     display: grid;
-    grid-template-columns: minmax(0, 31%) minmax(0, 1fr);
+    grid-template-columns: minmax(0, min(31%, 360px)) minmax(0, 1fr);
     align-items: start;
     gap: 20px;
 }
@@ -400,10 +387,6 @@
 /* Responsive layout */
 
 @media (max-width: 760px) {
-    .profile-redesign {
-        padding: 20px 18px 100px;
-    }
-
     .profile-grid {
         grid-template-columns: 1fr;
         gap: 18px;

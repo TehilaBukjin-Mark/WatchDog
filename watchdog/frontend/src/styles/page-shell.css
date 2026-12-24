@@ -1,0 +1,149 @@
+/*
+ * The frame every signed-in page shares: width, background, header,
+ * navigation and page titles. Pages should not set these themselves.
+ */
+
+/* The shekel sign in Plus Jakarta Sans is too narrow to read, so borrow Arial's */
+@font-face {
+    font-family: 'WatchDog Shekel';
+    font-weight: 400 500;
+    src: local('Arial'), local('ArialMT');
+    unicode-range: U+20AA;
+}
+
+@font-face {
+    font-family: 'WatchDog Shekel';
+    font-weight: 600 800;
+    src: local('Arial Bold'), local('Arial-BoldMT');
+    unicode-range: U+20AA;
+}
+
+.dashboard-shell {
+    /* 90% of the window, up to 1440px of content */
+    --shell-gutter: max(20px, 5%, calc(50% - 720px));
+    --wd-font: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
+    --wd-ui-font: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
+
+    background:
+        radial-gradient(ellipse 75% 85% at 18% 4%, #ffe1cb, transparent),
+        radial-gradient(ellipse 75% 90% at 100% 82%, #dfebda, transparent),
+        var(--wd-products-background);
+    color: var(--wd-products-text);
+    font-family: var(--wd-font);
+}
+
+.dashboard-shell .dashboard-header,
+.dashboard-shell .page-container {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding-inline: var(--shell-gutter);
+}
+
+.dashboard-shell .dashboard-header {
+    padding-block: 14px;
+}
+
+.dashboard-shell .page-container {
+    padding-block: 28px 120px;
+}
+
+/* Page titles */
+
+.dashboard-shell .page-header-title,
+.dashboard-shell .profile-page-heading h1,
+.dashboard-shell .wd-products-hero h1 {
+    margin: 0;
+    color: var(--wd-products-text);
+    font-size: 33px;
+    font-weight: 800;
+    letter-spacing: -1.06px;
+    line-height: 45px;
+}
+
+.dashboard-shell .page-header-subtitle,
+.dashboard-shell .profile-page-heading p,
+.dashboard-shell .wd-products-hero p {
+    margin: 5px 0 0;
+    color: var(--wd-products-muted);
+    font-size: 14px;
+    line-height: 18px;
+    opacity: 1;
+}
+
+/* Header */
+
+.dashboard-shell .dashboard-brand {
+    gap: 11px;
+    color: var(--wd-products-text);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+
+.dashboard-shell .dashboard-brand-icon,
+.dashboard-shell .dashboard-avatar {
+    background: var(--wd-products-forest);
+}
+
+.dashboard-shell .dashboard-brand-icon {
+    width: 28px;
+    height: 28px;
+}
+
+.dashboard-shell .dashboard-brand-icon svg {
+    width: 18px;
+    height: 18px;
+}
+
+.dashboard-shell .dashboard-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+}
+
+/* Navigation */
+
+.dashboard-shell .floating-nav {
+    background: var(--wd-products-nav);
+    box-shadow: 0 14px 28px rgba(30, 40, 34, 0.38);
+    font-family: var(--wd-ui-font);
+}
+
+.dashboard-shell .floating-bone {
+    color: var(--wd-products-yellow);
+    transform: scale(1.07, 1.18);
+}
+
+.dashboard-shell .floating-add-symbol {
+    color: var(--wd-products-text);
+}
+
+.dashboard-shell .floating-add-symbol svg {
+    stroke-width: 3;
+}
+
+/* The design uses a plain shield; hide the icon's check mark. */
+.dashboard-shell .floating-nav .lucide-shield-check path:last-child {
+    display: none;
+}
+
+.dashboard-shell .floating-nav-link.active {
+    background: #f6ebde;
+    color: var(--wd-products-text);
+}
+
+@media (max-width: 640px) {
+    .dashboard-shell .page-container {
+        padding-top: 24px;
+    }
+
+    .dashboard-shell .page-header-title,
+    .dashboard-shell .profile-page-heading h1,
+    .dashboard-shell .wd-products-hero h1 {
+        font-size: 26px;
+        letter-spacing: -1px;
+        line-height: 31px;
+    }
+}
