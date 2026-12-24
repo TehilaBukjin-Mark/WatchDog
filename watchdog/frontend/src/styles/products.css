@@ -195,37 +195,6 @@
     cursor: pointer;
 }
 
-.toast {
-    position: fixed;
-    bottom: 20px;
-    left: 20px;
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    border-radius: 10px;
-    background: #1f2937;
-    color: #ffffff;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-}
-
-.toast--error {
-    background: #991b1b;
-}
-
-.toast--success {
-    background: #166534;
-}
-
-.toast-close {
-    background: transparent;
-    border: none;
-    color: inherit;
-    font-size: 1.2rem;
-    cursor: pointer;
-}
-
 /* WatchDog product form styling */
 
 .wd-form-inline {
