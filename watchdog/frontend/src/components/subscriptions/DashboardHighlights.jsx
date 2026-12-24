@@ -5,6 +5,9 @@ import {
     formatDate,
     getNextChargeDate,
     getNextChargeAmount,
+    getNextChargeCurrency,
+    getNextChargeTotalAmount,
+    getNextChargeFrequency,
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
 import CategoryBreakdown from './CategoryBreakdown.jsx';
@@ -54,8 +57,7 @@ export default function DashboardHighlights({
         (sub) => sub.offer?.endDate
     );
 
-    const currency =
-        nextCharge?.offer?.currency || nextCharge?.currency;
+    const currency = nextCharge ? getNextChargeCurrency(nextCharge) : undefined;
 
     return (
         <section className="dashboard-highlights">
@@ -84,8 +86,7 @@ export default function DashboardHighlights({
                                     (nextCharge.acceptedParticipantsCount || 1) - 1
                                 )} other(s)`
                                 : getFrequencyLabel(
-                                    nextCharge.offer?.frequency ||
-                                    nextCharge.frequency
+                                    getNextChargeFrequency(nextCharge)
                                 )}
                         </p>
 
@@ -100,7 +101,7 @@ export default function DashboardHighlights({
                             <p className="highlight-description">
                                 Your share of{' '}
                                 {formatCurrency(
-                                    nextCharge.totalActivePrice,
+                                    getNextChargeTotalAmount(nextCharge),
                                     currency
                                 )}
                             </p>

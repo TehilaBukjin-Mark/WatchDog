@@ -451,6 +451,131 @@ describe('Scheduler Unit Tests (Issue 4.1)', () => {
     });
 });
 
+describe('Billing reminders use the actual scheduled charge', () => {
+    const { formatSubscriptionResponse } = require('../../../src/modules/subscriptions/subscription.service');
+    const date = (day) => new Date(day + 'T00:00:00.000Z');
+    const annualPlan = (overrides = {}) => ({
+        _id: 'annual-plan',
+        ownerUserId: 'owner',
+        name: 'Annual Plan',
+        price: 1200,
+        currency: 'ILS',
+        frequency: 'yearly',
+        installmentsCount: 6,
+        originalBillingDate: date('2026-01-31'),
+        nextBillingDate: date('2027-01-31'),
+        status: 'Active',
+        participants: [],
+        ...overrides,
+    });
+
+    async function remindersFor(subscriptions, day) {
+        const dispatched = [];
+        subscriptionRepository.findSubscriptionsBillingBetween = async (start, end, options) => {
+            assert.equal(options.includeDerivedSchedules, true);
+            return subscriptions;
+        };
+        subscriptionRepository.findSubscriptionsOfferEndingBetween = async () => [];
+        productRepository.findProductsWarrantyEndingBetween = async () => [];
+        notificationService.dispatchNotification = async (notification) => {
+            dispatched.push(notification);
+            return notification;
+        };
+        const now = date(day);
+        const summary = await scheduler.processNotifications(now);
+        assert.equal(summary.billingAlerts, dispatched.length);
+        return dispatched;
+    }
+
+    function checkAmountAgainstResponse(sub, reminder, now) {
+        const next = formatSubscriptionResponse(sub, reminder.userId, date(now)).nextCharge;
+        assert.ok(next);
+        assert.ok(reminder.message.includes(`${next.currency} ${next.amount.toFixed(2)}`));
+        assert.ok(reminder.message.includes(next.date.toISOString().slice(0, 10).split('-').reverse().join('/')));
+    }
+
+    it('reminds for a clamped monthly installment, not just the annual renewal', async () => {
+        const sub = annualPlan();
+        const reminders = await remindersFor([sub], '2026-02-27');
+        assert.equal(reminders.length, 1);
+        assert.match(reminders[0].message, /28\/02\/2026.*ILS 200\.00/);
+        assert.equal(reminders[0].dedupKey, 'billing:annual-plan:owner:2026-02-27');
+        checkAmountAgainstResponse(sub, reminders[0], '2026-02-27');
+    });
+
+    it('reminds for the first installment of a new annual cycle at the installment amount', async () => {
+        const sub = annualPlan();
+        const reminders = await remindersFor([sub], '2027-01-30');
+        assert.equal(reminders.length, 1);
+        assert.match(reminders[0].message, /ILS 200\.00/);
+        assert.doesNotMatch(reminders[0].message, /1200\.00/);
+        checkAmountAgainstResponse(sub, reminders[0], '2027-01-30');
+    });
+
+    it('does not remind in months with no installments, before the anchor, or for canceled plans', async () => {
+        const sub = annualPlan();
+        assert.deepEqual(await remindersFor([sub], '2026-07-30'), []);
+        assert.deepEqual(await remindersFor([sub], '2025-12-30'), []);
+        assert.deepEqual(await remindersFor([annualPlan({ status: 'Canceled' })], '2026-02-27'), []);
+    });
+
+    it('uses the same shared installment split as the subscription response, excluding pending participants', async () => {
+        const sub = annualPlan({
+            price: 1200.01,
+            installmentsCount: 12,
+            participants: [
+                { userId: 'owner', invitationStatus: 'Accepted' },
+                { userId: 'member', invitationStatus: 'Accepted' },
+                { userId: 'pending', invitationStatus: 'Pending' },
+                { userId: null, invitationStatus: 'Pending' },
+            ],
+        });
+        const reminders = await remindersFor([sub], '2026-02-27');
+        assert.deepEqual(reminders.map((r) => r.userId).sort(), ['member', 'owner']);
+        const owner = reminders.find((r) => r.userId === 'owner');
+        const member = reminders.find((r) => r.userId === 'member');
+        assert.match(owner.message, /total ILS 100\.00, your share ILS 50\.00/);
+        assert.match(member.message, /transfer your share of ILS 50\.00/);
+        for (const reminder of reminders) {
+            checkAmountAgainstResponse(sub, reminder, '2026-02-27');
+        }
+    });
+
+    it('uses the regular price and currency when an offer ends before billing and ignores the obsolete due date', async () => {
+        const sub = annualPlan({
+            frequency: 'monthly', installmentsCount: 1, price: 30,
+            originalBillingDate: date('2026-11-10'),
+            nextBillingDate: date('2026-12-08'),
+            status: 'Introductory',
+            offer: {
+                type: 'introductoryPrice',
+                startDate: date('2026-11-10'),
+                endDate: date('2026-12-05'),
+                price: 10, currency: 'USD', frequency: 'weekly',
+            },
+        });
+        assert.deepEqual(await remindersFor([sub], '2026-12-07'), []);
+        const reminders = await remindersFor([sub], '2026-12-09');
+        assert.equal(reminders.length, 1);
+        assert.match(reminders[0].message, /ILS 30\.00/);
+        checkAmountAgainstResponse(sub, reminders[0], '2026-12-09');
+        const completed = { ...sub, status: 'Active', lastCompletedOffer: sub.offer, offer: null };
+        const afterTransition = await remindersFor([completed], '2026-12-09');
+        assert.equal(afterTransition[0].message, reminders[0].message);
+    });
+
+    it('preserves the normal persisted renewal date and respects the trial reminder stream', async () => {
+        const sub = annualPlan({
+            frequency: 'monthly', installmentsCount: 1, price: 30,
+            nextBillingDate: date('2026-03-10'),
+        });
+        const reminders = await remindersFor([sub], '2026-03-09');
+        assert.equal(reminders.length, 1);
+        checkAmountAgainstResponse(sub, reminders[0], '2026-03-09');
+        assert.deepEqual(await remindersFor([{ ...sub, status: 'Trial' }], '2026-03-09'), []);
+    });
+});
+
 describe('Free trial billing regression (Issue 5.4)', () => {
     it('anchors recurring payments to the completed free trial end date', () => {
         const subscription = {

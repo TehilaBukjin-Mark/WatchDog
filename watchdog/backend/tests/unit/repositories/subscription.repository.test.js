@@ -965,6 +965,19 @@ const schedulerQueryCases = [
         },
     },
     {
+        method: 'findSubscriptionsBillingBetween',
+        args: [schedulerStartDate, schedulerEndDate, { includeDerivedSchedules: true }],
+        filter: {
+            status: { $in: ['Active', 'Introductory'] },
+            $or: [
+                { nextBillingDate: { $gte: schedulerStartDate, $lte: schedulerEndDate } },
+                { frequency: 'yearly', installmentsCount: { $gt: 1 }, originalBillingDate: { $lte: schedulerEndDate } },
+                { 'offer.type': 'introductoryPrice', originalBillingDate: { $lte: schedulerEndDate } },
+                { offer: null, 'lastCompletedOffer.type': 'introductoryPrice', originalBillingDate: { $lte: schedulerEndDate } },
+            ],
+        },
+    },
+    {
         method: 'findSubscriptionsDueForRollover',
         args: [schedulerEndDate],
         filter: {

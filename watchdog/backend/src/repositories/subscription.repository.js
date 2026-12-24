@@ -391,13 +391,28 @@ const rolloverSubscriptionCycle = async (
     );
 };
 
-const findSubscriptionsBillingBetween = async (startDate, endDate) => {
+const findSubscriptionsBillingBetween = async (
+    startDate,
+    endDate,
+    { includeDerivedSchedules = false } = {}
+) => {
+    const nextBillingDate = { $gte: startDate, $lte: endDate };
+    const status = { $in: ['Active', 'Introductory'] };
+
+    if (!includeDerivedSchedules) {
+        return Subscription.find({ status, nextBillingDate });
+    }
+
+    // The scheduler verifies actual charge dates after this candidate query.
+    // A yearly installment or a changed offer may not match nextBillingDate.
     return Subscription.find({
-        status: { $in: ['Active', 'Introductory'] },
-        nextBillingDate: {
-            $gte: startDate,
-            $lte: endDate,
-        },
+        status,
+        $or: [
+            { nextBillingDate },
+            { frequency: 'yearly', installmentsCount: { $gt: 1 }, originalBillingDate: { $lte: endDate } },
+            { 'offer.type': 'introductoryPrice', originalBillingDate: { $lte: endDate } },
+            { offer: null, 'lastCompletedOffer.type': 'introductoryPrice', originalBillingDate: { $lte: endDate } },
+        ],
     });
 };
 
