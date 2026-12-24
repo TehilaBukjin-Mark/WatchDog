@@ -612,31 +612,7 @@ test.describe('WatchDog UI regression', () => {
 
             await expect(memberRow).toHaveCount(1);
 
-            await memberPage.goto('/notifications');
-
-            const invitation = memberPage
-                .locator('.wd-notification-card')
-                .filter({ hasText: 'Shared Plan' })
-                .filter({
-                    has: memberPage.getByRole('button', {
-                        name: 'View Subscription',
-                        exact: true
-                    })
-                });
-
-            await expect(invitation).toHaveCount(1);
-
-            await invitation.getByRole('button', {
-                name: 'View Subscription',
-                exact: true
-            }).click();
-
-            let memberDialog = memberPage.getByRole('dialog', {
-                name: 'Shared Plan',
-                exact: true
-            });
-
-            await expect(memberDialog).toBeVisible();
+            const memberDialog = await openTestInvitation(memberPage, 'Shared Plan');
 
             await memberDialog.getByRole('button', {
                 name: 'Accept Invitation'
@@ -804,10 +780,27 @@ async function openTestInvitation(page, name) {
         exact: true
     }).click();
 
+    await expect(page).toHaveURL(/\/subscriptions(?:[?#]|$)/);
+
+    const target = page.getByRole('region', {
+        name: 'Pending subscription invitation',
+        exact: true
+    });
+
     const dialog = page.getByRole('dialog', {
         name,
         exact: true
     });
+
+    await expect(target).toBeVisible();
+    await expect(target.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(target).toHaveClass(/dashboard-invitation-highlight/);
+    await expect(dialog).toHaveCount(0);
+
+    await target.getByRole('button', {
+        name: 'Review invitation',
+        exact: true
+    }).click();
 
     await expect(dialog).toBeVisible();
 
