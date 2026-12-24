@@ -207,6 +207,70 @@ describe('Scheduler notification windows and content (Issue 6.7)', () => {
             ]);
         });
 
+        it('finds annual installments outside the renewal date and does not remind after the last installment', async () => {
+            const sub = await createSubscription({
+                name: 'Installment Plan',
+                price: 1200,
+                frequency: 'yearly',
+                installmentsCount: 6,
+                originalBillingDate: new Date('2026-01-31T00:00:00Z'),
+                nextBillingDate: new Date('2027-01-31T00:00:00Z'),
+            });
+            const first = await scheduler.processNotifications(new Date('2026-02-27T08:00:00Z'));
+            const repeated = await scheduler.processNotifications(new Date('2026-02-27T20:00:00Z'));
+            assert.equal(first.billingAlerts, 1);
+            assert.equal(repeated.billingAlerts, 0);
+            const reminder = await Notification.findOne({ type: 'SubscriptionBilling' }).lean();
+            assert.equal(reminder.dedupKey, `billing:${sub._id}:${owner._id}:2026-02-27`);
+            assert.match(reminder.message, /28\/02\/2026.*ILS 200\.00/);
+            const noPayment = await scheduler.processNotifications(new Date('2026-07-30T08:00:00Z'));
+            assert.equal(noPayment.billingAlerts, 0);
+            const renewed = await scheduler.processNotifications(new Date('2027-01-30T08:00:00Z'));
+            assert.equal(renewed.billingAlerts, 1);
+            const renewalReminder = await Notification.findOne({
+                dedupKey: `billing:${sub._id}:${owner._id}:2027-01-30`,
+            }).lean();
+            assert.match(renewalReminder.message, /ILS 200\.00/);
+        });
+
+        it('notifies only accepted users of their share of a shared annual installment', async () => {
+            const sub = await createSubscription({
+                price: 1200,
+                frequency: 'yearly',
+                installmentsCount: 12,
+                originalBillingDate: new Date('2026-01-11T00:00:00Z'),
+                nextBillingDate: new Date('2027-01-11T00:00:00Z'),
+                participants: sharedParticipants(),
+            });
+            const result = await scheduler.processNotifications(new Date('2026-03-10T08:00:00Z'));
+            assert.equal(result.billingAlerts, 2);
+            const reminders = await Notification.find({ relatedEntityId: sub._id, type: 'SubscriptionBilling' }).lean();
+            assert.deepEqual(reminders.map((r) => String(r.userId)).sort(), [String(owner._id), String(accepted._id)].sort());
+            assert.match(reminders.find((r) => String(r.userId) === String(owner._id)).message,
+                /total ILS 100\.00, your share ILS 50\.00/);
+            assert.match(reminders.find((r) => String(r.userId) === String(accepted._id)).message,
+                /transfer your share of ILS 50\.00/);
+        });
+
+        it('finds upcoming regular charges after a completed offer even if its cached date is stale', async () => {
+            const sub = await createSubscription({
+                name: 'Former Weekly Offer',
+                price: 90,
+                currency: 'ILS',
+                nextBillingDate: new Date('2026-03-08T00:00:00Z'),
+                lastCompletedOffer: {
+                    type: 'introductoryPrice',
+                    startDate: new Date('2026-01-11T00:00:00Z'),
+                    endDate: new Date('2026-03-05T00:00:00Z'),
+                    price: 7, currency: 'USD', frequency: 'weekly',
+                },
+            });
+            assert.equal((await scheduler.processNotifications(new Date('2026-03-07T08:00:00Z'))).billingAlerts, 0);
+            assert.equal((await scheduler.processNotifications(new Date('2026-03-10T08:00:00Z'))).billingAlerts, 1);
+            const reminder = await Notification.findOne({ relatedEntityId: sub._id, type: 'SubscriptionBilling' }).lean();
+            assert.match(reminder.message, /11\/03\/2026.*ILS 90\.00/);
+        });
+
         it(
             'tells the owner the total and personal share and asks accepted participants to transfer their share',
             async () => {

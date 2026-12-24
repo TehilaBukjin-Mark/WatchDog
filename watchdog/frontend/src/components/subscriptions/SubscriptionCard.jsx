@@ -5,6 +5,7 @@ import BrandLogo from './BrandLogo.jsx';
 import {
     formatCurrency,
     formatDate,
+    getNextChargeDate,
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
 
@@ -119,7 +120,7 @@ export default function SubscriptionCard({
                             {nextInstallmentDate ? 'Next installment' : 'Next billing'}:
                             {' '}
                             <strong>
-                                {formatDate(nextInstallmentDate || nextBillingDate)}
+                                {formatDate(getNextChargeDate(subscription))}
                             </strong>
                         </span>
                     )}

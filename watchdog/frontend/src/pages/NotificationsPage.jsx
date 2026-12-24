@@ -6,17 +6,17 @@ import {
     Trash2,
     CreditCard,
     ShieldAlert,
-    Mail,
     AlertTriangle,
     RefreshCw,
-    ArrowLeft,
     CheckCheck,
     CheckCircle2,
 } from 'lucide-react';
 import PageHeader from '../components/common/PageHeader';
+import detectiveDog from '../assets/watchdog/detective-dog.png';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
-import StatusBadge from '../components/common/StatusBadge';
+import NotificationCard from '../components/notifications/NotificationCard';
+import NotificationGroup from '../components/notifications/NotificationGroup';
 import Toast from '../components/common/Toast';
 import ConfirmationModal from '../components/common/ConfirmationModal.jsx';
 import {
@@ -27,10 +27,8 @@ import {
     deleteNotification,
     deleteAllNotifications,
 } from '../api/notifications.api';
-import { formatRelativeNotificationTime } from '../utils/products.utils';
 import {
     countUnreadNotifications,
-    getNotificationCardStateClass,
     getNotificationNavigation,
 } from '../utils/notifications.utils.js';
 
@@ -361,7 +359,9 @@ export default function NotificationsPage() {
             <div className="wd-notifications-page">
                 <PageHeader
                     title="Notifications"
-                    subtitle="Stay updated on subscription renewals, trial endings, and warranty expirations."
+                    subtitle={`${notifications.length} ${notifications.length === 1 ? "notification" : "notifications"}`}
+                    illustration={detectiveDog}
+                    className="wd-notifications-hero"
                     actions={
                         <div className="wd-notification-header-actions">
                             <Button
@@ -470,109 +470,56 @@ export default function NotificationsPage() {
                         </Button>
                     </Card>
                 ) : (
-                    <div className="wd-notification-list">
-                        {visibleNotifications.map((notification) => {
-                            const meta = getNotificationMeta(notification);
-                            const IconComponent = meta.icon;
-                            const notificationId = getNotificationId(notification);
+                    <div className={`wd-notification-groups ${filter !== 'ALL' ? 'wd-notification-groups--single' : ''}`}>
+                        {[
+                            {
+                                category: 'Subscription',
+                                title: 'Subscriptions & Billing',
+                                icon: CreditCard,
+                            },
+                            {
+                                category: 'Product',
+                                title: 'Products & Warranties',
+                                icon: ShieldAlert,
+                            },
+                        ]
+                            .filter((group) => filter === 'ALL' || filter === group.category)
+                            .map((group) => {
+                                const items = visibleNotifications.filter(
+                                    (item) => getNotificationMeta(item).category === group.category
+                                );
 
-                            return (
-                                <Card
-                                    key={notificationId}
-                                    className={`wd-notification-card ${getNotificationCardStateClass(notification)}`}
-                                    onClick={() => {
-                                        if (!notification.isRead) void changeReadState(notification, true);
-                                    }}
-                                >
-                                    <div className="wd-notification-main">
-                                        <div
-                                            className={`wd-notification-icon ${meta.iconBg}`}
-                                        >
-                                            <IconComponent className="h-5 w-5" />
-                                        </div>
+                                return (
+                                    <NotificationGroup
+                                        key={group.category}
+                                        title={group.title}
+                                        icon={group.icon}
+                                        count={items.length}
+                                    >
+                                        {items.map((notification) => {
+                                            const notificationId = getNotificationId(notification);
 
-                                        <div className="wd-notification-info">
-                                            <div className="wd-notification-title">
-                                                <h3 className="text-sm font-bold text-slate-900">
-                                                    {notification.title}
-                                                </h3>
-                                                <StatusBadge variant={meta.badgeVariant}>
-                                                    {meta.badgeLabel}
-                                                </StatusBadge>
-                                                {notification.emailSent && (
-                                                    <span
-                                                        className="wd-notification-email"
-                                                        title="This notification was also sent to your email"
-                                                    >
-                                                        <Mail className="h-3 w-3 text-slate-500" />
-                                                        Sent by Email
-                                                    </span>
-                                                )}
-                                            </div>
-
-                                            <p className="wd-notification-message">
-                                                {notification.message}
-                                            </p>
-
-                                            <p className="wd-notification-time">
-                                                {formatRelativeNotificationTime(notification.createdAt)}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="wd-notification-actions">
-                                        {notification.canNavigate === true && (
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                size="sm"
-                                                onClick={(event) => {
-                                                    event.stopPropagation();
-                                                    handleNavigateToEntity(notification);
-                                                }}
-                                            >
-                                                <span>
-                                                    {meta.category === 'Product'
-                                                        ? 'View Product'
-                                                        : notification.relatedEntityId ? 'View Subscription' : 'View Subscriptions'}
-                                                </span>
-                                                <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
-                                            </Button>
-                                        )}
-
-                                        {notification.isRead === true && (
-                                            <button
-                                                type="button"
-                                                className="wd-notification-unread"
-                                                title="Mark as unread"
-                                                aria-label="Mark as unread"
-                                                disabled={isMutating || confirmClearAll || readRequestsRef.current.has(notificationId)}
-                                                onClick={(event) => {
-                                                    event.stopPropagation();
-                                                    void changeReadState(notification, false);
-                                                }}
-                                            >
-                                                <Mail aria-hidden="true" />
-                                            </button>
-                                        )}
-
-                                        <button
-                                            type="button"
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-                                                handleDeleteOne(notificationId);
-                                            }}
-                                            disabled={isMutating || confirmClearAll}
-                                            className="wd-notification-delete"
-                                            title="Delete Notification"
-                                            aria-label={`Delete Notification: ${notification.title}`}
-                                        >
-                                            <Trash2 className="h-4 w-4" />
-                                        </button>
-                                    </div>
-                                </Card>
-                            );
-                        })}
+                                            return (
+                                                <NotificationCard
+                                                    key={notificationId}
+                                                    notification={notification}
+                                                    meta={getNotificationMeta(notification)}
+                                                    onRead={() => void changeReadState(notification, true)}
+                                                    onUnread={() => void changeReadState(notification, false)}
+                                                    onNavigate={() => handleNavigateToEntity(notification)}
+                                                    onDelete={() => handleDeleteOne(notificationId)}
+                                                    actionsDisabled={isMutating || confirmClearAll}
+                                                    unreadDisabled={
+                                                        isMutating ||
+                                                        confirmClearAll ||
+                                                        readRequestsRef.current.has(notificationId)
+                                                    }
+                                                />
+                                            );
+                                        })}
+                                    </NotificationGroup>
+                                );
+                            })}
                     </div>
                 )}
             </div>
