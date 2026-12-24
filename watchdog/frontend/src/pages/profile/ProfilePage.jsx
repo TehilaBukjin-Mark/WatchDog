@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import useLogoutRedirect from '../../hooks/useLogoutRedirect.js';
 import Button from '../../components/common/Button.jsx';
 import Card from '../../components/common/Card.jsx';
 import CardHeading from '../../components/common/CardHeading.jsx';
@@ -24,8 +24,8 @@ import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
 import '../../styles/profile.css';
 
 export default function ProfilePage() {
-    const { user, logout, updateUserState } = useAuth();
-    const navigate = useNavigate();
+    const { user, updateUserState } = useAuth();
+
 
     // Modal state
 
@@ -256,10 +256,7 @@ export default function ProfilePage() {
 
     // Logout
 
-    const handleLogout = () => {
-        logout();
-        navigate('/login', { replace: true });
-    };
+    const handleLogout = useLogoutRedirect();
 
     // Modal handlers
 
