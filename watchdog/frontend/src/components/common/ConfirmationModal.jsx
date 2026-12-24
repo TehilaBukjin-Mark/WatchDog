@@ -1,6 +1,9 @@
 import React from 'react';
 import Modal from './Modal.jsx';
 import Button from './Button.jsx';
+import DogFace from './DogFace.jsx';
+import { FormDialogTitle } from './FormDialog.jsx';
+import '../../styles/confirm-dialog.css';
 
 export default function ConfirmationModal({
     isOpen,
@@ -20,15 +23,25 @@ export default function ConfirmationModal({
         }
     };
 
+    const [firstWord, ...otherWords] = title.split(' ');
+
     return (
-        <Modal size="sm"
+        <Modal
+            size="sm"
+            className="form-dialog confirm-dialog"
+            header={(
+                <div className="confirm-dialog-heading">
+                    <DogFace tone={confirmVariant === 'danger' ? 'danger' : 'success'} />
+                    <FormDialogTitle action={firstWord} subject={otherWords.join(' ')} />
+                </div>
+            )}
             isOpen={isOpen}
             onClose={handleClose}
             title={title}
         >
-            {children}
+            <div className="confirm-dialog-text">{children}</div>
 
-            <div className="confirmation-actions">
+            <div className="form-dialog-actions">
                 <Button
                     variant="secondary"
                     disabled={isPending}
