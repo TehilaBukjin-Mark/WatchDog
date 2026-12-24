@@ -305,7 +305,6 @@ export default function SubscriptionFormModal({
                 <BrandAutocomplete
                     id="sub-name"
                     label="Service"
-                    placeholder="e.g. Netflix"
                     value={name}
                     icon={icon}
                     category={category}
@@ -333,7 +332,6 @@ export default function SubscriptionFormModal({
                         id="sub-price"
                         type="text"
                         inputMode="decimal"
-                        placeholder="0.00"
                         value={price}
                         onChange={(e) => isValidPriceInput(e.target.value) && setPrice(e.target.value)}
                         disabled={isSubmitting}
@@ -380,7 +378,6 @@ export default function SubscriptionFormModal({
                             ref={participantsRef}
                             id="sub-participants"
                             type="text"
-                            placeholder="friend@email.com"
                             value={participantEmailsInput}
                             onChange={(e) => setParticipantEmailsInput(e.target.value)}
                             disabled={isSubmitting}
@@ -467,7 +464,6 @@ export default function SubscriptionFormModal({
                                     type="number"
                                     min="1"
                                     step="1"
-                                    placeholder="e.g. 30"
                                     value={offerDurationDays}
                                     onChange={(e) => setOfferDurationDays(e.target.value)}
                                     disabled={isSubmitting}
@@ -495,7 +491,6 @@ export default function SubscriptionFormModal({
                                     id="sub-offer-price"
                                     type="text"
                                     inputMode="decimal"
-                                    placeholder="0.00"
                                     value={offerPrice}
                                     onChange={(e) => isValidPriceInput(e.target.value) && setOfferPrice(e.target.value)}
                                     disabled={isSubmitting}

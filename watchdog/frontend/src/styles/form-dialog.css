@@ -142,13 +142,6 @@
     field-sizing: content;
 }
 
-.dialog-field-box input::placeholder,
-.dialog-field-box textarea::placeholder {
-    color: #969b94;
-    font-weight: 400;
-    opacity: 1;
-}
-
 .dialog-field-box select {
     appearance: none;
     padding-right: 22px;
@@ -175,6 +168,7 @@
     flex: none;
     margin-right: 4px;
     color: var(--wd-products-forest);
+    font-family: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
     font-weight: 700;
 }
 
@@ -414,6 +408,14 @@
     color: #969b94;
 }
 
+.form-dialog-upload-note {
+    display: block;
+    margin-top: 6px;
+    color: var(--dialog-label);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
 .form-dialog-files {
     margin: -8px 0 0;
     padding: 0;
@@ -561,10 +563,6 @@
     .dialog-field-box textarea,
     .dialog-field-box > select:not(.dialog-inline-select) {
         font-size: 16px;
-    }
-
-    .dialog-field-box input:not(:focus)::placeholder {
-        font-size: 14px;
     }
 
     .dialog-choices-options {
