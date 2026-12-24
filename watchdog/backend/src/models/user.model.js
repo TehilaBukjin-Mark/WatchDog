@@ -17,8 +17,17 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: {
       type: String,
-      required: true,
+      required: function () {
+        return !this.googleId;
+      },
       select: false,
+    },
+
+    googleId: {
+      type: String,
+      trim: true,
+      minlength: 1,
+      immutable: true,
     },
     emailNotificationsEnabled: {
       type: Boolean,
@@ -59,6 +68,7 @@ const userSchema = new mongoose.Schema(
       transform(_doc, ret) {
         // strip sensitive auth and verification fields from json output
         delete ret.passwordHash;
+        delete ret.googleId;
         delete ret.resetPasswordToken;
         delete ret.resetPasswordExpires;
         delete ret.emailVerificationToken;
@@ -70,6 +80,10 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ email: 1 }, { unique: true });
+userSchema.index(
+  { googleId: 1 },
+  { unique: true, sparse: true }
+);
 userSchema.index({ resetPasswordToken: 1 }, { sparse: true });
 userSchema.index({ emailVerificationToken: 1 }, { sparse: true });
 

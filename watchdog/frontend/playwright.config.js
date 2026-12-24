@@ -6,6 +6,7 @@ const dbName = process.env.WATCHDOG_E2E_RUN_DB ??=
 
 export default defineConfig({
     testDir: './tests/e2e',
+    testIgnore: '**/google-auth.spec.js',
     globalTeardown: './tests/e2e/cleanup.js',
     fullyParallel: false,
     workers: 1,
@@ -54,17 +55,19 @@ export default defineConfig({
                 SMTP_HOST: '',
                 SMTP_USER: '',
                 SMTP_PASS: '',
-                EMAIL_PROVIDER: 'nodemailer'
+                EMAIL_PROVIDER: 'nodemailer',
+                GOOGLE_CLIENT_ID: ''
             }
         },
         {
-            command: 'npm run dev -- --port 5174 --strictPort',
+            command: 'node ./node_modules/vite/bin/vite.js --port 5174 --strictPort',
             url: 'http://localhost:5174',
             reuseExistingServer: false,
             timeout: 60000,
             env: {
                 VITE_API_BASE_URL: 'http://localhost:5002/api/v1',
                 VITE_USE_MOCK_API: 'false',
+                VITE_GOOGLE_CLIENT_ID: '',
                 VITE_BRANDFETCH_CLIENT_ID: 'test-client-id'
             }
         }

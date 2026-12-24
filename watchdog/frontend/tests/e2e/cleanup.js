@@ -1,4 +1,4 @@
-﻿import { createRequire } from 'node:module';
+import { createRequire } from 'node:module';
 
 const require = createRequire(
     new URL('../../../backend/package.json', import.meta.url)
@@ -9,7 +9,7 @@ const mongoose = require('mongoose');
 export default async function cleanup() {
     const dbName = process.env.WATCHDOG_E2E_RUN_DB;
 
-    if (!/^watchdog_e2e_[0-9a-f]{32}$/.test(dbName || '')) {
+    if (!/^watchdog_e2e_(?:google_)?[0-9a-f]{32}$/.test(dbName || '')) {
         throw new Error('Unsafe test database name. Cleanup refused.');
     }
 
