@@ -1855,6 +1855,7 @@ const mockClient = {
             const current = getEffectiveMockUser();
             const updated = {
                 ...current,
+                avatarId: body.avatarId ?? current.avatarId ?? 'original',
                 ...(body.name !== undefined ? { name: body.name.trim() } : {}),
                 ...(body.emailNotificationsEnabled !== undefined
                     ? { emailNotificationsEnabled: Boolean(body.emailNotificationsEnabled) }

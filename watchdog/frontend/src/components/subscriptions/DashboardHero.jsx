@@ -1,9 +1,10 @@
 
 import React from 'react';
 import { formatCurrency } from '../../utils/subscriptions.utils.js';
-import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
+import useAvatarImage from '../../hooks/useAvatarImage.js';
 
 export default function DashboardHero({ summary }) {
+    const greenCapDog = useAvatarImage();
     const total = summary?.totalExpectedILS;
 
     return (

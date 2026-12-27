@@ -13,10 +13,11 @@ const userController = {
   }),
 
   updateMe: asyncHandler(async (req, res) => {
-    const { name, emailNotificationsEnabled } = req.body;
+    const { name, emailNotificationsEnabled, avatarId } = req.body;
     const updatedUser = await userService.updateMe(req.user._id, {
       name,
       emailNotificationsEnabled,
+      avatarId,
     });
 
     return res.status(200).json({

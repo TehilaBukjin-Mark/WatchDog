@@ -724,3 +724,69 @@
         padding: 26px 22px 22px;
     }
 }
+
+/* Avatar picker */
+.avatar-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.avatar-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+    border: 2px solid var(--wd-ui-border);
+    border-radius: var(--wd-radius-input);
+    background: var(--wd-ui-surface);
+    color: var(--wd-ui-primary);
+    cursor: pointer;
+}
+
+.avatar-option.selected,
+.avatar-option:hover {
+    border-color: var(--wd-ui-primary);
+}
+
+.avatar-option.selected {
+    background: #e8efe9;
+}
+
+.avatar-change-button {
+    background: none;
+    border: 0;
+    color: var(--wd-ui-primary);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.avatar-save-button {
+    width: 100%;
+    padding: 12px;
+    border: 0;
+    border-radius: var(--wd-radius-pill);
+    background: var(--wd-ui-primary);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.avatar-save-button:hover {
+    background: var(--wd-ui-primary-hover);
+}
+
+.avatar-save-button:disabled,
+.avatar-option:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.avatar-option:focus-visible,
+.avatar-change-button:focus-visible,
+.avatar-save-button:focus-visible {
+    outline: 2px solid var(--wd-ui-primary);
+    outline-offset: 3px;
+}

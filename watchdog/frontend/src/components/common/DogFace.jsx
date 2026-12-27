@@ -1,10 +1,11 @@
 import React from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
-import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
+import useAvatarImage from '../../hooks/useAvatarImage.js';
 import '../../styles/dog-face.css';
 
 // The WatchDog dog in a circle, with a small mark for what it came to say.
 export default function DogFace({ tone = 'success' }) {
+    const greenCapDog = useAvatarImage();
     const StatusIcon = tone === 'danger' ? AlertTriangle : Check;
 
     return (

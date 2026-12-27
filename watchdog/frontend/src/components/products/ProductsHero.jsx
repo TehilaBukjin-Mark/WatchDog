@@ -1,6 +1,7 @@
-import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
+import useAvatarImage from '../../hooks/useAvatarImage.js';
 
 export default function ProductsHero({ summary }) {
+    const greenCapDog = useAvatarImage();
     return (
         <header className="wd-products-hero">
             <div>

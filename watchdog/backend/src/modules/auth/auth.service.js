@@ -1,3 +1,4 @@
+const { DEFAULT_AVATAR_ID } = require('../../constants/avatars.constants.js');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -16,6 +17,7 @@ const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // One hour
 const sanitizeUser = (user) => ({
   _id: user._id,
   name: user.name,
+  avatarId: user.avatarId ?? DEFAULT_AVATAR_ID,
   email: user.email,
   emailNotificationsEnabled: user.emailNotificationsEnabled,
   pendingEmail: user.pendingEmail ?? null,
