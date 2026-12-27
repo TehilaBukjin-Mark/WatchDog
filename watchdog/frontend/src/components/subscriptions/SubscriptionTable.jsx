@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { CreditCard as EmptySubscriptionIcon } from 'lucide-react';
 import PageEmptyState from '../common/PageEmptyState.jsx';
 import React from 'react';
@@ -15,14 +16,20 @@ import SubscriptionFilters from './SubscriptionFilters.jsx';
 import SubscriptionActionsMenu from './SubscriptionActionsMenu.jsx';
 
 
-const STATUS_LABELS = { Trial: 'Free trial', Introductory: 'Intro price', Canceled: 'Cancelled' };
+const STATUS_KEYS = {
+    Trial: 'subscriptions.freeTrial',
+    Introductory: 'subscriptions.introPrice',
+    Canceled: 'subscriptions.cancelledLabel'
+};
 
-function getServiceNote(sub) {
-    if (!sub.isShared) return sub.category;
-
+function getServiceNote(sub, t) {
+    const category = t(`categories.${sub.category || 'Other'}`, { defaultValue: sub.category || 'Other' });
+    if (!sub.isShared) return category;
     const others = Math.max(0, (sub.acceptedParticipantsCount || 1) - 1);
-    if (others === 0) return `${sub.category} · shared`;
-    return `${sub.category} · shared with ${others} ${others === 1 ? 'other' : 'others'}`;
+    const shared = others === 0
+        ? t('subscriptions.sharedLabel')
+        : t('subscriptions.sharedWithOthers', { count: others });
+    return `${category} · ${shared}`;
 }
 
 export default function SubscriptionTable({
@@ -47,18 +54,17 @@ export default function SubscriptionTable({
     highlightedSubscriptionId,
     isMutating
 }) {
+    const { t } = useTranslation();
 
     return (
         <section className={`dashboard-table-card${allSubscriptions.length === 0 ? " dashboard-table-card--empty" : ""}`}>
             <div className="dashboard-table-heading">
-                <h2>All subscriptions</h2>
+                <h2>{t("subscriptions.allSubscriptions")}</h2>
 
                 <p>
-                    {allSubscriptions.length} subscriptions
+                    {t("subscriptions.count", { count: allSubscriptions.length })}
                     {' · '}
-                    {allSubscriptions.filter(
-                        sub => sub.status === 'Active'
-                    ).length} active
+                    {t("subscriptions.activeCount", { count: allSubscriptions.filter(sub => sub.status === "Active").length })}
                 </p>
             </div>
 
@@ -79,11 +85,11 @@ export default function SubscriptionTable({
                 <table className="dashboard-table">
                     <thead>
                         <tr>
-                            <th>Subscription</th>
-                            <th>Status</th>
-                            <th>Next charge</th>
-                            <th>Expected this month</th>
-                            <th aria-label="Actions" />
+                            <th>{t("subscriptions.subscription")}</th>
+                            <th>{t("subscriptions.status")}</th>
+                            <th>{t("dashboard.nextCharge")}</th>
+                            <th>{t("dashboard.expectedThisMonth")}</th>
+                            <th aria-label={t("subscriptions.actions")} />
                         </tr>
                     </thead>
 
@@ -94,22 +100,22 @@ export default function SubscriptionTable({
                                 {allSubscriptions.length === 0 ? (
                                     <PageEmptyState
                                         icon={EmptySubscriptionIcon}
-                                        title="No subscriptions yet"
+                                        title={t("subscriptions.noSubscriptions")}
                                         action={{
-                                            label: 'Add your first subscription',
+                                            label: t('subscriptions.addFirst'),
                                             disabled: isMutating,
                                             onClick: onAdd,
                                         }}
                                     />
                                 ) : (
                                     <>
-                                        <h3>No matching subscriptions</h3>
+                                        <h3>{t("subscriptions.noMatchingSubscriptions")}</h3>
                                         <button
                                             type="button"
                                             className="dashboard-filter-tab"
                                             onClick={onResetFilters}
                                         >
-                                            Reset filters
+                                            {t("subscriptions.resetFilters")}
                                         </button>
                                     </>
                                 )}
@@ -155,8 +161,8 @@ export default function SubscriptionTable({
                                             </span>
 
                                             <span className="dashboard-service-text">
-                                                <strong>{sub.name}</strong>
-                                                <small>{getServiceNote(sub)}</small>
+                                                <strong dir="auto">{sub.name}</strong>
+                                                <small>{getServiceNote(sub, t)}</small>
                                             </span>
                                         </button>
                                     </td>
@@ -167,7 +173,7 @@ export default function SubscriptionTable({
                                                 `dashboard-status status-${sub.status.toLowerCase()}`
                                             }
                                         >
-                                            {STATUS_LABELS[sub.status] || sub.status}
+                                            {t(STATUS_KEYS[sub.status] || `statuses.${sub.status}`, { defaultValue: sub.status })}
                                         </span>
                                     </td>
 
@@ -179,13 +185,10 @@ export default function SubscriptionTable({
                                         )}
 
                                         <small className="dashboard-cell-note">
-                                            {getFrequencyLabel(
-                                                sub.offer?.frequency ||
-                                                sub.frequency
-                                            )}
+                                            {t(`frequencies.${sub.offer?.frequency || sub.frequency}`, { defaultValue: getFrequencyLabel(sub.offer?.frequency || sub.frequency) })}
                                             {sub.frequency === 'yearly' &&
                                                 sub.installmentsCount > 1 &&
-                                                ` · ${sub.installmentsCount} installments`}
+                                                (" · " + t("subscriptions.installments", { count: sub.installmentsCount }))}
                                         </small>
                                     </td>
 
@@ -206,7 +209,7 @@ export default function SubscriptionTable({
                                                     disabled={isMutating}
                                                     onClick={() => onViewDetails(sub)}
                                                 >
-                                                    View details
+                                                    {t("subscriptions.viewDetails")}
                                                 </button>
 
                                                 {sub.isOwner && !canceled && (
@@ -216,7 +219,7 @@ export default function SubscriptionTable({
                                                             disabled={isMutating}
                                                             onClick={() => onEdit(sub)}
                                                         >
-                                                            Edit
+                                                            {t("common.edit")}
                                                         </button>
 
                                                         <button
@@ -224,7 +227,7 @@ export default function SubscriptionTable({
                                                             disabled={isMutating}
                                                             onClick={() => onRequestCancel(sub)}
                                                         >
-                                                            Cancel subscription
+                                                            {t("subscriptions.cancelSubscription")}
                                                         </button>
                                                     </>
                                                 )}
@@ -236,7 +239,7 @@ export default function SubscriptionTable({
                                                         className="dashboard-delete"
                                                         onClick={() => onRequestLeave(sub)}
                                                     >
-                                                        Leave &amp; Delete
+                                                        {t("subscriptions.leaveAndDelete")}
                                                     </button>
                                                 )}
 
@@ -247,7 +250,7 @@ export default function SubscriptionTable({
                                                         disabled={isMutating}
                                                         onClick={() => onRequestDelete(sub)}
                                                     >
-                                                        Delete
+                                                        {t("common.delete")}
                                                     </button>
                                                 )}
                                             </SubscriptionActionsMenu>
@@ -260,7 +263,7 @@ export default function SubscriptionTable({
             </div>
 
             <footer className="dashboard-table-footer">
-                <span>Expected this month</span>
+                <span>{t("dashboard.expectedThisMonth")}</span>
                 <strong>
                     {formatCurrency(summary?.totalExpectedILS, 'ILS')}
                 </strong>

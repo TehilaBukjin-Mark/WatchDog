@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
     TIMELINE_DAYS,
@@ -12,17 +13,21 @@ import useAvatarImage from '../../hooks/useAvatarImage.js';
 const FIRST_WALK_DELAY = 900;
 const FIRST_WALK_STAY = 3600;
 
-const getPosition = (day) => `${(day / TIMELINE_DAYS) * 100}%`;
+const getPosition = (day, isRTL) => `${((isRTL ? TIMELINE_DAYS - day : day) / TIMELINE_DAYS) * 100}%`;
 
-function getStopLabel({ day, date, events }) {
-    const name = day === 0 ? `Today, ${formatShortDate(date)}` : formatShortDate(date);
-    if (events.length === 0) return `${name}: nothing due`;
+function getStopLabel({ day, date, events }, t, language) {
+    const formattedDate = formatShortDate(date, language);
+    const name = day === 0 ? t('timeline.todayDate', { date: formattedDate }) : formattedDate;
+    if (events.length === 0) return t('timeline.emptyStop', { date: name });
     return `${name}: ${events.map((event) => event.label).join(', ')}`;
 }
 
 export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) {
     const greenCapDog = useAvatarImage();
-    const stops = useMemo(() => buildTimeline(subscriptions), [subscriptions]);
+    const { t, i18n } = useTranslation();
+    const language = i18n.resolvedLanguage;
+    const isRTL = language === 'he';
+    const stops = useMemo(() => buildTimeline(subscriptions, new Date(), language), [subscriptions, language]);
     const firstStopDay = stops.find((stop) => stop.day > 0)?.day;
 
     // The details of one day are open at a time; today is the default.
@@ -78,26 +83,26 @@ export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) 
     return (
         <section className="coming-up" aria-labelledby="coming-up-title">
             <div className="coming-up-heading">
-                <h2 id="coming-up-title">Coming up</h2>
-                <p>Next 3 weeks</p>
+                <h2 id="coming-up-title">{t('timeline.title')}</h2>
+                <p>{t('timeline.subtitle')}</p>
 
                 {stops.length > 1 && (
                     <div className="coming-up-steps">
                         <button
                             type="button"
-                            aria-label="Previous date"
+                            aria-label={t('timeline.previousDate')}
                             disabled={selectedIndex === 0}
                             onClick={() => select(stops[selectedIndex - 1].day)}
                         >
-                            <ChevronLeft size={18} />
+                            {isRTL ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
                         </button>
                         <button
                             type="button"
-                            aria-label="Next date"
+                            aria-label={t('timeline.nextDate')}
                             disabled={selectedIndex === stops.length - 1}
                             onClick={() => select(stops[selectedIndex + 1].day)}
                         >
-                            <ChevronRight size={18} />
+                            {isRTL ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
                         </button>
                     </div>
                 )}
@@ -111,7 +116,7 @@ export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) 
                         dog.facesBack ? 'faces-back' : ''
                     ].filter(Boolean).join(' ')}
                     style={{
-                        '--dog-position': getPosition(dog.day),
+                        '--dog-position': getPosition(dog.day, isRTL),
                         transitionDuration: `${dog.seconds}s`
                     }}
                     onTransitionEnd={(event) => {
@@ -132,9 +137,9 @@ export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) 
                         key={stop.day}
                         type="button"
                         className={`coming-up-marker ${stop.events.length === 0 ? 'is-empty' : ''}`.trim()}
-                        style={{ left: getPosition(stop.day) }}
-                        title={formatShortDate(stop.date)}
-                        aria-label={getStopLabel(stop)}
+                        style={{ left: getPosition(stop.day, isRTL) }}
+                        title={formatShortDate(stop.date, language)}
+                        aria-label={getStopLabel(stop, t, language)}
                         aria-pressed={stop === selected}
                         onClick={() => select(stop === selected ? 0 : stop.day)}
                     />
@@ -144,19 +149,19 @@ export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) 
             <div
                 key={selected.day}
                 className="coming-up-details"
-                style={{ '--details-position': getPosition(selected.day) }}
+                style={{ '--details-position': getPosition(selected.day, false) }}
                 aria-live="polite"
             >
                 <p className={`coming-up-date ${selected.day === 0 ? 'is-today' : ''}`.trim()}>
-                    <strong>{selected.day === 0 ? 'Today' : formatShortDate(selected.date)}</strong>
+                    <strong>{selected.day === 0 ? t('timeline.today') : formatShortDate(selected.date, language)}</strong>
                     {' · '}
                     {selected.day === 0
-                        ? formatShortDate(selected.date)
-                        : formatDaysUntil(selected.day)}
+                        ? formatShortDate(selected.date, language)
+                        : formatDaysUntil(selected.day, language)}
                 </p>
 
                 {selected.events.length === 0 && (
-                    <p className="coming-up-nothing">Nothing due</p>
+                    <p className="coming-up-nothing">{t('timeline.nothingDue')}</p>
                 )}
 
                 {selected.events.map(({ subscription, label, amount, currency }) => (
@@ -166,7 +171,7 @@ export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) 
                         className="coming-up-event"
                         onClick={() => onViewDetails(subscription)}
                     >
-                        <strong>{label}</strong>
+                        <strong dir="auto">{label}</strong>
                         {amount > 0 && (
                             <>
                                 {' '}

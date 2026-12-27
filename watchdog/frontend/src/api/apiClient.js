@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getRequestLanguage } from '../i18n/languagePreference.js';
 import {
     TOKEN_STORAGE_KEY,
     AUTH_SESSION_EXPIRED_EVENT
@@ -15,6 +16,7 @@ const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
     const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    config.headers['Accept-Language'] = getRequestLanguage();
 
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
@@ -77,6 +79,9 @@ apiClient.interceptors.response.use(
         return Promise.reject({
             success: false,
             status,
+            // Only unstructured HTTP failures get this flag. Keep the raw
+            // diagnostic and the original API error envelope intact.
+            ...(error.response && !isTimeout ? { isRawHttpError: true } : {}),
             error: {
                 code: isTimeout
                     ? 'REQUEST_TIMEOUT'

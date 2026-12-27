@@ -643,7 +643,7 @@ test.describe('Products - edit, documents and delete', () => {
         await expect(card(page, 'Delete Me')).toHaveCount(1);
 
         await remove.click();
-        await confirmation.getByRole('button', { name: 'Yes, Delete Product' }).click();
+        await confirmation.getByRole('button', { name: 'Yes, delete product' }).click();
         await expect(page.getByText('Product "Delete Me" deleted')).toBeVisible();
         await expect(card(page, 'Delete Me')).toHaveCount(0);
 
@@ -858,6 +858,28 @@ test.describe('UI polish regression', () => {
         const download = await downloadPromise;
         expect(download.suggestedFilename()).toBe(newName);
         expect(await readFile(await download.path())).toEqual(pdfContent);
+    });
+
+    test('Rename file in Hebrew keeps the filename and localized feedback', async ({ page }) => {
+        await createProduct(page, 'Rename Hebrew', { files: [pdf('original.pdf')] });
+        await page.locator('.wd-language-switcher select').selectOption('he');
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await card(page, 'Rename Hebrew').getByRole('button', { name: /^קבלות ופרטים עבור/ }).click();
+        const drawer = page.getByRole('dialog', { name: 'פרטי מוצר ומסמכים', exact: true });
+        await drawer.getByRole('button', { name: 'שינוי השם של original.pdf', exact: true }).click();
+        const input = drawer.getByRole('textbox', { name: 'שם קובץ חדש' });
+        await input.fill('bad/name');
+        await drawer.getByRole('button', { name: 'שמירת שם הקובץ' }).click();
+        await expect(drawer.getByRole('alert')).toHaveText('יש להזין שם קובץ תקין.');
+        await input.fill('חשבונית חדשה');
+        const response = page.waitForResponse(r =>
+            r.request().method() === 'PATCH' &&
+            /\/products\/[^/]+\/documents\/[^/]+$/.test(new URL(r.url()).pathname)
+        );
+        await drawer.getByRole('button', { name: 'שמירת שם הקובץ' }).click();
+        expect((await response).ok()).toBeTruthy();
+        await expect(drawer.getByText('חשבונית חדשה.pdf', { exact: true })).toBeVisible();
+        await expect(page.getByText('שם המסמך שונה בהצלחה', { exact: true })).toBeVisible();
     });
 
     test('Rename file: invalid names and unauthorized callers are rejected', async ({

@@ -403,7 +403,7 @@
     font-size: 14px;
     font-weight: 700;
     line-height: 1.4;
-    text-align: left;
+    text-align: start;
     overflow-wrap: anywhere;
 }
 
@@ -474,7 +474,7 @@ button.highlight-title:hover {
     border-collapse: separate;
     border-spacing: 0;
     font-size: 13px;
-    text-align: left;
+    text-align: start;
 }
 
 .dashboard-table th {
@@ -501,7 +501,7 @@ button.highlight-title:hover {
     background: transparent;
     font: inherit;
     color: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 
@@ -711,7 +711,7 @@ button.highlight-title:hover {
     font: inherit;
     font-size: 12px;
     color: var(--dash-ink);
-    text-align: left;
+    text-align: start;
     white-space: nowrap;
     cursor: pointer;
 }
@@ -796,6 +796,7 @@ button.highlight-title:hover {
         border-radius: 0;
         background: none;
     }
+}
 
 @media (max-width: 640px) {
     .dashboard-table .dashboard-empty-row {
@@ -931,15 +932,6 @@ button.highlight-title:hover {
     flex-wrap: wrap;
     gap: 8px;
     padding: 10px 0 8px;
-}
-
-.dashboard-table .dashboard-empty-row {
-        display: block;
-    }
-
-    .dashboard-table tbody tr:has(.dashboard-empty-row) {
-        display: block;
-    }
 }
 
 /* Subscription Filters */
@@ -1148,7 +1140,7 @@ button.highlight-title:hover {
     background: transparent;
     color: inherit;
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     transition: background 160ms ease;
 }
@@ -1244,7 +1236,7 @@ button.highlight-title:hover {
     min-width: 0;
     max-width: 300px;
     height: 36px;
-    margin-left: auto;
+    margin-inline-start: auto;
     padding: 0 13px;
 
     background: rgba(255, 255, 255, 0.65);
@@ -1393,6 +1385,29 @@ button.highlight-title:hover {
 }
 
 /* End Account Identity */
+/* RTL subscription table alignment */
+html[dir="rtl"] .dashboard-table th,
+html[dir="rtl"] .dashboard-table td {
+    text-align: start;
+}
+
+html[dir="rtl"] .dashboard-table td.dashboard-empty-row {
+    text-align: center;
+}
+
+/* Keep the account menu inside the viewport in RTL. */
+html[dir="rtl"] .dashboard-account-menu {
+    right: auto;
+    left: 0;
+    text-align: start;
+}
+
+html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:first-child {
+    box-shadow: inset -4px 0 0 #9c7048;
+}
+html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:last-child {
+    box-shadow: inset 2px 0 0 #9c7048;
+}
 
 
 /* Keep long subscription names inside the row */

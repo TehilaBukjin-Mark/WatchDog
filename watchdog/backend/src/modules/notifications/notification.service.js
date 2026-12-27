@@ -5,6 +5,7 @@ const notificationRepository = require('../../repositories/notification.reposito
 const userRepository = require('../../repositories/user.repository');
 const { AppError } = require('../../utils/AppError');
 const emailService = require('../../services-shared/email.service');
+const { localizeNotification } = require('../../utils/notification-localization');
 
 async function listNotifications(userId) {
     const notifications =
@@ -162,11 +163,13 @@ async function dispatchNotification({
         return notification;
     }
 
+    const localized = localizeNotification({ type, title, message }, user.preferredLanguage);
+
     try {
         await emailService.sendEmail({
             to: recipientEmail,
-            subject: title,
-            text: message
+            subject: localized.title,
+            text: localized.message
         });
     } catch (error) {
         console.error('Failed to send notification email:', error.message);

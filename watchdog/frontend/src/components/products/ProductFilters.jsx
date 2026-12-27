@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import DropdownSelect from '../common/DropdownSelect.jsx';
 
@@ -18,7 +19,12 @@ const SORT_OPTIONS = [
     { value: 'name:desc', label: 'Name Z–A' },
 ];
 
-export default function ProductFilters({
+export default function ProductFilters(props) {
+    const { t } = useTranslation();
+    return <ProductFiltersView {...props} t={t} />;
+}
+
+export function ProductFiltersView({
     search,
     onSearchChange,
     status,
@@ -27,6 +33,7 @@ export default function ProductFilters({
     onSortByChange,
     sortOrder,
     onSortOrderChange,
+    t = (key, options) => options?.defaultValue ?? key,
 }) {
     const handleSortChange = (value) => {
         const [field, direction] = value.split(':');
@@ -39,7 +46,7 @@ export default function ProductFilters({
             <div
                 className="wd-product-tabs"
                 role="group"
-                aria-label="Filter products by warranty status"
+                aria-label={t("products.filter", { defaultValue: "Filter products by warranty status" })}
             >
                 {STATUS_OPTIONS.map((option) => (
                     <button
@@ -51,7 +58,7 @@ export default function ProductFilters({
                         aria-pressed={status === option.key}
                         onClick={() => onStatusChange(option.key)}
                     >
-                        {option.label}
+                        {t(`productStatus.${option.key}`, { defaultValue: option.label })}
                     </button>
                 ))}
             </div>
@@ -64,16 +71,16 @@ export default function ProductFilters({
                         type="search"
                         value={search}
                         onChange={(event) => onSearchChange(event.target.value)}
-                        placeholder="Search products"
-                        aria-label="Search products"
+                        placeholder={t("products.search", { defaultValue: "Search products" })}
+                        aria-label={t("products.search", { defaultValue: "Search products" })}
                     />
                 </div>
 
                 <DropdownSelect
                     className="wd-product-sort"
-                    label="Sort products"
+                    label={t("products.sort", { defaultValue: "Sort products" })}
                     value={`${sortBy}:${sortOrder}`}
-                    options={SORT_OPTIONS}
+                    options={SORT_OPTIONS.map((option) => ({ ...option, label: t(`productSort.${option.value.replace(":", "_")}`, { defaultValue: option.label }) }))}
                     onChange={handleSortChange}
                 />
             </div>

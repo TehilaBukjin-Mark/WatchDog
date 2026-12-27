@@ -42,7 +42,9 @@ async function installGoogle(page, payload, options = {}) {
                             button.textContent =
                                 settings.locale === 'en'
                                     ? 'Continue with Google'
-                                    : 'Google locale not configured';
+                                    : settings.locale === 'he'
+                                        ? 'המשך עם Google'
+                                        : 'Google locale not configured';
 
                             button.style.width = '100%';
                             button.style.minHeight = '40px';
@@ -128,6 +130,73 @@ test.describe('Google Authentication UI', () => {
 
         await expect(googleButton(page)).toBeVisible();
         await expect(googleButton(page)).toBeEnabled();
+    });
+
+    test('Google registration and returning login respect the persisted account language', async ({ page }) => {
+        const payload = identity();
+        await installGoogle(page, payload);
+        await page.goto('/register');
+
+        let language = page.locator('.wd-language-switcher select');
+        const hebrewButton = page.getByRole('button', { name: 'המשך עם Google', exact: true });
+        await language.selectOption('he');
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(hebrewButton).toBeVisible();
+        await expect(page.getByText('או המשך באמצעות דוא״ל', { exact: true })).toBeVisible();
+
+        const firstResponse = page.waitForResponse(isGoogleResponse);
+        await hebrewButton.click();
+        const first = await firstResponse;
+        expect(first.ok()).toBeTruthy();
+        const firstBody = await first.json();
+        expect(firstBody.data.user.preferredLanguage).toBe('he');
+        expect(firstBody.data.user.authProvider).toBe('google');
+        await expect(page).toHaveURL(/\/subscriptions$/);
+        await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+
+        await page.goto('/profile');
+        await expect(page.getByRole('heading', { name: 'פרופיל', exact: true })).toBeVisible();
+        await expect(page.getByText('הסיסמה שלך מנוהלת בחשבון Google שלך.')).toBeVisible();
+        await page.locator('.profile-logout').click();
+        await expect(page).toHaveURL(/\/login$/);
+
+        page = await page.context().newPage();
+        await installGoogle(page, payload);
+        await page.goto('/login');
+        language = page.locator('.wd-language-switcher select');
+        // The signed-out UI can change without overwriting the account preference.
+        await language.selectOption('en');
+        await expect(googleButton(page)).toBeVisible();
+        const nextResponse = page.waitForResponse(isGoogleResponse);
+        await googleButton(page).click();
+        const next = await nextResponse;
+        expect(next.ok()).toBeTruthy();
+        const nextBody = await next.json();
+        expect(nextBody.data.user._id).toBe(firstBody.data.user._id);
+        expect(nextBody.data.user.preferredLanguage).toBe('he');
+        await expect(page).toHaveURL(/\/subscriptions$/);
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+
+        const updated = page.waitForResponse(response =>
+            new URL(response.url()).pathname.endsWith('/users/me') &&
+            response.request().method() === 'PATCH'
+        );
+        await language.selectOption('en');
+        expect((await updated).ok()).toBeTruthy();
+        await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+        await expect(language).toHaveValue('en');
+    });
+
+    test('Google credential failures are visible in Hebrew', async ({ page }) => {
+        await installGoogle(page, identity(), { invalid: true });
+        await page.goto('/login');
+        await page.locator('.wd-language-switcher select').selectOption('he');
+        await page.getByRole('button', { name: 'המשך עם Google', exact: true }).click();
+        await expect(page.getByText('ההתחברות באמצעות Google נכשלה. יש לנסות שוב.')).toBeVisible();
+        await expect(page).toHaveURL(/\/login$/);
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     });
 
     test('02 - English Google button on Register', async ({ page }) => {

@@ -19,6 +19,7 @@ let NotificationsPage;
 let ProductsPage;
 let SubscriptionsPage;
 let AuthContext;
+let i18n;
 let createMemoryRouter;
 let RouterProvider;
 let dom;
@@ -42,6 +43,8 @@ before(async () => {
         ] },
     });
     ({ createMemoryRouter, RouterProvider } = await vite.ssrLoadModule(routerEntry));
+    ({ default: i18n } = await vite.ssrLoadModule('/src/i18n/index.js'));
+    await i18n.changeLanguage('en');
     ({ default: apiClient } = await vite.ssrLoadModule('/src/api/apiClient.js'));
     ({ default: AppLayout } = await vite.ssrLoadModule('/src/components/layout/AppLayout.jsx'));
     ({ default: NotificationsPage } = await vite.ssrLoadModule('/src/pages/NotificationsPage.jsx'));
@@ -873,4 +876,74 @@ it('keeps the notification unread and stays on the page when the notification it
     assert.ok(document.querySelector('.wd-notification-card--unread'));
     assert.ok(document.querySelector('.floating-notification-dot'));
     assert.match(document.querySelector('.toast--error').textContent, /Notification not found/);
+});
+
+it('reloads translated notifications and keeps read-state actions and the badge localized', async () => {
+    const requests = [];
+    const read = { ...notificationFor('Product', 12), isRead: true };
+    const unread = { ...notificationFor('Subscription', 42), _id: 'notification-2' };
+    await renderNotifications({
+        requests,
+        withLayout: true,
+        responses: {
+            'get /notifications': () => ({
+                data: { notifications: [
+                    { ...read, title: i18n.resolvedLanguage === 'he' ? 'תזכורת למוצר' : read.title },
+                    unread,
+                ] },
+                meta: { totalCount: 2, unreadCount: 1 },
+            }),
+        },
+    });
+    const gets = requests.filter((request) => request === 'get /notifications').length;
+    assert.ok(buttonByText('Mark all as read'));
+    try {
+        await act(async () => i18n.changeLanguage('he'));
+        assert.ok(requests.filter((request) => request === 'get /notifications').length > gets);
+        assert.ok(buttonByText('סימון כל ההתראות כנקראו'));
+        assert.ok(document.querySelector('button[aria-label="סימון כלא נקראה"]'));
+        assert.ok(document.querySelector('a[aria-label="התראות (1 שלא נקראו)"]'));
+        assert.ok(document.querySelector('.floating-notification-dot'));
+        assert.match(document.body.textContent, /תזכורת למוצר/);
+        const titles = [...document.querySelectorAll('.wd-notification-group h2')]
+            .map((heading) => heading.textContent);
+        assert.deepEqual(titles, [i18n.t('notifications.subscriptions'), i18n.t('notifications.products')]);
+        assert.ok(buttonByText(i18n.t('notifications.viewProduct')));
+        assert.equal(document.querySelector('.page-header-subtitle').textContent,
+            i18n.t('notifications.summaryUnread', { count: 2, total: 2, unread: 1 }));
+
+    } finally {
+        await act(async () => i18n.changeLanguage('en'));
+    }
+    assert.ok(buttonByText('Mark all as read'));
+    assert.ok(document.querySelector('button[aria-label="Mark as unread"]'));
+});
+
+it('does not display cached notification text in the previous language during a language change', async () => {
+    const pendingHebrew = deferred();
+    const notification = { ...notificationFor('Product', 12), isRead: true };
+    const response = (title) => ({
+        data: { notifications: [{ ...notification, title }] },
+        meta: { totalCount: 1, unreadCount: 0 }
+    });
+    await renderNotifications({
+        requests: [],
+        responses: {
+            'get /notifications': () => i18n.resolvedLanguage === 'he'
+                ? pendingHebrew.promise
+                : response('English server reminder')
+        }
+    });
+    assert.match(document.body.textContent, /English server reminder/);
+    try {
+        await act(async () => i18n.changeLanguage('he'));
+        assert.doesNotMatch(document.body.textContent, /English server reminder/);
+        assert.equal(document.querySelector('.wd-notification-card'), null);
+        await act(async () => pendingHebrew.resolve(response('תזכורת בעברית')));
+        assert.match(document.body.textContent, /תזכורת בעברית/);
+        assert.ok(document.querySelector('.wd-notification-card--read'));
+        assert.ok(document.querySelector('button[aria-label="סימון כלא נקראה"]'));
+    } finally {
+        await act(async () => i18n.changeLanguage('en'));
+    }
 });

@@ -1,3 +1,6 @@
+import { formatLocalizedDate } from '../../i18n/formatters.js';
+import { localizeMessage } from '../../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import { ArrowRight, File, Pencil, Trash2 } from 'lucide-react';
 import Card from '../common/Card.jsx';
 import ProductThumbnail from './ProductThumbnail.jsx';
@@ -32,12 +35,19 @@ function getCountdown(product, isExpired) {
     };
 }
 
-export default function ProductCard({
+export default function ProductCard(props) {
+    const { t, i18n } = useTranslation();
+    return <ProductCardView {...props} t={t} language={i18n.resolvedLanguage} />;
+}
+
+export function ProductCardView({
     product,
     onOpen,
     onEdit,
     onDelete,
     disabled = false,
+    t = (key, options) => (options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_, name) => String(options?.[name] ?? '')),
+    language = "en",
     productId = product._id,
     highlighted = false,
 }) {
@@ -78,17 +88,17 @@ export default function ProductCard({
                 {countdown ? (
                     <>
                         <strong>{countdown.days}</strong>
-                        <span>{countdown.label}</span>
+                        <span>{localizeMessage(countdown.label, t)}</span>
                     </>
                 ) : (
-                    <span>{meta.subLabel}</span>
+                    <span>{localizeMessage(meta.subLabel, t)}</span>
                 )}
-                {chip && <span className="wd-product-chip">{chip.label}</span>}
+                {chip && <span className="wd-product-chip">{chip.modifier === "expiring" ? t("products.expiringChip", { defaultValue: "Expiring soon" }) : localizeMessage(chip.label, t)}</span>}
             </div>
 
             <p className="wd-product-end-date">
-                {isExpired ? 'Ended' : 'Ends'}{' '}
-                {formatShortMonthDate(product.warrantyEndDate)}
+                {isExpired ? t("products.ended", { defaultValue: "Ended" }) : t("products.ends", { defaultValue: "Ends" })}{' '}
+                {language === "he" ? formatLocalizedDate(product.warrantyEndDate, language) : formatShortMonthDate(product.warrantyEndDate)}
             </p>
 
             <div className="wd-product-card-footer">
@@ -97,12 +107,10 @@ export default function ProductCard({
                     className="wd-product-details-button"
                     disabled={disabled}
                     onClick={() => onOpen(product._id)}
-                    aria-label={`Receipts & details for ${product.name}, ${documentsCount} ${
-                        documentsCount === 1 ? 'document' : 'documents'
-                    }`}
+                    aria-label={documentsCount === 1 ? t("products.detailsForOne", { defaultValue: "Receipts & details for {{name}}, {{n}} document", name: product.name, n: documentsCount }) : t("products.detailsForMany", { defaultValue: "Receipts & details for {{name}}, {{n}} documents", name: product.name, n: documentsCount })}
                 >
                     <File size={13} />
-                    <span>Receipts &amp; details</span>
+                    <span>{t("products.receiptsDetails", { defaultValue: "Receipts & details" })}</span>
                     {documentsCount > 0 && (
                         <span className="wd-document-count">{documentsCount}</span>
                     )}
@@ -117,8 +125,8 @@ export default function ProductCard({
                     className="wd-product-edit-button"
                     disabled={disabled}
                     onClick={() => onEdit?.(product)}
-                    aria-label={`Edit ${product.name}`}
-                    title="Edit"
+                    aria-label={t("products.editName", { defaultValue: "Edit {{name}}", name: product.name })}
+                    title={t("common.edit", { defaultValue: "Edit" })}
                 >
                     <Pencil size={16} strokeWidth={1.75} />
                 </button>
@@ -128,8 +136,8 @@ export default function ProductCard({
                     className="wd-product-delete-button"
                     disabled={disabled}
                     onClick={() => onDelete(product)}
-                    aria-label={`Delete ${product.name}`}
-                    title="Delete"
+                    aria-label={t("products.deleteName", { defaultValue: "Delete {{name}}", name: product.name })}
+                    title={t("products.delete", { defaultValue: "Delete" })}
                 >
                     <Trash2 size={15} strokeWidth={1.75} />
                 </button>

@@ -1,3 +1,6 @@
+import { formatDisplayDate as formatDateForLocale } from './date.utils.js';
+import i18n from '../i18n/index.js';
+
 export const SUBSCRIPTION_CATEGORIES = [
     'Streaming',
     'Music',
@@ -42,7 +45,7 @@ export const STATUS_COLORS = {
     Canceled: '#b33a3a'
 };
 
-export const formatCurrency = (amount, currency = 'ILS') => {
+export const formatCurrency = (amount, currency = 'ILS', language = i18n.resolvedLanguage) => {
     if (
         amount === null ||
         amount === undefined ||
@@ -58,10 +61,19 @@ export const formatCurrency = (amount, currency = 'ILS') => {
 
     const safeAmount = Object.is(numeric, -0) ? 0 : numeric;
     const symbol = currency === 'USD' ? '$' : '₪';
+    if (language === 'he') {
+        const formatted = new Intl.NumberFormat('he-IL', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(safeAmount);
+
+        return `\u2066${formatted} ${symbol}\u2069`;
+    }
+
     return `${symbol}${safeAmount.toFixed(2)}`;
 };
 
-export const formatDate = (isoString) => {
+export const formatDate = (isoString, language = i18n.resolvedLanguage, includeYear = true) => {
     if (!isoString) {
         return '—';
     }
@@ -69,10 +81,10 @@ export const formatDate = (isoString) => {
     if (Number.isNaN(date.getTime())) {
         return '—';
     }
-    return new Intl.DateTimeFormat('en-GB', {
+    return new Intl.DateTimeFormat(language === 'he' ? 'he-IL' : 'en-GB', {
         day: '2-digit',
-        month: 'short',
-        year: 'numeric',
+        month: language === 'he' ? 'long' : 'short',
+        year: includeYear ? 'numeric' : undefined,
         timeZone: 'UTC'
     }).format(date);
 };
@@ -177,11 +189,11 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const TIMELINE_DAYS = 21;
 
 // "Dec 31"
-export const formatShortDate = (value) => {
+export const formatShortDate = (value, language = i18n.resolvedLanguage) => {
     const timestamp = getValidTimestamp(value);
     if (timestamp === null) return '—';
 
-    return new Intl.DateTimeFormat('en-US', {
+    return new Intl.DateTimeFormat(language === 'he' ? 'he-IL' : 'en-US', {
         month: 'short',
         day: 'numeric',
         timeZone: 'UTC'
@@ -195,18 +207,20 @@ export const getDaysUntil = (value, now = new Date()) => {
     return Math.floor(timestamp / MS_PER_DAY) - Math.floor(now.getTime() / MS_PER_DAY);
 };
 
-export const formatDaysUntil = (days) => {
-    if (days === 0) return 'today';
-    if (days === 1) return 'tomorrow';
-    return `in ${days} days`;
+export const formatDaysUntil = (days, language = i18n.resolvedLanguage) => {
+    if (days == null || !Number.isFinite(days)) return '—';
+    const t = i18n.getFixedT(language === 'he' ? 'he' : 'en');
+    if (days === 0) return t('timeline.todayRelative');
+    if (days === 1) return t('timeline.tomorrow');
+    return t('timeline.inDays', { count: days });
 };
 
 const OFFER_END_LABELS = {
-    Trial: 'trial ends',
-    Introductory: 'intro price ends'
+    Trial: 'timeline.trialEnds',
+    Introductory: 'timeline.introEnds'
 };
 
-const getTimelineEvents = (sub) => {
+const getTimelineEvents = (sub, language) => {
     const chargeDate = getNextChargeDate(sub);
     const amount = getNextChargeAmount(sub);
     const events = [];
@@ -223,9 +237,9 @@ const getTimelineEvents = (sub) => {
 
     const offerLabel = OFFER_END_LABELS[sub.status];
     if (offerLabel && getValidTimestamp(sub.offer?.endDate) !== null) {
-        const label = `${sub.name} ${offerLabel}`;
+        const label = i18n.getFixedT(language === 'he' ? 'he' : 'en')(offerLabel, { name: sub.name });
         const sameDayCharge = events.find((event) =>
-            formatDate(event.date) === formatDate(sub.offer.endDate));
+            getDaysUntil(event.date, new Date(sub.offer.endDate)) === 0);
 
         if (sameDayCharge) {
             sameDayCharge.label = label;
@@ -241,13 +255,13 @@ const getTimelineEvents = (sub) => {
  * The charges and ending offers of the next three weeks, one stop per day.
  * Today is always the first stop.
  */
-export const buildTimeline = (subscriptions, now = new Date()) => {
+export const buildTimeline = (subscriptions, now = new Date(), language = i18n.resolvedLanguage) => {
     const eventsByDay = new Map([[0, []]]);
 
     for (const sub of subscriptions) {
         if (sub.status === 'Canceled') continue;
 
-        for (const { date, ...event } of getTimelineEvents(sub)) {
+        for (const { date, ...event } of getTimelineEvents(sub, language)) {
             const day = getDaysUntil(date, now);
             if (day < 0 || day > TIMELINE_DAYS) continue;
             if (!eventsByDay.has(day)) eventsByDay.set(day, []);
@@ -448,4 +462,5 @@ export const isNameReplaced = (previousName, nextName) => {
         previous.slice(-2) !== next.slice(-2);
 };
 
-export { formatDisplayDate } from './date.utils.js';
+export const formatDisplayDate = (value, locale = i18n.resolvedLanguage === 'he' ? 'he-IL' : 'en-US') =>
+    formatDateForLocale(value, locale);

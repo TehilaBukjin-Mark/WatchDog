@@ -53,7 +53,7 @@
 .confirm-dialog .confirm-dialog-text .error p {
     color: var(--wd-products-danger);
     font-size: 13px;
-    text-align: left;
+    text-align: start;
 }
 
 .confirm-dialog-text strong {

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import useLogoutRedirect from '../../hooks/useLogoutRedirect.js';
 
 import { useEffect, useState } from 'react';
@@ -13,6 +14,8 @@ import { countUnreadNotifications } from '../../utils/notifications.utils.js';
 
 export default function AppLayout({ children }) {
     const { user } = useAuth();
+    const { i18n } = useTranslation();
+    const language = i18n.resolvedLanguage;
     const handleLogout = useLogoutRedirect();
     const location = useLocation();
     const navigate = useNavigate();
@@ -34,7 +37,7 @@ export default function AppLayout({ children }) {
                     const unreadCount = res?.meta?.unreadCount ??
                         countUnreadNotifications(notifications);
 
-                    savePageData('notifications', notifications);
+                    savePageData('notifications', { language, items: notifications });
                     setNotificationsUnreadCount(unreadCount);
                 }
             } catch {
@@ -65,7 +68,7 @@ export default function AppLayout({ children }) {
                 handleCountUpdate
             );
         };
-    }, [location.pathname, savePageData]);
+    }, [location.pathname, savePageData, language]);
 
     return (
         <div className="app-layout dashboard-shell">

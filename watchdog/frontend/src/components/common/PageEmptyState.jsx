@@ -1,3 +1,4 @@
+import React from 'react';
 import Button from './Button.jsx';
 
 export default function PageEmptyState({ icon: Icon, title, action, children }) {

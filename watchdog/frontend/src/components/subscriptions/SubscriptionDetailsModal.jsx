@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import Button from '../common/Button.jsx';
 import ConfirmationModal from '../common/ConfirmationModal.jsx';
@@ -24,6 +25,7 @@ export default function SubscriptionDetailsModal({
     actionError = '',
     onClearActionError
 }) {
+    const { t } = useTranslation();
     const [inviteEmail, setInviteEmail] = useState('');
     const [inviteError, setInviteError] = useState('');
     const [participantToRemove, setParticipantToRemove] = useState(null);
@@ -34,7 +36,7 @@ export default function SubscriptionDetailsModal({
         const email = inviteEmail.trim().toLowerCase();
 
         if (!isValidEmail(email)) {
-            setInviteError('Please enter a valid email address.');
+            setInviteError({ key: "details.invalidEmail" });
             return;
         }
 
@@ -135,20 +137,20 @@ export default function SubscriptionDetailsModal({
         return (
             <ConfirmationModal
                 isOpen
-                title="Remove participant"
+                title={t("details.removeParticipant")}
                 onClose={() => {
                     onClearActionError?.();
                     setParticipantToRemove(null);
                 }}
                 onConfirm={handleRemove}
-                confirmLabel="Remove Participant"
-                pendingLabel="Removing..."
+                confirmLabel={t("details.removeParticipant")}
+                pendingLabel={t("details.removing")}
                 isPending={isActionPending}
             >
                 <p>
-                    Remove {participantToRemove.name || participantToRemove.email}?
+                    {t("details.removeQuestion", { name: participantToRemove.name || participantToRemove.email })}
                 </p>
-                <p>Participant shares will be recalculated.</p>
+                <p>{t("details.recalculateShares")}</p>
                 {actionError && <Error message={actionError} />}
             </ConfirmationModal>
         );
@@ -174,7 +176,7 @@ export default function SubscriptionDetailsModal({
             : currency;
 
     return (
-        
+
         <Modal
            size="md"
            showPaw
@@ -196,24 +198,24 @@ export default function SubscriptionDetailsModal({
                 {actionError && <Error message={actionError} />}
                 <div className="sub-card-badges">
                     <span className="sub-badge sub-badge--category">
-                        {category}
+                        {t(`categories.${category}`, { defaultValue: category })}
                     </span>
 
                     <span className={`sub-badge sub-badge--status sub-badge--${status.toLowerCase()}`}>
-                        {status}
+                        {t(`statuses.${status}`, { defaultValue: status })}
                     </span>
 
                     <span className="sub-badge sub-badge--shared">
                         {isShared
-                            ? `Shared (${isOwner ? 'Owner' : 'Member'})`
-                            : 'Personal'}
+                            ? t(isOwner ? "details.sharedOwner" : "details.sharedMember")
+                            : t("details.personal")}
                     </span>
                 </div>
 
                 {hasPendingInvitation && (
                     <section className="sub-details-participants">
-                        <h3>Subscription invitation</h3>
-                        <p>You have been invited to join this subscription.</p>
+                        <h3>{t("details.invitation")}</h3>
+                        <p>{t("details.invitationDescription")}</p>
 
                         <div className="sub-form-actions">
                             <Button
@@ -221,14 +223,14 @@ export default function SubscriptionDetailsModal({
                                 disabled={isActionPending}
                                 onClick={() => handleInvitationResponse('decline')}
                             >
-                                Decline Invitation
+                                {t("details.declineInvitation")}
                             </Button>
 
                             <Button
                                 disabled={isActionPending}
                                 onClick={() => handleInvitationResponse('accept')}
                             >
-                                Accept Invitation
+                                {t("details.acceptInvitation")}
                             </Button>
                         </div>
                     </section>
@@ -238,14 +240,14 @@ export default function SubscriptionDetailsModal({
                     {isShared ? (
                         <>
                             <div className="sub-details-price">
-                                <span>Total plan</span>
+                                <span>{t("details.totalPlan")}</span>
                                 <strong>
                                     {formatCurrency(totalActivePrice, activeCurrency)}
                                 </strong>
                             </div>
 
                             <div className="sub-details-price">
-                                <span>Your share</span>
+                                <span>{t("subscriptions.yourShare")}</span>
                                 <strong>
                                     {formatCurrency(personalShare, activeCurrency)}
                                 </strong>
@@ -253,13 +255,13 @@ export default function SubscriptionDetailsModal({
                         </>
                     ) : (
                         <div className="sub-details-price">
-                            <span>Subscription price</span>
+                            <span>{t("details.subscriptionPrice")}</span>
                             <div className="sub-details-price-value">
                                 <strong>
                                     {formatCurrency(totalActivePrice, activeCurrency)}
                                 </strong>
                                 {frequencyUnit && !nextInstallmentDate && (
-                                    <span>/ {frequencyUnit}</span>
+                                    <span>/ {t(`details.${frequencyUnit}`)}</span>
                                 )}
                             </div>
                         </div>
@@ -268,7 +270,7 @@ export default function SubscriptionDetailsModal({
 
                 <div className="sub-details-meta">
                     <span>
-                        {nextInstallmentDate ? 'Next installment' : 'Next billing date'}
+                        {nextInstallmentDate ? t("details.nextInstallment") : t("details.nextBillingDate")}
                     </span>
                     <strong>
                         {formatDisplayDate(status === 'Canceled' ? nextBillingDate : getNextChargeDate(subscription))}
@@ -277,25 +279,25 @@ export default function SubscriptionDetailsModal({
 
                 {status !== 'Canceled' && nextInstallmentDate && (
                     <div className="sub-details-meta">
-                        <span>Annual renewal</span>
+                        <span>{t("details.annualRenewal")}</span>
                         <strong>{formatDisplayDate(nextBillingDate)}</strong>
                     </div>
                 )}
 
                 {(isShared || participants.length > 0) && (<section className="sub-details-participants">
                     <div className="sub-details-section-header">
-                        <h3>Participants ({participants.length})</h3>
+                        <h3>{t("details.participants", { count: participants.length })}</h3>
 
                         {isShared && (
                             <span>
-                                {acceptedParticipantsCount} accepted
+                                {t("details.acceptedCount", { count: acceptedParticipantsCount })}
                             </span>
                         )}
                     </div>
 
                     {participants.length === 0 ? (
                         <p className="sub-details-empty">
-                            This subscription is not shared yet.
+                            {t("details.notSharedYet")}
                         </p>
                     ) : (
                         <ul className="sub-participant-list">
@@ -316,9 +318,9 @@ export default function SubscriptionDetailsModal({
 
                 {!isOwner && isShared && isAcceptedParticipant && (
                     <section className="sub-details-participants">
-                        <h3>Your payment</h3>
+                        <h3>{t("details.yourPayment")}</h3>
                         <p>
-                            Payment status: {currentParticipant.paymentStatus}
+                            {t("details.paymentStatus")} {t(`details.${currentParticipant.paymentStatus}`)}
                         </p>
 
                         <Button
@@ -326,8 +328,8 @@ export default function SubscriptionDetailsModal({
                             onClick={handlePaymentToggle}
                         >
                             {currentParticipant.paymentStatus === 'Paid'
-                                ? 'Mark as Unpaid'
-                                : 'Mark as Paid'}
+                                ? t("details.markUnpaid")
+                                : t("details.markPaid")}
                         </Button>
                     </section>
                 )}
@@ -335,17 +337,17 @@ export default function SubscriptionDetailsModal({
 
                 {isOwner && status !== 'Canceled' && (
                     <section className="sub-details-participants">
-                        <h3>Invite participants</h3>
+                        <h3>{t("details.inviteParticipants")}</h3>
                         {!isShared && (
                             <p className="sub-details-invite-note">
-                                Share this subscription with others.
+                                {t("details.shareDescription")}
                             </p>
                         )}
 
                         <form onSubmit={handleInvite} noValidate>
                             <Input
                                 id="participant-email"
-                                label="Email address"
+                                label={t("details.emailAddress")}
                                 type="email"
                                 value={inviteEmail}
                                 placeholder="name@example.com"
@@ -357,14 +359,14 @@ export default function SubscriptionDetailsModal({
                                 }}
                             />
 
-                            {inviteError && <Error message={inviteError} />}
+                            {inviteError && <Error message={typeof inviteError === "object" ? t(inviteError.key) : inviteError} />}
 
                             <div className="sub-form-actions">
                                 <Button
                                     type="submit"
                                     disabled={isActionPending}
                                 >
-                                    {isActionPending ? 'Sending...' : 'Send Invitation'}
+                                    {isActionPending ? t("details.sending") : t("details.sendInvitation")}
                                 </Button>
                             </div>
                         </form>

@@ -1,14 +1,15 @@
+const { requestLanguage, translateMessage } = require('../../utils/localization');
 const { asyncHandler } = require('../../utils/asyncHandler');
 const { authService } = require('./auth.service');
 
 const authController = {
   register: asyncHandler(async (req, res) => {
-    const { name, email, password } = req.body;
-    const result = await authService.register({ name, email, password });
+    const { name, email, password, preferredLanguage } = req.body;
+    const result = await authService.register({ name, email, password, preferredLanguage });
 
     return res.status(201).json({
       success: true,
-      message: 'Registration completed successfully',
+      message: translateMessage('Registration completed successfully', requestLanguage(req)),
       data: result,
       meta: {},
     });
@@ -20,7 +21,7 @@ const authController = {
 
     return res.status(200).json({
       success: true,
-      message: 'Login successful',
+      message: translateMessage('Login successful', requestLanguage(req)),
       data: result,
       meta: {},
     });
@@ -28,11 +29,12 @@ const authController = {
 
   googleLogin: asyncHandler(async (req, res) => {
     const { credential } = req.body;
-    const result = await authService.googleLogin({ credential });
+    const language = requestLanguage(req);
+    const result = await authService.googleLogin({ credential, preferredLanguage: language });
 
     return res.status(200).json({
       success: true,
-      message: 'Google authentication successful',
+      message: translateMessage('Google authentication successful', language),
       data: result,
       meta: {},
     });
@@ -44,7 +46,7 @@ const authController = {
 
     return res.status(200).json({
       success: true,
-      message: result.message,
+      message: translateMessage(result.message, requestLanguage(req)),
       data: {},
       meta: {},
     });
@@ -56,7 +58,7 @@ const authController = {
 
     return res.status(200).json({
       success: true,
-      message: result.message,
+      message: translateMessage(result.message, requestLanguage(req)),
       data: {},
       meta: {},
     });

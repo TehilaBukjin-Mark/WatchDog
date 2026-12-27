@@ -23,6 +23,8 @@ describe('ProductFormModal', () => {
             server: { middlewareMode: true, hmr: false },
             appType: 'custom'
         });
+        const { default: i18n } = await server.ssrLoadModule("/src/i18n/index.js");
+        await i18n.changeLanguage("en");
         ProductFormModal = (
             await server.ssrLoadModule(
                 '/src/components/products/ProductFormModal.jsx'

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
@@ -15,6 +16,7 @@ export default function FloatingNavigation({
     onAddSubscription,
     onAddProduct
 }) {
+    const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const addRef = useRef(null);
 
@@ -41,23 +43,23 @@ export default function FloatingNavigation({
     }, [isOpen]);
 
     return (
-        <nav className="floating-nav" aria-label="Main navigation">
+        <nav className="floating-nav" aria-label={t('navigation.mainNavigation')}>
             <NavLink
                 to="/subscriptions"
                 className="floating-nav-link"
-                aria-label="Subscriptions"
+                aria-label={t('navigation.subscriptions')}
             >
                 <span className="floating-nav-icon"><CreditCard size={21} /></span>
-                <span className="floating-nav-label">Subscriptions</span>
+                <span className="floating-nav-label">{t('navigation.subscriptions')}</span>
             </NavLink>
 
             <NavLink
                 to="/products"
                 className="floating-nav-link"
-                aria-label="Products and warranties"
+                aria-label={t('navigation.productsAndWarranties')}
             >
                 <span className="floating-nav-icon"><ShieldCheck size={22} /></span>
-                <span className="floating-nav-label">Products</span>
+                <span className="floating-nav-label">{t('navigation.products')}</span>
             </NavLink>
 
             <div className="floating-add" ref={addRef}>
@@ -71,7 +73,7 @@ export default function FloatingNavigation({
                             }}
                         >
                             <CreditCard size={18} />
-                            Add subscription
+                            {t('navigation.addSubscription')}
                         </button>
 
                         <button
@@ -82,7 +84,7 @@ export default function FloatingNavigation({
                             }}
                         >
                             <Package size={18} />
-                            Add product
+                            {t('navigation.addProduct')}
                         </button>
                     </div>
                 )}
@@ -90,7 +92,7 @@ export default function FloatingNavigation({
                 <button
                     type="button"
                     className="floating-add-button"
-                    aria-label={isOpen ? 'Close add menu' : 'Add item'}
+                    aria-label={isOpen ? t('navigation.closeAddMenu') : t('navigation.addItem')}
                     aria-expanded={isOpen}
                     onClick={() => setIsOpen(!isOpen)}
                 >
@@ -115,14 +117,14 @@ export default function FloatingNavigation({
                             {isOpen ? <X size={16} /> : <Plus size={16} />}
                         </span>
                     </span>
-                    <span className="floating-nav-label">Add</span>
+                    <span className="floating-nav-label">{t('common.add')}</span>
                 </button>
             </div>
 
             <NavLink
                 to="/notifications"
                 className="floating-nav-link"
-                aria-label={`Notifications (${notificationsUnreadCount || 0} unread)`}
+                aria-label={t('navigation.notificationsUnreadCount', { count: notificationsUnreadCount || 0 })}
             >
                 <span className="floating-nav-icon">
                     <Bell size={21} />
@@ -130,16 +132,16 @@ export default function FloatingNavigation({
                         <i className="floating-notification-dot" />
                     )}
                 </span>
-                <span className="floating-nav-label">Notifications</span>
+                <span className="floating-nav-label">{t('navigation.notifications')}</span>
             </NavLink>
 
             <NavLink
                 to="/profile"
                 className="floating-nav-link"
-                aria-label="Profile"
+                aria-label={t('navigation.profile')}
             >
                 <span className="floating-nav-icon"><UserRound size={21} /></span>
-                <span className="floating-nav-label">Profile</span>
+                <span className="floating-nav-label">{t('navigation.profile')}</span>
             </NavLink>
         </nav>
     );

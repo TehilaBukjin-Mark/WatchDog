@@ -1,3 +1,6 @@
+import { localizeMessage } from '../../i18n/messages.js';
+import LanguageSwitcher from '../../components/common/LanguageSwitcher.jsx';
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Button from '../../components/common/Button.jsx';
@@ -8,6 +11,7 @@ import * as authApi from '../../api/auth.api.js';
 import { getApiErrorMessage, MIN_PASSWORD_LENGTH } from '../../utils/auth.utils.js';
 
 export default function ResetPasswordPage() {
+    const { t } = useTranslation();
     const [searchParams] = useSearchParams();
     // read reset token from url query only; never display or persist it in storage
     const resetToken = (searchParams.get('token') || '').trim();
@@ -55,16 +59,17 @@ export default function ResetPasswordPage() {
     return (
         <main className="auth-page">
             <section className="auth-card">
-                <h1>Reset Password</h1>
-                <p className="auth-subtitle">Choose a new password for your WatchDog account.</p>
+                <div className="auth-language-row"><LanguageSwitcher /></div>
+                <h1>{t("auth.resetTitle", { defaultValue: "Reset Password" })}</h1>
+                <p className="auth-subtitle">{t("auth.resetIntro", { defaultValue: "Choose a new password for your WatchDog account." })}</p>
 
                 {!resetToken && (
-                    <Error message="This password reset link is invalid or incomplete. Please request a new reset email." />
+                    <Error message={t("auth.resetInvalid", { defaultValue: "This password reset link is invalid or incomplete. Please request a new reset email." })} />
                 )}
                 {errorMessage && <Error message={errorMessage} />}
                 {successMessage && (
                     <div className="status-banner status-banner--success" role="status">
-                        {successMessage}
+                        {localizeMessage(successMessage, t)}
                     </div>
                 )}
                 {isSubmitting && <Loading message="Resetting password..." />}
@@ -73,7 +78,7 @@ export default function ResetPasswordPage() {
                     <form className="auth-form" onSubmit={handleSubmit} noValidate>
                         <Input
                             id="reset-new-password"
-                            label="New Password"
+                            label={t("auth.newPassword", { defaultValue: "New Password" })}
                             type="password"
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
@@ -84,7 +89,7 @@ export default function ResetPasswordPage() {
 
                         <Input
                             id="reset-confirm-password"
-                            label="Confirm New Password"
+                            label={t("auth.confirmNewPassword", { defaultValue: "Confirm New Password" })}
                             type="password"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
@@ -94,14 +99,14 @@ export default function ResetPasswordPage() {
                         />
 
                         <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? 'Updating...' : 'Reset Password'}
+                            {isSubmitting ? t("auth.updating", { defaultValue: "Updating..." }) : t("auth.resetTitle", { defaultValue: "Reset Password" })}
                         </Button>
                     </form>
                 )}
 
                 <div className="auth-links">
-                    <Link to="/login">Go to Sign In</Link>
-                    <Link to="/forgot-password">Request a new reset link</Link>
+                    <Link to="/login">{t("auth.goSignIn", { defaultValue: "Go to Sign In" })}</Link>
+                    <Link to="/forgot-password">{t("auth.requestReset", { defaultValue: "Request a new reset link" })}</Link>
                 </div>
             </section>
         </main>

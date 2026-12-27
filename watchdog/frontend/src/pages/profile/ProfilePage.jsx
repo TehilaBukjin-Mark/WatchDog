@@ -1,3 +1,5 @@
+import { localizeMessage } from '../../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import AvatarPickerModal from '../../components/profile/AvatarPickerModal.jsx';
 import React, { useEffect, useState } from 'react';
 import { Camera } from 'lucide-react';
@@ -26,6 +28,7 @@ import UserAvatar from '../../components/common/UserAvatar.jsx';
 import '../../styles/profile.css';
 
 export default function ProfilePage() {
+    const { t } = useTranslation();
     const { user, updateUserState } = useAuth();
 
 
@@ -75,7 +78,7 @@ export default function ProfilePage() {
                 user.emailNotificationsEnabled ?? true
             );
         }
-    }, [user]);
+    }, [user?._id, user?.name, user?.emailNotificationsEnabled]);
 
     // Update profile
 
@@ -288,9 +291,9 @@ export default function ProfilePage() {
             {/* Page heading */}
 
             <div className="profile-page-heading">
-                <h1>Profile</h1>
+                <h1>{t("profile.title", { defaultValue: "Profile" })}</h1>
                 <p>
-                    Your account, notifications and security.
+                    {t("profile.subtitle", { defaultValue: "Your account, notifications and security." })}
                 </p>
             </div>
 
@@ -313,14 +316,14 @@ export default function ProfilePage() {
                             <span className="avatar-change-icon">
                                 <Camera aria-hidden="true" />
                             </span>
-                            Change avatar
+                            {t("avatar.change")}
                         </button>
 
                         <h2>
-                            {user?.name || 'WatchDog user'}
+                            {user?.name || t("profile.user", { defaultValue: "WatchDog user" })}
                         </h2>
 
-                        <p>{user?.email}</p>
+                        <p><bdi>{user?.email}</bdi></p>
 
                     </div>
 
@@ -329,7 +332,7 @@ export default function ProfilePage() {
                         className="profile-logout"
                         onClick={handleLogout}
                     >
-                        Log out
+                        {t("profile.logout", { defaultValue: "Log out" })}
                     </Button>
 
                 </Card>
@@ -348,8 +351,8 @@ export default function ProfilePage() {
                             noValidate
                         >
                             <CardHeading
-                                title="Account details"
-                                description="How you appear and how we reach you."
+                                title={t("profile.details", { defaultValue: "Account details" })}
+                                description={t("profile.detailsHint", { defaultValue: "How you appear and how we reach you." })}
                                 action={
                                     <Button
                                         type="submit"
@@ -358,8 +361,8 @@ export default function ProfilePage() {
                                         }
                                     >
                                         {profileLoading
-                                            ? 'Saving...'
-                                            : 'Save changes'}
+                                            ? t("profile.saving", { defaultValue: "Saving..." })
+                                            : t("profile.saveChanges", { defaultValue: "Save changes" })}
                                     </Button>
                                 }
                             />
@@ -373,7 +376,7 @@ export default function ProfilePage() {
                                     className="status-banner status-banner--success"
                                     role="status"
                                 >
-                                    {profileSuccess}
+                                    {localizeMessage(profileSuccess, t)}
                                 </div>
                             )}
 
@@ -381,7 +384,7 @@ export default function ProfilePage() {
 
                                 <Input
                                     id="profile-name"
-                                    label="Full name"
+                                    label={t("profile.fullName", { defaultValue: "Full name" })}
                                     type="text"
                                     value={name}
                                     onChange={e =>
@@ -396,7 +399,7 @@ export default function ProfilePage() {
 
                                 <Input
                                     id="profile-email"
-                                    label="Email"
+                                    label={t("profile.email", { defaultValue: "Email" })}
                                     type="email"
                                     value={user?.email || ''}
                                     readOnly
@@ -406,7 +409,7 @@ export default function ProfilePage() {
 
                             {isGoogleAccount ? (
                                 <p className="wd-form-hint">
-                                    Your email address is managed by Google.
+                                    {t("profile.googleManagedEmail")}
                                 </p>
                             ) : (
                                 <Button
@@ -421,7 +424,7 @@ export default function ProfilePage() {
                                     setIsEmailOpen(true);
                                 }}
                             >
-                                Change email address
+                                {t("profile.changeEmail", { defaultValue: "Change email address" })}
                             </Button>
                             )}
 
@@ -430,7 +433,7 @@ export default function ProfilePage() {
                                     className="status-banner status-banner--success"
                                     role="status"
                                 >
-                                    {emailSuccess}
+                                    {localizeMessage(emailSuccess, t)}
                                 </div>
                             )}
 
@@ -439,9 +442,9 @@ export default function ProfilePage() {
                                     className="status-banner status-banner--info"
                                     role="status"
                                 >
-                                    Pending verification for{' '}
+                                    {t("profile.pending", { defaultValue: "Pending verification for" })}{' '}
                                     <strong>
-                                        {user.pendingEmail}
+                                        <bdi>{user.pendingEmail}</bdi>
                                     </strong>.
                                 </div>
                             )}
@@ -455,8 +458,8 @@ export default function ProfilePage() {
                     <Card className="wd-card">
 
                         <CardHeading
-                            title="Notifications"
-                            description="Choose where WatchDog reminds you."
+                            title={t("profile.notifications", { defaultValue: "Notifications" })}
+                            description={t("profile.notificationsHint", { defaultValue: "Choose where WatchDog reminds you." })}
                         />
 
                         <div className="profile-notification-grid">
@@ -464,15 +467,15 @@ export default function ProfilePage() {
                             <div className="profile-notification-setting">
 
                                 <div>
-                                    <strong>Email reminders</strong>
+                                    <strong>{t("profile.reminders", { defaultValue: "Email reminders" })}</strong>
 
                                     <p>
-                                        Sent to your email address
+                                        {t("profile.sentToEmail", { defaultValue: "Sent to your email address" })}
                                     </p>
                                 </div>
 
                                 <Toggle
-                                    label="Email reminders"
+                                    label={t("profile.reminders", { defaultValue: "Email reminders" })}
                                     checked={emailNotificationsEnabled}
                                     onChange={setEmailNotificationsEnabled}
                                     disabled={
@@ -487,8 +490,7 @@ export default function ProfilePage() {
                         {emailNotificationsEnabled !==
                             (user?.emailNotificationsEnabled ?? true) && (
                             <p className="wd-form-hint profile-save-hint">
-                                Select Save changes above to save
-                                your notification preferences.
+                                {t("profile.saveHint", { defaultValue: "Select Save changes above to save your notification preferences." })}
                             </p>
                         )}
 
@@ -499,19 +501,19 @@ export default function ProfilePage() {
                     {isGoogleAccount ? (
                         <Card className="wd-card">
                             <CardHeading
-                                title="Account security"
-                                description="Connected with Google"
+                                title={t("profile.accountSecurity")}
+                                description={t("profile.connectedGoogle")}
                             />
                             <p className="wd-form-hint">
-                                Your password is managed by your Google account.
+                                {t("profile.googleManagedPassword")}
                             </p>
                         </Card>
                     ) : (
                         <Card className="wd-card">
 
                         <CardHeading
-                            title="Password"
-                            description="Manage your account password."
+                            title={t("profile.password", { defaultValue: "Password" })}
+                            description={t("profile.passwordHint", { defaultValue: "Manage your account password." })}
                             action={
                                 <Button
                                     variant="outline"
@@ -521,7 +523,7 @@ export default function ProfilePage() {
                                         setIsPasswordOpen(true);
                                     }}
                                 >
-                                    Change password
+                                    {t("profile.changePassword", { defaultValue: "Change password" })}
                                 </Button>
                             }
                         />
@@ -531,7 +533,7 @@ export default function ProfilePage() {
                                 className="status-banner status-banner--success"
                                 role="status"
                             >
-                                {passwordSuccess}
+                                {localizeMessage(passwordSuccess, t)}
                             </div>
                         )}
 
@@ -565,7 +567,7 @@ export default function ProfilePage() {
             <Modal
                 isOpen={!isGoogleAccount && isEmailOpen}
                 onClose={closeEmailModal}
-                title="Change email address"
+                title={t("profile.changeEmail", { defaultValue: "Change email address" })}
             >
 
                 <form
@@ -575,7 +577,7 @@ export default function ProfilePage() {
                 >
 
                     <p className="wd-form-hint">
-                        Your new email address must be verified.
+                        {t("profile.emailVerifyHint", { defaultValue: "Your new email address must be verified." })}
                     </p>
 
                     {emailError && (
@@ -584,7 +586,7 @@ export default function ProfilePage() {
 
                     <Input
                         id="new-email"
-                        label="New email address"
+                        label={t("profile.newEmail", { defaultValue: "New email address" })}
                         type="email"
                         value={newEmail}
                         onChange={e =>
@@ -597,7 +599,7 @@ export default function ProfilePage() {
 
                     <Input
                         id="email-change-password"
-                        label="Current password"
+                        label={t("profile.currentPassword", { defaultValue: "Current password" })}
                         type="password"
                         value={emailChangePassword}
                         onChange={e =>
@@ -615,7 +617,7 @@ export default function ProfilePage() {
                             onClick={closeEmailModal}
                             disabled={emailLoading}
                         >
-                            Cancel
+                            {t("profile.cancel", { defaultValue: "Cancel" })}
                         </Button>
 
                         <Button
@@ -623,8 +625,8 @@ export default function ProfilePage() {
                             disabled={emailLoading}
                         >
                             {emailLoading
-                                ? 'Sending...'
-                                : 'Request email change'}
+                                ? t("profile.sending", { defaultValue: "Sending..." })
+                                : t("profile.requestEmail", { defaultValue: "Request email change" })}
                         </Button>
 
                     </div>

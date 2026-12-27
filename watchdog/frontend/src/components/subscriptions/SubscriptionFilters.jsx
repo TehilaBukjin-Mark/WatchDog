@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { ArrowDownUp, Search, X } from 'lucide-react';
 import DropdownSelect from '../common/DropdownSelect.jsx';
@@ -20,6 +21,15 @@ const sortOptions = [
     { value: 'name:desc', label: 'Name: Z–A' }
 ];
 
+const SORT_KEYS = {
+    'nextBillingDate:asc': 'sortNextCharge',
+    'nextBillingDate:desc': 'sortLatestCharge',
+    'currentMonthExpectedILS:desc': 'sortCostDesc',
+    'currentMonthExpectedILS:asc': 'sortCostAsc',
+    'name:asc': 'sortNameAsc',
+    'name:desc': 'sortNameDesc'
+};
+
 export default function SubscriptionFilters({
     subscriptions = [],
     searchQuery = '',
@@ -30,6 +40,7 @@ export default function SubscriptionFilters({
     sortOrder,
     onSortChange
 }) {
+    const { t } = useTranslation();
     return (
         <>
             <div className="dashboard-filters">
@@ -51,7 +62,7 @@ export default function SubscriptionFilters({
                             aria-pressed={status === value}
                             onClick={() => onStatusChange(value)}
                         >
-                            {label}
+                            {value === "Trial" ? t("subscriptions.freeTrial") : value === "Introductory" ? t("subscriptions.introPrice") : value === "Canceled" ? t("subscriptions.cancelledLabel") : t(`statuses.${value}`, { defaultValue: label })}
                             <span>{count}</span>
                         </button>
                     );
@@ -63,8 +74,8 @@ export default function SubscriptionFilters({
 
                 <input
                     type="search"
-                    placeholder="Sniff out a name or date"
-                    aria-label="Search subscriptions"
+                    placeholder={t("subscriptions.searchPlaceholder")}
+                    aria-label={t("subscriptions.searchSubscriptions")}
                     value={searchQuery}
                     onChange={e => onSearchChange(e.target.value)}
                 />
@@ -72,7 +83,7 @@ export default function SubscriptionFilters({
                 {searchQuery && (
                     <button
                         type="button"
-                        aria-label="Clear search"
+                        aria-label={t("subscriptions.clearSearch")}
                         onClick={() => onSearchChange('')}
                     >
                         <X size={15} />
@@ -81,10 +92,13 @@ export default function SubscriptionFilters({
             </div>
 
             <DropdownSelect
-                label="Sort subscriptions"
+                label={t("subscriptions.sortSubscriptions")}
                 icon={ArrowDownUp}
                 value={`${sortBy}:${sortOrder}`}
-                options={sortOptions}
+                options={sortOptions.map(option => ({
+                    ...option,
+                    label: t(`subscriptions.${SORT_KEYS[option.value]}`, { defaultValue: option.label })
+                }))}
                 onChange={value => onSortChange(...value.split(':'))}
             />
             </div>

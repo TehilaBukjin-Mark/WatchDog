@@ -1,3 +1,6 @@
+import { localizeMessage } from '../../i18n/messages.js';
+import LanguageSwitcher from '../../components/common/LanguageSwitcher.jsx';
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '../../components/common/Button.jsx';
@@ -8,6 +11,7 @@ import * as authApi from '../../api/auth.api.js';
 import { getApiErrorMessage, isValidEmail } from '../../utils/auth.utils.js';
 
 export default function ForgotPasswordPage() {
+    const { t } = useTranslation();
     const [email, setEmail] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
@@ -42,15 +46,16 @@ export default function ForgotPasswordPage() {
     return (
         <main className="auth-page">
             <section className="auth-card">
-                <h1>Forgot Password</h1>
+                <div className="auth-language-row"><LanguageSwitcher /></div>
+                <h1>{t("auth.forgotTitle", { defaultValue: "Forgot Password" })}</h1>
                 <p className="auth-subtitle">
-                    Enter your email address and we will send you a link to reset your password.
+                    {t("auth.forgotIntro", { defaultValue: "Enter your email address and we will send you a link to reset your password." })}
                 </p>
 
                 {errorMessage && <Error message={errorMessage} />}
                 {successMessage && (
                     <div className="status-banner status-banner--success" role="status">
-                        {successMessage}
+                        {localizeMessage(successMessage, t)}
                     </div>
                 )}
                 {isSubmitting && <Loading message="Sending reset link..." />}
@@ -58,7 +63,7 @@ export default function ForgotPasswordPage() {
                 <form className="auth-form" onSubmit={handleSubmit} noValidate>
                     <Input
                         id="forgot-email"
-                        label="Email"
+                        label={t("auth.email", { defaultValue: "Email" })}
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -68,12 +73,12 @@ export default function ForgotPasswordPage() {
                     />
 
                     <Button type="submit" disabled={isSubmitting}>
-                        {isSubmitting ? 'Sending...' : 'Send Reset Link'}
+                        {isSubmitting ? t("auth.sending", { defaultValue: "Sending..." }) : t("auth.sendReset", { defaultValue: "Send Reset Link" })}
                     </Button>
                 </form>
 
                 <div className="auth-links">
-                    <Link to="/login">Back to Sign In</Link>
+                    <Link to="/login">{t("auth.backSignIn", { defaultValue: "Back to Sign In" })}</Link>
                 </div>
             </section>
         </main>

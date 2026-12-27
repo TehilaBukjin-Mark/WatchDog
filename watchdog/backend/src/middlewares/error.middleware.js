@@ -1,17 +1,20 @@
 const { AppError } = require('../utils/AppError');
+const { requestLanguage, translateMessage, translateDetails } = require('../utils/localization');
 
 const errorMiddleware = (err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
   }
 
+  const language = requestLanguage(req);
+
   if (err instanceof AppError && err.isOperational) {
     return res.status(err.statusCode).json({
       success: false,
       error: {
         code: err.code,
-        message: err.message,
-        details: err.details || [],
+        message: translateMessage(err.message, language),
+        details: translateDetails(err.details || [], language),
       },
     });
   }
@@ -23,7 +26,7 @@ const errorMiddleware = (err, req, res, next) => {
       success: false,
       error: {
         code: 'REQUEST_ERROR',
-        message: 'Invalid request',
+        message: translateMessage('Invalid request', language),
         details: [],
       },
     });
@@ -35,7 +38,7 @@ const errorMiddleware = (err, req, res, next) => {
     success: false,
     error: {
       code: 'INTERNAL_SERVER_ERROR',
-      message: 'An unexpected server error occurred',
+      message: translateMessage('An unexpected server error occurred', language),
       details: [],
     },
   });

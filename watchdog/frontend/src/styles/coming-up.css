@@ -104,7 +104,7 @@
     display: flex;
     align-self: center;
     gap: 6px;
-    margin-left: auto;
+    margin-inline-start: auto;
 }
 
 .coming-up-steps button {
@@ -127,6 +127,15 @@
 .coming-up-steps button:disabled {
     opacity: 0.35;
     cursor: default;
+}
+
+/* The dog and dates mirror the chronological direction in Hebrew. */
+html[dir="rtl"] .coming-up-dog {
+    transform: scaleX(-1);
+}
+
+html[dir="rtl"] .coming-up-dog.faces-back {
+    transform: none;
 }
 
 /* The dog walks on the line and stops above a date */
@@ -176,7 +185,7 @@
     max-width: 100%;
     min-height: 66px;
     margin-top: 22px;
-    margin-left: clamp(
+    margin-inline-start: clamp(
         0px,
         calc(var(--details-position) - 10px),
         calc(100% - var(--details-width))
@@ -223,12 +232,12 @@
     border: none;
     background: transparent;
     font-family: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 
 .coming-up-event strong {
-    margin-right: 5px;
+    margin-inline-end: 5px;
     font-weight: 700;
     overflow-wrap: anywhere;
 }

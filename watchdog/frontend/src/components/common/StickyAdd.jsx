@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 
 function BoneButton({ children, onClick, secondary = false, expanded }) {
@@ -32,6 +33,7 @@ export default function StickyAdd({
     onAddProduct
 }) {
     const [isOpen, setIsOpen] = useState(false);
+    const { t } = useTranslation();
 
     return (
         <div className="sticky-add">
@@ -40,7 +42,7 @@ export default function StickyAdd({
                 onClick={() => setIsOpen(!isOpen)}
                 expanded={isOpen}
             >
-                {isOpen ? 'Close' : '+ Add Item'}
+                {isOpen ? t("legacy.close", { defaultValue: "Close" }) : t("legacy.addItem", { defaultValue: "+ Add Item" })}
             </BoneButton>
 
             {isOpen && (
@@ -54,7 +56,7 @@ export default function StickyAdd({
                         }}
                     >
                       
-                        Subscription
+                        {t("legacy.subscription", { defaultValue: "Subscription" })}
                     </BoneButton>
 
                     <BoneButton
@@ -65,7 +67,7 @@ export default function StickyAdd({
                         }}
                     >
                       
-                        Product
+                        {t("legacy.product", { defaultValue: "Product" })}
                     </BoneButton>
 
                 </div>

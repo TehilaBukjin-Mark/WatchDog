@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { CalendarDays } from 'lucide-react';
 import {
@@ -35,6 +36,8 @@ export default function DashboardHighlights({
     onViewDetails,
     onCategorySelect
 }) {
+    const { t } = useTranslation();
+
     const available = subscriptions.filter(
         (sub) => sub.status !== 'Canceled'
     );
@@ -48,16 +51,16 @@ export default function DashboardHighlights({
     );
 
     const currency = nextCharge ? getNextChargeCurrency(nextCharge) : undefined;
-    const [total, cents] = formatCurrency(summary?.totalExpectedILS, 'ILS').split('.');
+    const formattedTotal = formatCurrency(summary?.totalExpectedILS, 'ILS');
+    const [, total, cents, suffix] = formattedTotal.match(/^(.*)\.(\d{2})(.*)$/u) || [];
 
     return (
         <section className="dashboard-highlights">
             <article className="highlight-card highlight-charge">
-                <p className="highlight-label">Expected this month</p>
+                <p className="highlight-label">{t("dashboard.expectedThisMonth")}</p>
 
-                <p className="highlight-total">
-                    {total}
-                    {cents && <span>.{cents}</span>}
+                <p className="highlight-total" dir="ltr">
+                    {cents ? <>{total}<span>.{cents}</span>{suffix}</> : formattedTotal}
                 </p>
 
                 <div className="highlight-next">
@@ -71,7 +74,7 @@ export default function DashboardHighlights({
                                     className="highlight-title"
                                     onClick={() => onViewDetails(nextCharge)}
                                 >
-                                    Next charge
+                                    {t("dashboard.nextCharge")}
                                     {' · '}
                                     {formatShortDate(getNextChargeDate(nextCharge))}
                                     {' · '}
@@ -80,13 +83,11 @@ export default function DashboardHighlights({
 
                                 <p className="highlight-description">
                                     {nextCharge.isShared
-                                        ? `Your share of ${formatCurrency(
+                                        ? t("dashboard.yourShareOf", { amount: formatCurrency(
                                             getNextChargeTotalAmount(nextCharge),
                                             currency
-                                        )}`
-                                        : getFrequencyLabel(
-                                            getNextChargeFrequency(nextCharge)
-                                        )}
+                                        ) })
+                                        : t(`frequencies.${getNextChargeFrequency(nextCharge)}`, { defaultValue: getFrequencyLabel(getNextChargeFrequency(nextCharge)) })}
                                     {' · '}
                                     {formatDaysUntil(
                                         getDaysUntil(getNextChargeDate(nextCharge))
@@ -102,7 +103,7 @@ export default function DashboardHighlights({
                             </strong>
                         </>
                     ) : (
-                        <p className="highlight-title">No upcoming charges</p>
+                        <p className="highlight-title">{t("dashboard.noUpcomingCharges")}</p>
                     )}
                 </div>
             </article>

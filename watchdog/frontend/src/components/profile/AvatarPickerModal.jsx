@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { getApiErrorMessage } from '../../utils/api-error.utils.js';
+import { localizeMessage } from '../../i18n/messages.js';
 import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
 import UserAvatar from '../common/UserAvatar.jsx';
@@ -8,6 +11,7 @@ import * as userApi from '../../api/user.api.js';
 
 export default function AvatarPickerModal({ onClose }) {
     const { user, updateUserState } = useAuth();
+    const { t } = useTranslation();
 
     const currentAvatarId = getAvatar(user?.avatarId).id;
     const [selected, setSelected] = useState(currentAvatarId);
@@ -39,10 +43,7 @@ export default function AvatarPickerModal({ onClose }) {
             onClose();
         } catch (err) {
             setError(
-                err?.response?.data?.error?.message ||
-                err?.error?.message ||
-                err?.message ||
-                'Could not save avatar.'
+                getApiErrorMessage(err, 'Could not save avatar.')
             );
         } finally {
             setSaving(false);
@@ -53,7 +54,7 @@ export default function AvatarPickerModal({ onClose }) {
         <Modal
             isOpen
             onClose={handleClose}
-            title="Choose your WatchDog"
+            title={t("avatar.choose")}
             showPaw={false}
             size="sm"
         >
@@ -72,12 +73,12 @@ export default function AvatarPickerModal({ onClose }) {
                             }}
                         >
                             <UserAvatar avatarId={avatar.id} size={88} alt="" />
-                            <span>{avatar.name}</span>
+                            <span>{t(`avatar.names.${avatar.id}`, { defaultValue: avatar.name })}</span>
                         </button>
                     ))}
                 </div>
 
-                {error && <p className="error" role="alert">{error}</p>}
+                {error && <p className="error" role="alert">{localizeMessage(error, t)}</p>}
 
                 <div className="form-dialog-actions wd-form-actions">
                     <Button
@@ -86,7 +87,7 @@ export default function AvatarPickerModal({ onClose }) {
                         disabled={saving}
                         onClick={handleClose}
                     >
-                        Cancel
+                        {t("common.cancel")}
                     </Button>
 
                     <Button
@@ -95,7 +96,7 @@ export default function AvatarPickerModal({ onClose }) {
                         disabled={saving || selected === currentAvatarId}
                         onClick={handleSave}
                     >
-                        {saving ? 'Saving...' : 'Save avatar'}
+                        {saving ? t("avatar.saving") : t("avatar.save")}
                     </Button>
                 </div>
             </div>

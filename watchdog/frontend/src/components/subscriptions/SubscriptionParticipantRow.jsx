@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import Button from '../common/Button.jsx';
 import { formatCurrency } from '../../utils/subscriptions.utils.js';
@@ -10,6 +11,7 @@ export default function SubscriptionParticipantRow({
     isActionPending = false,
     onRemove
 }) {
+    const { t } = useTranslation();
     const displayName = participant.name || participant.email;
 
     const initials = displayName
@@ -32,8 +34,8 @@ export default function SubscriptionParticipantRow({
                 <strong>{displayName}</strong>
 
                 <span>
-                    {participant.isOwner ? 'Owner' : 'Member'}
-                    {isCurrentUser ? ' - You' : ''}
+                    {participant.isOwner ? t("details.owner") : t("details.member")}
+                    {isCurrentUser ? ` - ${t("details.you")}` : ""}
                 </span>
 
                 <span>{participant.email}</span>
@@ -45,12 +47,12 @@ export default function SubscriptionParticipantRow({
                 </strong>
 
                 <span className={`sub-participant-state sub-participant-state--${participant.invitationStatus.toLowerCase()}`}>
-                    {participant.invitationStatus}
+                    {t(`details.${participant.invitationStatus}`, { defaultValue: participant.invitationStatus })}
                 </span>
 
                 {!participant.isOwner && participant.invitationStatus === 'Accepted' && (
                     <span className={`sub-participant-state sub-participant-state--${participant.paymentStatus.toLowerCase()}`}>
-                        {participant.paymentStatus}
+                        {t(`details.${participant.paymentStatus}`, { defaultValue: participant.paymentStatus })}
                     </span>
                 )}
             </div>
@@ -61,7 +63,7 @@ export default function SubscriptionParticipantRow({
                     disabled={isActionPending}
                     onClick={() => onRemove(participant)}
                 >
-                    Remove
+                    {t("details.remove")}
                 </Button>
             )}
         </li>

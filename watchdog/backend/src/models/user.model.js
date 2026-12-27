@@ -45,6 +45,12 @@ const userSchema = new mongoose.Schema(
       required: true,
       default: true,
     },
+    preferredLanguage: {
+      type: String,
+      enum: ['en', 'he'],
+      required: true,
+      default: 'en',
+    },
     resetPasswordToken: {
       type: String,
       default: null,

@@ -1,3 +1,5 @@
+import { localizeMessage } from '../../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { formatShortMonthDate } from '../../utils/products.utils.js';
 import '../../styles/form-dialog.css';
@@ -13,12 +15,13 @@ export function FormDialogTitle({ action, subject }) {
 }
 
 export function Field({ id, label, className = '', error = '', children }) {
+    const { t } = useTranslation();
     return (
         <div className={`dialog-field ${error ? 'has-error' : ''} ${className}`.trim()}>
             <label className="dialog-field-label" htmlFor={id}>{label}</label>
             <div className="dialog-field-box">{children}</div>
             {error && (
-                <p id={`${id}-error`} className="dialog-field-error" role="alert">{error}</p>
+                <p id={`${id}-error`} className="dialog-field-error" role="alert">{localizeMessage(error, t)}</p>
             )}
         </div>
     );
@@ -39,7 +42,7 @@ export function SelectField({ id, label, options, className, ...props }) {
 }
 
 // A native date input, with a readable date shown while it is not being edited.
-export function DateField({ id, label, value, className = '', error = '', ...props }) {
+export function DateField({ id, label, value, className = '', error = '', formatValue = formatShortMonthDate, ...props }) {
     return (
         <Field
             id={id}
@@ -57,7 +60,7 @@ export function DateField({ id, label, value, className = '', error = '', ...pro
             />
             {value && (
                 <span className="dialog-date-text" aria-hidden="true">
-                    {formatShortMonthDate(value)}
+                    {formatValue(value)}
                 </span>
             )}
         </Field>

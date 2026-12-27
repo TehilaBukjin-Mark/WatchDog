@@ -1,4 +1,5 @@
-﻿import React from 'react';
+import React from 'react';
+
 import SectionHeading from '../common/SectionHeading';
 
 export default function NotificationGroup({
@@ -8,6 +9,7 @@ export default function NotificationGroup({
     emptyText,
     children,
 }) {
+
     return (
         <section className="wd-notification-group">
             <SectionHeading

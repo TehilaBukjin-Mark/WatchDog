@@ -8,6 +8,7 @@ let server;
 let SubscriptionTable;
 let DashboardHighlights;
 let ComingUpTimeline;
+let i18n;
 
 const noop = () => {};
 const ILS = '\u20AA';
@@ -114,6 +115,10 @@ describe('Subscription component rendering (Issue 5.4)', () => {
             },
             appType: 'custom'
         });
+
+        ({ default: i18n } = await server.ssrLoadModule('/src/i18n/index.js'));
+
+        await i18n.changeLanguage('en');
 
         SubscriptionTable = (
             await server.ssrLoadModule(
@@ -357,5 +362,41 @@ describe('Subscription component rendering (Issue 5.4)', () => {
         const card = getChargeCard(renderHighlights([sub]));
 
         assert.ok(card.includes('$10.00'));
+    });
+
+    it('localizes redesigned dashboard, timeline and shared rows without altering the subscription name', async () => {
+        const sub = makeSubscription({
+            name: 'מנוי Family',
+            isShared: true,
+            acceptedParticipantsCount: 2,
+            nextBillingDate: futureDate(4)
+        });
+        try {
+            await i18n.changeLanguage('he');
+            const table = renderTable([sub], 60);
+            assert.match(table, /מנוי Family/);
+            assert.match(table, /משותף עם משתתף נוסף/);
+            assert.match(table, /תוכנה/);
+            assert.doesNotMatch(table, /shared with|Software|Next charge|Monthly/);
+            const highlights = renderToStaticMarkup(React.createElement(DashboardHighlights, {
+                subscriptions: [sub], summary: { totalExpectedILS: 1234.56 }, onViewDetails: noop
+            }));
+            assert.match(highlights, /בעוד 4 ימים/);
+            assert.match(highlights.replace(/<[^>]*>/g, ''), /1,234\.56 ₪/);
+            assert.doesNotMatch(highlights, /Where |By category|in 4 days/);
+            const timeline = renderToStaticMarkup(React.createElement(ComingUpTimeline, {
+                subscriptions: [sub], onViewDetails: noop
+            }));
+            assert.match(timeline, /בקרוב/);
+            assert.match(timeline, /שלושת השבועות הקרובים/);
+            assert.match(timeline, /התאריך הבא/);
+            assert.match(timeline, /מנוי Family/);
+            assert.match(timeline, /left:100%/);
+            assert.doesNotMatch(timeline, /Coming up|Nothing due|Next date/);
+        } finally {
+            await i18n.changeLanguage('en');
+        }
+        assert.match(renderTable([sub], 60), /shared with 1 other/);
+        assert.match(renderTable([sub], 60), /מנוי Family/);
     });
 });

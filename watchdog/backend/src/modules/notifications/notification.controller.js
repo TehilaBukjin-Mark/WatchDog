@@ -1,11 +1,12 @@
+const { requestLanguage, translateMessage } = require('../../utils/localization');
 const { asyncHandler } = require('../../utils/asyncHandler');
 const notificationService = require('./notification.service');
+const { localizeNotification } = require('../../utils/notification-localization');
 
-const formatNotification = (notification) => ({
+const formatNotification = (notification, language) => ({
     _id: notification._id,
     type: notification.type,
-    title: notification.title,
-    message: notification.message,
+    ...localizeNotification(notification, language),
     relatedEntityId: notification.relatedEntityId,
     relatedEntityType: notification.relatedEntityType,
     canNavigate: notification.canNavigate,
@@ -19,8 +20,10 @@ const listNotifications = asyncHandler(async (req, res) => {
         req.user._id
     );
 
-    const formattedNotifications =
-        notifications.map(formatNotification);
+    const language = requestLanguage(req);
+    const formattedNotifications = notifications.map((notification) =>
+        formatNotification(notification, language)
+    );
     const unreadCount = formattedNotifications.reduce(
         (count, notification) =>
             notification.isRead ? count : count + 1,
@@ -51,9 +54,12 @@ const markNotificationRead = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
         success: true,
-        message: isRead ? 'Notification marked as read' : 'Notification marked as unread',
+        message: translateMessage(
+            isRead ? 'Notification marked as read' : 'Notification marked as unread',
+            requestLanguage(req)
+        ),
         data: {
-            notification: formatNotification(notification)
+            notification: formatNotification(notification, requestLanguage(req))
         },
         meta: { unreadCount }
     });
@@ -66,7 +72,7 @@ const markAllNotificationsRead = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
         success: true,
-        message: 'All notifications marked as read',
+        message: translateMessage('All notifications marked as read', requestLanguage(req)),
         data: { modifiedCount },
         meta: { unreadCount: 0 }
     });
@@ -83,7 +89,7 @@ const deleteNotification = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
         success: true,
-        message: 'Notification deleted'
+        message: translateMessage('Notification deleted', requestLanguage(req))
     });
 });
 
@@ -96,7 +102,7 @@ const deleteAllNotifications = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
         success: true,
-        message: 'All notifications deleted',
+        message: translateMessage('All notifications deleted', requestLanguage(req)),
         data: {
             deletedCount
         }

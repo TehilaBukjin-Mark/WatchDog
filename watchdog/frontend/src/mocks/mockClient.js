@@ -1817,6 +1817,9 @@ const mockClient = {
         }
 
         if (method === 'POST' && url === '/auth/register') {
+            if (body.preferredLanguage !== undefined && !['en', 'he'].includes(body.preferredLanguage)) {
+                throw createApiError(400, 'VALIDATION_ERROR', 'Preferred language must be en or he');
+            }
             if (body.email === 'taken@example.com') {
                 throw createApiError(409, 'EMAIL_ALREADY_EXISTS', 'This email address is already registered', [
                     { field: 'email', message: 'This email address is already registered' },
@@ -1826,6 +1829,7 @@ const mockClient = {
                 ...clone(mockUserResponse.data.user),
                 name: body.name || 'New user',
                 email: body.email || 'user@example.com',
+                preferredLanguage: body.preferredLanguage ?? 'en',
                 pendingEmail: null,
             };
             saveMockUser(user);
@@ -1869,6 +1873,9 @@ const mockClient = {
 
         if (method === 'PATCH' && url === '/users/me') {
             requireAuth();
+            if (body.preferredLanguage !== undefined && !['en', 'he'].includes(body.preferredLanguage)) {
+                throw createApiError(400, 'VALIDATION_ERROR', 'Preferred language must be en or he');
+            }
             if (
                 body.avatarId !== undefined &&
                 !isValidAvatarId(body.avatarId)
@@ -1889,6 +1896,9 @@ const mockClient = {
                 ...current,
                 avatarId: body.avatarId ?? current.avatarId,
                 ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+                ...(body.preferredLanguage !== undefined
+                    ? { preferredLanguage: body.preferredLanguage }
+                    : {}),
                 ...(body.emailNotificationsEnabled !== undefined
                     ? { emailNotificationsEnabled: Boolean(body.emailNotificationsEnabled) }
                     : {}),

@@ -1,3 +1,5 @@
+import { localizeMessage } from '../i18n/messages.js';
+import { useTranslation } from 'react-i18next';
 import PageEmptyState from '../components/common/PageEmptyState.jsx';
 import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/api-error.utils.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -29,7 +31,7 @@ import usePageData from '../context/PageDataContext.jsx';
 import {
     countUnreadNotifications,
     getNotificationNavigation,
-    getNotificationsSummary,
+
 } from '../utils/notifications.utils.js';
 
 function getNotificationMeta(notification) {
@@ -54,6 +56,8 @@ function getNotificationId(notification) {
 }
 
 export default function NotificationsPage() {
+    const { t, i18n } = useTranslation();
+    const language = i18n.resolvedLanguage;
     const navigate = useNavigate();
     const notificationsRequestRef = useRef(0);
     const isMountedRef = useRef(false);
@@ -62,7 +66,11 @@ export default function NotificationsPage() {
     const readAllRequestRef = useRef(null);
     const viewRequestRef = useRef(0);
     const { read: readPageData, write: savePageData, isFirstPage } = usePageData();
-    const [savedNotifications] = useState(() => readPageData('notifications'));
+    const [savedNotifications] = useState(() => {
+        const cached = readPageData('notifications');
+        return cached?.language === language ? cached?.items : undefined;
+    });
+    const notificationsLanguageRef = useRef(language);
     const notificationsRef = useRef(savedNotifications ?? []);
     const [isMutating, setIsMutating] = useState(false);
 
@@ -88,7 +96,7 @@ export default function NotificationsPage() {
             if (pending) return { ...item, isRead: pending.isRead };
             return item;
         });
-        savePageData('notifications', items);
+        savePageData('notifications', { language: notificationsLanguageRef.current, items });
         setNotifications(items);
         window.dispatchEvent(
             new CustomEvent('watchdog:notifications-updated', {
@@ -109,6 +117,7 @@ export default function NotificationsPage() {
         if (!isMountedRef.current) return;
 
         const requestId = ++notificationsRequestRef.current;
+        const requestLanguage = i18n.resolvedLanguage;
         const itemsAtRequestStart = new Map(
             notificationsRef.current.map((item) => [getNotificationId(item), item])
         );
@@ -122,8 +131,10 @@ export default function NotificationsPage() {
         try {
             const response = await listNotifications();
 
-            if (requestId !== notificationsRequestRef.current) return;
+            if (requestId !== notificationsRequestRef.current ||
+                requestLanguage !== i18n.resolvedLanguage) return;
 
+            notificationsLanguageRef.current = requestLanguage;
             const items = response?.data?.notifications || [];
             updateNotifications((current) => {
                 const currentById = new Map(current.map((item) => [getNotificationId(item), item]));
@@ -146,7 +157,7 @@ export default function NotificationsPage() {
                 setLoading(false);
             }
         }
-    }, [updateNotifications]);
+    }, [updateNotifications, i18n]);
 
     const changeReadState = (notification, isRead) => {
         const notificationId = getNotificationId(notification);
@@ -239,7 +250,9 @@ export default function NotificationsPage() {
             isMountedRef.current = false;
             notificationsRequestRef.current += 1;
         };
-    }, [fetchNotifications, savedNotifications]);
+    }, [fetchNotifications, savedNotifications, language]);
+
+    const isLanguagePending = notificationsLanguageRef.current !== language;
 
     const visibleNotifications = useMemo(() => {
         return notifications.filter((item) =>
@@ -249,9 +262,9 @@ export default function NotificationsPage() {
     }, [notifications, filter, readFilter]);
 
     const emptyText = {
-        ALL: 'No notifications in this category.',
-        UNREAD: 'No unread notifications.',
-        READ: 'No read notifications.',
+        ALL: t("notifications.emptyCategory"),
+        UNREAD: t("notifications.emptyUnread"),
+        READ: t("notifications.emptyRead"),
     }[readFilter];
 
     const showAllNotifications = () => {
@@ -369,8 +382,8 @@ export default function NotificationsPage() {
 
             <div className="wd-notifications-page">
                 <WatchDogPageHeader
-                    title="Notifications"
-                    subtitle={getNotificationsSummary(notifications)}
+                    title={t("notifications.title")}
+                    subtitle={countUnreadNotifications(notifications) > 0 ? t("notifications.summaryUnread", { count: notifications.length, total: notifications.length, unread: countUnreadNotifications(notifications) }) : t("notifications.totalCount", { count: notifications.length })}
                     className="wd-notifications-hero"
                 />
 
@@ -378,9 +391,9 @@ export default function NotificationsPage() {
                     {notifications.length > 0 && (
                         <div className="wd-notification-tabs">
                             {[
-                                { key: 'ALL', label: 'All' },
-                                { key: 'Subscription', label: 'Subscriptions & Billing' },
-                                { key: 'Product', label: 'Products & Warranties' },
+                                { key: 'ALL', label: t("notifications.all") },
+                                { key: 'Subscription', label: t("notifications.subscriptions") },
+                                { key: 'Product', label: t("notifications.products") },
                             ].map((tab) => (
                                 <button
                                     key={tab.key}
@@ -400,8 +413,8 @@ export default function NotificationsPage() {
                         {notifications.length > 0 && (
                             <div className="wd-notification-read-filter">
                                 {[
-                                    { key: 'UNREAD', label: 'Unread' },
-                                    { key: 'READ', label: 'Read' },
+                                    { key: 'UNREAD', label: t("notifications.unread") },
+                                    { key: 'READ', label: t("notifications.read") },
                                 ].map(({ key, label }) => (
                                     <button
                                         key={key}
@@ -421,10 +434,10 @@ export default function NotificationsPage() {
                             type="button"
                             className="wd-notification-text-button"
                             onClick={handleMarkAllAsRead}
-                            disabled={isMutating || loading || Boolean(error) ||
+                            disabled={isMutating || loading || isLanguagePending || Boolean(error) ||
                                 countUnreadNotifications(notifications) === 0}
                         >
-                            Mark all as read
+                            {t("notifications.markAllRead")}
                         </button>
                         {notifications.length > 0 && (
                             <button
@@ -435,16 +448,16 @@ export default function NotificationsPage() {
                                         setConfirmClearAll(true);
                                     }
                                 }}
-                                disabled={isMutating || loading || Boolean(error)}
+                                disabled={isMutating || loading || isLanguagePending || Boolean(error)}
                             >
-                                Clear all
+                                {t("notifications.clearAll")}
                             </button>
                         )}
                     </div>
                 </div>
 
                 {/* Content */}
-                {loading ? isFirstPage && (
+                {(loading || (isLanguagePending && !error)) ? (isFirstPage || isLanguagePending) && (
                     <div className="wd-notification-list">
                         {[1, 2, 3].map((n) => (
                             <Card key={n} className="wd-notification-loading">
@@ -462,16 +475,16 @@ export default function NotificationsPage() {
                             <AlertTriangle className="h-6 w-6" />
                         </div>
                         <div className="space-y-1">
-                            <h3 className="text-base font-bold text-slate-900">Failed to load notifications</h3>
-                            <p className="text-sm text-slate-500">{error}</p>
+                            <h3 className="text-base font-bold text-slate-900">{t("notifications.loadFailed", { defaultValue: "Failed to load notifications" })}</h3>
+                            <p className="text-sm text-slate-500">{localizeMessage(error, t)}</p>
                         </div>
                         <Button variant="secondary" onClick={fetchNotifications}>
                             <RefreshCw className="h-4 w-4 ml-1.5" />
-                            Try Again
+                            {t("notifications.retry", { defaultValue: "Try Again" })}
                         </Button>
                     </Card>
                 ) : notifications.length === 0 ? (
-                    <PageEmptyState icon={CheckCircle2} title="No new notifications" />
+                    <PageEmptyState icon={CheckCircle2} title={t("notifications.empty")} />
                 ) : visibleNotifications.length === 0 ? (
                     <Card className="wd-notification-empty">
                         <Bell className="mx-auto h-8 w-8 text-slate-300" />
@@ -479,7 +492,7 @@ export default function NotificationsPage() {
                             {emptyText}
                         </p>
                         <Button variant="secondary" size="sm" onClick={showAllNotifications}>
-                            View All Notifications
+                            {t("notifications.viewAll")}
                         </Button>
                     </Card>
                 ) : (
@@ -487,12 +500,12 @@ export default function NotificationsPage() {
                         {[
                             {
                                 category: 'Subscription',
-                                title: 'Subscriptions & Billing',
+                                title: t("notifications.subscriptions"),
                                 icon: CreditCard,
                             },
                             {
                                 category: 'Product',
-                                title: 'Products & Warranties',
+                                title: t("notifications.products"),
                                 icon: ShieldAlert,
                             },
                         ]
@@ -547,14 +560,14 @@ export default function NotificationsPage() {
                     }
                 }}
                 onConfirm={handleClearAll}
-                title="Clear All Notifications"
-                confirmLabel="Yes, Clear All"
-                pendingLabel="Clearing..."
+                title={t("notifications.clearTitle", { defaultValue: "Clear All Notifications" })}
+                confirmLabel={t("notifications.clearConfirm", { defaultValue: "Yes, Clear All" })}
+                pendingLabel={t("notifications.clearing", { defaultValue: "Clearing..." })}
                 confirmVariant="danger"
                 isPending={isMutating}
             >
                 <p>
-                    Are you sure you want to permanently delete all {notifications.length} notifications?
+                    {t("notifications.clearQuestion", { n: notifications.length })}
                 </p>
             </ConfirmationModal>
         </>

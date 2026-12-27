@@ -411,6 +411,12 @@
     }
 }
 
+html[dir="rtl"] .wd-product-details-arrow svg { transform: scaleX(-1); }
+html[dir="rtl"] .wd-products-hero h1 { letter-spacing: normal; }
+html[dir="rtl"] .wd-products-hero > div { padding-inline-end: 90px; }
+@media (max-width: 640px) {
+    html[dir="rtl"] .wd-products-hero > div { padding-inline-end: 65px; }
+}
 
 /* Notification target highlight */
 .wd-products-page .wd-product-card.product-card--notification-highlight {

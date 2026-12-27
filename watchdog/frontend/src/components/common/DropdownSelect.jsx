@@ -43,9 +43,13 @@ export default function DropdownSelect({
         const menu = menuRef.current.getBoundingClientRect();
         const spaceBelow = window.innerHeight - BOTTOM_SPACE - anchor.bottom;
 
+        const isRTL = document.documentElement.dir === 'rtl';
+        const overflowsRight = anchor.left + menu.width > window.innerWidth;
+        const overflowsLeft = anchor.right - menu.width < 0;
+        const alignRight = isRTL ? !overflowsLeft || overflowsRight : overflowsRight && !overflowsLeft;
         setPlacement([
             spaceBelow < menu.height && anchor.top > menu.height ? 'opens-up' : '',
-            anchor.left + anchor.right > window.innerWidth && anchor.right > menu.width ? 'opens-left' : '',
+            alignRight ? 'opens-left' : '',
         ].filter(Boolean).join(' '));
     }, [isOpen]);
 

@@ -38,8 +38,7 @@ const HTTP_ERROR_MESSAGES = Object.freeze({
 
 function isUsableMessage(message) {
     return typeof message === 'string' &&
-        message.trim().length > 0 &&
-        !/[\u0590-\u05FF]/u.test(message);
+        message.trim().length > 0;
 }
 
 function getMappedMessage(messages, key) {
@@ -49,13 +48,14 @@ function getMappedMessage(messages, key) {
 export function getApiErrorMessage(
     err,
     fallback = 'Something went wrong. Please try again.',
-    overrides = {}
+    overrides = {},
+    { preferServerMessage = false } = {}
 ) {
     const code = err?.error?.code ?? err?.code;
 
     const overrideMessage = getMappedMessage(overrides, code);
 
-    if (overrideMessage) {
+    if (overrideMessage && !preferServerMessage) {
         return overrideMessage;
     }
 
@@ -66,6 +66,19 @@ export function getApiErrorMessage(
 
     if (transportMessage) {
         return transportMessage;
+    }
+
+    // REQUEST_ERROR can represent a real localized server response, or a
+    // technical HTTP error synthesized by apiClient (e.g. a proxy 502).
+    // Do not expose raw HTTP diagnostics as user-facing messages.
+    if (code === 'REQUEST_ERROR') {
+        const status = err?.status;
+        if (status >= 500 && status < 600) {
+            return TRANSPORT_ERROR_MESSAGES.INTERNAL_SERVER_ERROR;
+        }
+        if (err?.isRawHttpError === true) {
+            return overrideMessage ?? getMappedMessage(HTTP_ERROR_MESSAGES, status) ?? fallback;
+        }
     }
 
     const details = err?.error?.details;
@@ -82,6 +95,10 @@ export function getApiErrorMessage(
 
     if (isUsableMessage(err?.error?.message)) {
         return err.error.message.trim();
+    }
+
+    if (overrideMessage) {
+        return overrideMessage;
     }
 
     const mappedMessage = getMappedMessage(API_ERROR_MESSAGES, code);

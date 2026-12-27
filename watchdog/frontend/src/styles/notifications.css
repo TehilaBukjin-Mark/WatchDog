@@ -28,7 +28,7 @@
 
 .wd-notification-tools {
     gap: 8px 22px;
-    margin-left: auto;
+    margin-inline-start: auto;
 }
 
 .wd-notification-text-button {
@@ -278,7 +278,7 @@
     gap: 8px;
     min-height: 0;
     height: 36px;
-    margin-right: auto;
+    margin-inline-end: auto;
     padding: 0 16px;
     border: 1px solid var(--wd-products-control);
     border-radius: var(--wd-radius-pill);
@@ -305,7 +305,7 @@
 }
 
 .wd-notification-actions .wd-notification-delete {
-    margin-right: -8px;
+    margin-inline-end: -8px;
 }
 
 .wd-notification-actions .wd-icon-button {
@@ -473,11 +473,11 @@
 
     .wd-notification-tools {
         width: 100%;
-        margin-left: 0;
+        margin-inline-start: 0;
     }
 
     .wd-notification-read-filter {
-        margin-right: auto;
+        margin-inline-end: auto;
     }
 
     .wd-notifications-page .wd-notification-card {
@@ -493,4 +493,10 @@
     .wd-notifications-page .wd-notification-card {
         transition: none;
     }
+}
+
+html[dir="rtl"] .wd-notification-actions .lucide-arrow-right { transform: scaleX(-1); }
+
+html[dir="rtl"] .wd-notification-view svg {
+    transform: scaleX(-1);
 }
