@@ -23,7 +23,7 @@ describe('Remaining screen translation resources', () => {
             'auth', 'profile', 'products', 'productStatus', 'productSort',
             'documentTypes', 'warrantyUnits', 'warrantyModes', 'notifications',
             'feedback', 'messages', 'subscriptionActions', 'legacy', 'timeline',
-            'dashboard', 'subscriptions'
+            'dashboard', 'subscriptions', 'avatar'
         ]) {
             assert.ok(en[section] && he[section]);
             assert.deepEqual(flattenKeys(en[section]), flattenKeys(he[section]), section);
@@ -52,7 +52,7 @@ describe('Remaining screens render in Hebrew and English', () => {
     let server, i18n, AuthContext, MemoryRouter;
     let AuthLayout, LoginPage, RegisterPage, ForgotPasswordPage, ResetPasswordPage;
     let ProductsHero, ProductCard, ProductFilters, ProductFormModal, ProductDetailDrawer;
-    let ProfilePage, ChangePasswordModal, NotificationsPage, ErrorComponent, DogLoading;
+    let ProfilePage, ChangePasswordModal, NotificationsPage, ErrorComponent, DogLoading, AvatarPickerModal;
 
     const product = {
         _id: 'product-test',
@@ -102,6 +102,7 @@ describe('Remaining screens render in Hebrew and English', () => {
         ProductFormModal = await load('components/products/ProductFormModal.jsx');
         ProductDetailDrawer = await load('components/products/ProductDetailDrawer.jsx');
         ProfilePage = await load('pages/profile/ProfilePage.jsx');
+        AvatarPickerModal = await load('components/profile/AvatarPickerModal.jsx');
         ChangePasswordModal = await load('components/profile/ChangePasswordModal.jsx');
         NotificationsPage = await load('pages/NotificationsPage.jsx');
         ErrorComponent = await load('components/common/Error.jsx');
@@ -151,6 +152,11 @@ describe('Remaining screens render in Hebrew and English', () => {
     it('localizes profile, password dialog and notifications chrome', async () => {
         await i18n.changeLanguage('he');
         assert.match(render(ProfilePage), /פרטי חשבון/);
+        assert.match(render(ProfilePage), /החלפת אווטאר/);
+        const picker = render(AvatarPickerModal, { onClose: noop });
+        assert.match(picker, /בחירת כלב WatchDog/);
+        assert.match(picker, /הכלב הכחול/);
+        assert.match(picker, /שמירת אווטאר/);
         assert.match(render(ProfilePage), /test@example\.com/);
         const password = render(ChangePasswordModal, {
             isOpen: true, currentPassword: '', newPassword: '', confirmPassword: ''
@@ -162,6 +168,7 @@ describe('Remaining screens render in Hebrew and English', () => {
         assert.match(render(ErrorComponent, { message: 'Password is required.' }), /יש להזין סיסמה/);
         await i18n.changeLanguage('en');
         assert.match(render(ProfilePage), /Account details/);
+        assert.match(render(AvatarPickerModal, { onClose: noop }), /Choose your WatchDog/);
     });
 });
 

@@ -1,8 +1,9 @@
 import { formatLocalizedDate } from '../../i18n/formatters.js';
 import { localizeMessage } from '../../i18n/messages.js';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, File, Trash2 } from 'lucide-react';
+import { ArrowRight, File, Pencil, Trash2 } from 'lucide-react';
 import Card from '../common/Card.jsx';
+import ProductThumbnail from './ProductThumbnail.jsx';
 import Button from '../common/Button.jsx';
 
 import {
@@ -42,9 +43,10 @@ export default function ProductCard(props) {
 export function ProductCardView({
     product,
     onOpen,
+    onEdit,
     onDelete,
     disabled = false,
-    t = (key, options) => options?.defaultValue ?? key,
+    t = (key, options) => (options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_, name) => String(options?.[name] ?? '')),
     language = "en",
     productId = product._id,
     highlighted = false,
@@ -54,6 +56,9 @@ export function ProductCardView({
     const isExpired = meta.key === 'expired';
     const countdown = getCountdown(product, isExpired);
     const documentsCount = product.documentsCount ?? 0;
+    const photosCount = product.documents?.filter(
+        doc => doc.type === 'ProductImage'
+    ).length ?? 0;
 
     return (
         <Card
@@ -63,12 +68,20 @@ export function ProductCardView({
             }`}
         >
             <div className="wd-product-card-header">
+                <div className="wd-product-card-image">
+                    <ProductThumbnail product={product} iconFallback />
+                    {photosCount > 1 && (
+                        <span className="wd-product-photo-count">
+                            +{photosCount - 1}
+                        </span>
+                    )}
+                </div>
                 <div className="wd-product-card-info">
-                    <h3 dir="auto">{product.name}</h3>
-                    {product.storeName && <p dir="auto">{product.storeName}</p>}
+                    <h3 dir="auto" title={product.name}>{product.name}</h3>
+                    {product.storeName && <p dir="auto" title={product.storeName}>{product.storeName}</p>}
                 </div>
 
-                {chip && <span className="wd-product-chip">{chip.modifier === "expiring" ? t("products.expiringChip", { defaultValue: "Expiring soon" }) : localizeMessage(chip.label, t)}</span>}
+
             </div>
 
             <div className="wd-product-countdown">
@@ -80,6 +93,7 @@ export function ProductCardView({
                 ) : (
                     <span>{localizeMessage(meta.subLabel, t)}</span>
                 )}
+                {chip && <span className="wd-product-chip">{chip.modifier === "expiring" ? t("products.expiringChip", { defaultValue: "Expiring soon" }) : localizeMessage(chip.label, t)}</span>}
             </div>
 
             <p className="wd-product-end-date">
@@ -105,6 +119,18 @@ export function ProductCardView({
                     </span>
                 </Button>
 
+                <div className="wd-product-icon-actions">
+                <button
+                    type="button"
+                    className="wd-product-edit-button"
+                    disabled={disabled}
+                    onClick={() => onEdit?.(product)}
+                    aria-label={t("products.editName", { defaultValue: "Edit {{name}}", name: product.name })}
+                    title={t("common.edit", { defaultValue: "Edit" })}
+                >
+                    <Pencil size={16} strokeWidth={1.75} />
+                </button>
+
                 <button
                     type="button"
                     className="wd-product-delete-button"
@@ -115,6 +141,7 @@ export function ProductCardView({
                 >
                     <Trash2 size={15} strokeWidth={1.75} />
                 </button>
+                </div>
             </div>
         </Card>
     );

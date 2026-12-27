@@ -8,7 +8,7 @@ import {
     formatDaysUntil,
     formatShortDate
 } from '../../utils/subscriptions.utils.js';
-import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
+import useAvatarImage from '../../hooks/useAvatarImage.js';
 
 const FIRST_WALK_DELAY = 900;
 const FIRST_WALK_STAY = 3600;
@@ -23,6 +23,7 @@ function getStopLabel({ day, date, events }, t, language) {
 }
 
 export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) {
+    const greenCapDog = useAvatarImage();
     const { t, i18n } = useTranslation();
     const language = i18n.resolvedLanguage;
     const isRTL = language === 'he';

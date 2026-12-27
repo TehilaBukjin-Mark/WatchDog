@@ -61,7 +61,7 @@ describe('ProductDetailDrawer', () => {
         assert.match(html, /Expiring soon/);
         assert.match(html, /<strong>13 days<\/strong> remaining/);
         assert.match(html, /<bdi>iDigital<\/bdi>/);
-        assert.match(html, /28\/12\/2025/);
+        assert.match(html, /Dec 28, 2025/);
         assert.match(html, /Warranty ends/);
     });
 
@@ -99,13 +99,14 @@ describe('ProductDetailDrawer', () => {
         try {
             await i18n.changeLanguage('he');
             const html = render({ product: { ...product, documents: documents(2) } });
-            assert.match(html, /פרטי <strong>המוצר<\/strong>/);
+            assert.match(html, /קבלות <strong>ופרטים<\/strong>/);
             assert.match(html, /מסמכים וקבלות/);
             assert.match(html, /2 מתוך 5/);
             assert.match(html, /הוספת מסמך/);
             assert.match(html, /file-0\.pdf/);
             assert.match(html, /נותרו/);
-            assert.match(html, /עריכת פרטים/);
+            assert.doesNotMatch(html, /עריכת פרטים/);
+            assert.match(html, /שינוי השם של file-0\.pdf/);
         } finally {
             await i18n.changeLanguage('en');
         }

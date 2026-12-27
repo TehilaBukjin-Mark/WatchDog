@@ -19,7 +19,7 @@ import {
     SUBSCRIPTION_CURRENCIES,
     SUBSCRIPTION_FREQUENCIES,
     formatCurrency,
-    formatDate,
+    formatDisplayDate,
     getFrequencyLabel,
     isValidPriceInput,
     isValidPrice,
@@ -367,7 +367,7 @@ export default function SubscriptionFormModal({
                 />
 
                 <DateField
-                    formatValue={i18n.language === "he" ? formatDate : undefined}
+                    formatValue={i18n.language === "he" ? formatDisplayDate : undefined}
                     id="sub-billing-date"
                     className={isEditMode ? 'form-dialog-wide' : ''}
                     label={t("subscriptionForm.firstBilling")}
@@ -445,7 +445,7 @@ export default function SubscriptionFormModal({
                 {offerType !== 'none' && (
                     <>
                         <DateField
-                            formatValue={i18n.language === "he" ? formatDate : undefined}
+                            formatValue={i18n.language === "he" ? formatDisplayDate : undefined}
                             id="sub-offer-start"
                             label={t("subscriptionForm.offerStarts")}
                             value={offerStartDate}
@@ -477,7 +477,7 @@ export default function SubscriptionFormModal({
                             </Field>
                         ) : (
                             <DateField
-                                formatValue={i18n.language === "he" ? formatDate : undefined}
+                                formatValue={i18n.language === "he" ? formatDisplayDate : undefined}
                                 id="sub-offer-end"
                                 label={t("subscriptionForm.offerEnds")}
                                 value={offerEndDate}
@@ -530,7 +530,7 @@ export default function SubscriptionFormModal({
                                     : t("subscriptions.notEntered")}
                         </p>
                         <p>
-                            {t("subscriptions.offerEnds")} {formatDate(getOfferEndDate(
+                            {t("subscriptions.offerEnds")} {formatDisplayDate(getOfferEndDate(
                                 offerStartDate || originalBillingDate,
                                 offerDurationMode,
                                 offerDurationDays,
@@ -555,7 +555,7 @@ export default function SubscriptionFormModal({
                                             ? Number(installmentsCount)
                                             : 1),
                                         currency
-                                    ), date: formatDate(getOfferEndDate(
+                                    ), date: formatDisplayDate(getOfferEndDate(
                                         offerStartDate || originalBillingDate,
                                         offerDurationMode,
                                         offerDurationDays,

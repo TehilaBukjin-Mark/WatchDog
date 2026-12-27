@@ -190,6 +190,39 @@ describe('Auth & Users Integration Tests (Issue 2.4)', () => {
     assert.equal(user.emailNotificationsEnabled, false);
   });
 
+  it('persists avatar selections in MongoDB', async () => {
+    const before = await User.findOne({ email }).lean();
+
+    for (const avatarId of ['blue', 'scarf', 'original']) {
+      const result = await request(
+        'PATCH', '/users/me', { avatarId }, accessToken
+      );
+
+      assert.equal(result.status, 200);
+
+      const saved = await User.findOne({ email }).lean();
+
+      assert.equal(saved.avatarId, avatarId);
+      assert.equal(saved.name, before.name);
+      assert.equal(saved.email, before.email);
+      assert.equal(
+        saved.emailNotificationsEnabled,
+        before.emailNotificationsEnabled
+      );
+    }
+
+    for (const avatarId of [null, '', 123, {}, [], 'unknown', ' blue ']) {
+      const result = await request(
+        'PATCH', '/users/me', { avatarId }, accessToken
+      );
+
+      assert.equal(result.status, 400);
+
+      const saved = await User.findOne({ email }).lean();
+      assert.equal(saved.avatarId, 'original');
+    }
+  });
+
   it('changes the password and allows login with the new password', async () => {
     const newPassword = 'ChangedPassword123!';
 
@@ -831,6 +864,29 @@ describe('Auth & Users Integration Tests (Issue 2.4)', () => {
       detail.field === 'preferredLanguage' && /[א-ת]/.test(detail.message)));
     assert.equal((await User.findById(id)).preferredLanguage, 'he');
 
+    const avatar = await request('PATCH', '/users/me', { avatarId: 'blue' }, token, 'he');
+    assert.equal(avatar.status, 200);
+    assert.equal(avatar.body.data.avatarId, 'blue');
+    assert.equal(avatar.body.data.preferredLanguage, 'he');
+    assert.match(avatar.body.message, /[א-ת]/);
+    const invalidAvatar = await request('PATCH', '/users/me', {
+      avatarId: 'invalid', preferredLanguage: 'en'
+    }, token, 'he');
+    assert.equal(invalidAvatar.status, 400);
+    assert.equal(invalidAvatar.body.error.code, 'VALIDATION_ERROR');
+    assert.ok(invalidAvatar.body.error.details.some(detail =>
+      detail.field === 'avatarId' && detail.message === 'יש לבחור אווטאר תקין'));
+    const unchanged = await User.findById(id);
+    assert.equal(unchanged.preferredLanguage, 'he');
+    assert.equal(unchanged.avatarId, 'blue');
+
+    const both = await request('PATCH', '/users/me', {
+      preferredLanguage: 'he', avatarId: 'scarf'
+    }, token, 'he');
+    assert.equal(both.status, 200);
+    assert.equal(both.body.data.avatarId, 'scarf');
+    assert.equal(both.body.data.preferredLanguage, 'he');
+
     sentEmails.length = 0;
     const known = await request('POST', '/auth/forgot-password', { email: localeEmail }, undefined, 'en');
     const unknown = await request('POST', '/auth/forgot-password', { email: `${randomUUID()}@example.com` }, undefined, 'en');
@@ -867,7 +923,10 @@ describe('Auth & Users Integration Tests (Issue 2.4)', () => {
     const updated = await request('PATCH', '/users/me', { preferredLanguage: 'en' }, token, 'en');
     assert.equal(updated.status, 200);
     assert.equal(updated.body.data.preferredLanguage, 'en');
-    assert.equal((await User.findById(id)).preferredLanguage, 'en');
+    assert.equal(updated.body.data.avatarId, 'scarf');
+    const savedProfile = await User.findById(id);
+    assert.equal(savedProfile.preferredLanguage, 'en');
+    assert.equal(savedProfile.avatarId, 'scarf');
     await request('POST', '/auth/forgot-password', { email: localeEmail }, undefined, 'he');
     assert.equal(sentEmails[3].subject, 'Password Reset - WatchDog');
   });

@@ -1,4 +1,8 @@
 const mongoose = require('mongoose');
+const {
+  DEFAULT_AVATAR_ID,
+  AVATAR_IDS,
+} = require('../constants/avatars.constants.js');
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const userSchema = new mongoose.Schema(
@@ -7,6 +11,13 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+    },
+    avatarId: {
+      type: String,
+      trim: true,
+      enum: AVATAR_IDS,
+      default: DEFAULT_AVATAR_ID,
+      required: true,
     },
     email: {
       type: String,

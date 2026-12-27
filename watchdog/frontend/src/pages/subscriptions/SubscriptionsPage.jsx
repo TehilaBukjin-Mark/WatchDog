@@ -23,7 +23,7 @@ import { getNotificationTargetId } from '../../utils/notifications.utils.js';
 import usePageData, { toSubscriptionsData } from '../../context/PageDataContext.jsx';
 import useNotificationHighlight from '../../hooks/useNotificationHighlight.js';
 import DropdownSelect from '../../components/common/DropdownSelect.jsx';
-import PageHeader from '../../components/common/PageHeader.jsx';
+import WatchDogPageHeader from '../../components/common/WatchDogPageHeader.jsx';
 import ComingUpTimeline from '../../components/subscriptions/ComingUpTimeline.jsx';
 import '../../styles/dashboard.css';
 import '../../styles/coming-up.css';
@@ -391,7 +391,7 @@ export default function SubscriptionsPage() {
                     <Error message={loadError} onRetry={() => fetchSubscriptions()} />
                 ) : (
                     <>
-                        <PageHeader
+                        <WatchDogPageHeader
                             title={t("navigation.subscriptions")}
                             subtitle={t("subscriptions.pageSubtitle")}
                         />
@@ -434,6 +434,12 @@ export default function SubscriptionsPage() {
                         />
 
                         <SubscriptionTable
+                            onAdd={() => {
+                                if (mutationLockRef.current) return;
+                                setEditingSubscription(null);
+                                setFormError('');
+                                setIsFormOpen(true);
+                            }}
                             searchQuery={searchQuery}
                             onSearchChange={setSearchQuery}
                             subscriptions={filteredSubscriptions}

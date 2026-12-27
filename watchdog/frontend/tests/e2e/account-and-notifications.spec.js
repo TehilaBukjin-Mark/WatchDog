@@ -1,3 +1,4 @@
+import { assertResponsiveActions } from './helpers/dialog-layout.js';
 import { test, expect } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -421,6 +422,27 @@ test.describe('Profile and account', () => {
     test('Name and email reminders are validated and saved', async ({ page, request }) => {
         await openProfile(page, request);
         const save = page.getByRole('button', { name: 'Save changes' });
+        // This is a card-header action, not a modal footer.
+        const originalViewport = page.viewportSize();
+
+        for (const width of [1440, 768, 390, 320]) {
+            await page.setViewportSize({ width, height: 844 });
+            await expect(save).toBeVisible();
+            await save.scrollIntoViewIfNeeded();
+
+            const bounds = await save.boundingBox();
+
+            expect(bounds.x).toBeGreaterThanOrEqual(-1);
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+            expect(bounds.height).toBeGreaterThanOrEqual(24);
+            expect(bounds.height).toBeLessThanOrEqual(56);
+
+            await expect.poll(() => page.evaluate(() =>
+                document.documentElement.scrollWidth - window.innerWidth
+            )).toBeLessThanOrEqual(1);
+        }
+
+        if (originalViewport) await page.setViewportSize(originalViewport);
 
         await page.locator('#profile-name').fill('A');
         await save.click();
@@ -444,6 +466,10 @@ test.describe('Profile and account', () => {
         const user = await openProfile(page, request);
         await page.getByRole('button', { name: 'Change password' }).click();
         const dialog = page.getByRole('dialog', { name: 'Change password' });
+        await assertResponsiveActions(page,
+            dialog.locator('.password-dialog-actions'),
+            { dialog, minButtons: 2 }
+        );
 
         const attempt = async (current, next, repeat) => {
             await dialog.locator('#current-password').fill(current);
@@ -478,6 +504,13 @@ test.describe('Profile and account', () => {
         await page.getByRole('button', { name: 'Change email address' }).click();
         const dialog = page.getByRole('dialog', { name: 'Change email address' });
         const send = dialog.getByRole('button', { name: 'Request email change' });
+        await assertResponsiveActions(page,
+            dialog.locator('.form-dialog-actions, .confirmation-actions, .wd-form-actions')
+                .filter({
+                    has: page.getByRole('button', { name: 'Request email change' })
+                }),
+            { dialog }
+        );
 
         await dialog.locator('#new-email').fill('not-an-email');
         await send.click();
@@ -594,3 +627,420 @@ for (const width of [375, 768, 1269]) {
         }
     });
 }
+
+test.describe('Avatar personalization', () => {
+    const picker = page => page.locator('.avatar-picker');
+    const profileImage = page => page.locator('.profile-avatar img');
+
+    const headers = user => ({
+        Authorization: `Bearer ${user.token}`,
+    });
+
+    async function profile(request, user) {
+        const response = await request.get(`${api}/users/me`, {
+            headers: headers(user),
+        });
+
+        expect(response.ok()).toBeTruthy();
+        const { data } = await response.json();
+        return data.user ?? data;
+    }
+
+    async function showPicker(page) {
+        await page.getByRole('button', {
+            name: 'Change avatar',
+            exact: true,
+        }).click();
+
+        await expect(picker(page)).toBeVisible();
+    }
+
+    test('Avatar persists across refresh, login and authenticated screens', async ({ page, request }) => {
+        const user = await createUser(request);
+        await signIn(page, user);
+        await page.goto('/profile');
+
+        await expect(profileImage(page)).toHaveAttribute('src', /green-cap-dog/);
+
+        await showPicker(page);
+
+        await expect(picker(page).getByRole('button', {
+            name: 'The Original',
+            exact: true,
+        })).toHaveAttribute('aria-pressed', 'true');
+
+        await expect(picker(page).getByRole('button', {
+            name: 'Save avatar',
+        })).toBeDisabled();
+
+        await picker(page).getByRole('button', {
+            name: 'The Blue Dog',
+            exact: true,
+        }).click();
+
+        await picker(page).getByRole('button', {
+            name: 'Save avatar',
+        }).click();
+
+        await expect(picker(page)).toHaveCount(0);
+        await expect(profileImage(page)).toHaveAttribute('src', /blue_dog_1/);
+
+        const stored = await db.collection('users').findOne({
+            _id: new ObjectId(user.id),
+        });
+
+        expect(stored.avatarId).toBe('blue');
+
+        await page.reload();
+        await expect(profileImage(page)).toHaveAttribute('src', /blue_dog_1/);
+
+        await page.evaluate(() => localStorage.removeItem('watchdog_token'));
+        await page.goto('/login');
+
+        const login = await request.post(`${api}/auth/login`, {
+            data: { email: user.email, password },
+        });
+
+        expect(login.ok()).toBeTruthy();
+
+        const { data } = await login.json();
+        expect(data.user.avatarId).toBe('blue');
+
+        await signIn(page, { token: data.token });
+        await page.goto('/profile');
+
+        await expect(profileImage(page)).toHaveAttribute('src', /blue_dog_1/);
+
+        await page.goto('/subscriptions');
+
+        await expect(page.getByRole('heading', {
+            name: 'All subscriptions',
+        })).toBeVisible();
+
+        const accountMenu = page.locator('.dashboard-avatar');
+
+        await expect(accountMenu)
+            .toHaveText(Array.from(user.name.trim())[0].toUpperCase());
+
+        await accountMenu.click();
+
+        await expect(page.locator('.dashboard-account-initial img'))
+            .toHaveAttribute('src', /blue_dog_1/);
+
+        await expect(page.locator('.dashboard-account-initial img'))
+            .toBeVisible();
+
+        await page.goto('/products');
+        await expect(page.locator('.wd-products-hero img'))
+            .toHaveAttribute('src', /blue_dog_1/);
+
+        await page.goto('/notifications');
+        await expect(page.locator('.wd-notifications-hero img'))
+            .toHaveAttribute('src', /blue_dog_1/);
+    });
+
+    test('Hebrew avatar picker saves the avatar without changing account language', async ({ page, request }) => {
+        const user = await createUser(request);
+        await signIn(page, user);
+        await page.goto('/profile');
+
+        const switcher = page.locator('.wd-language-switcher select');
+        await switcher.selectOption('he');
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await page.getByRole('button', { name: 'החלפת אווטאר', exact: true }).click();
+        await expect(picker(page).getByRole('button', { name: 'הכלב הכחול' })).toBeVisible();
+        await picker(page).getByRole('button', { name: 'הכלב הכחול' }).click();
+        await picker(page).getByRole('button', { name: 'שמירת אווטאר' }).click();
+        await expect(picker(page)).toHaveCount(0);
+        await expect(profileImage(page)).toHaveAttribute('src', /blue_dog_1/);
+
+        const hebrewProfile = await profile(request, user);
+        expect(hebrewProfile.avatarId).toBe('blue');
+        expect(hebrewProfile.preferredLanguage).toBe('he');
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(profileImage(page)).toHaveAttribute('src', /blue_dog_1/);
+        await switcher.selectOption('en');
+        await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+        const englishProfile = await profile(request, user);
+        expect(englishProfile.avatarId).toBe('blue');
+        expect(englishProfile.preferredLanguage).toBe('en');
+    });
+
+    test('Avatar defaults and account isolation are enforced by the API', async ({ request }) => {
+        const first = await createUser(request);
+        const second = await createUser(request);
+
+        expect((await profile(request, first)).avatarId).toBe('original');
+        expect((await profile(request, second)).avatarId).toBe('original');
+
+        await db.collection('users').updateOne(
+            { _id: new ObjectId(first.id) },
+            { $unset: { avatarId: '' } }
+        );
+
+        expect((await profile(request, first)).avatarId).toBe('original');
+
+        const updated = await request.patch(`${api}/users/me`, {
+            headers: headers(first),
+            data: { avatarId: 'scarf' },
+        });
+
+        expect(updated.ok()).toBeTruthy();
+        expect((await profile(request, first)).avatarId).toBe('scarf');
+        expect((await profile(request, second)).avatarId).toBe('original');
+
+        const invalid = await request.patch(`${api}/users/me`, {
+            headers: headers(first),
+            data: { avatarId: 'invalid' },
+        });
+
+        expect(invalid.status()).toBe(400);
+        expect((await profile(request, first)).avatarId).toBe('scarf');
+
+        const unauthorized = await request.patch(`${api}/users/me`, {
+            data: { avatarId: 'blue' },
+        });
+
+        expect(unauthorized.status()).toBe(401);
+    });
+
+    test('Avatar cancel and failed save do not change the active selection', async ({ page, request }) => {
+        const user = await createUser(request);
+
+        await signIn(page, user);
+        await page.goto('/profile');
+
+        await showPicker(page);
+
+        await picker(page).getByRole('button', {
+            name: 'The Explorer',
+            exact: true,
+        }).click();
+
+        await picker(page).getByRole('button', {
+            name: 'Cancel',
+        }).click();
+
+        await expect(profileImage(page)).toHaveAttribute('src', /green-cap-dog/);
+        expect((await profile(request, user)).avatarId).toBe('original');
+
+        await showPicker(page);
+
+        await page.route('**/api/v1/users/me', async route => {
+            if (route.request().method() !== 'PATCH') {
+                return route.continue();
+            }
+
+            await route.fulfill({
+                status: 500,
+                json: {
+                    success: false,
+                    error: {
+                        message: 'Avatar save unavailable',
+                    },
+                },
+            });
+        });
+
+        await picker(page).getByRole('button', {
+            name: 'The Explorer',
+            exact: true,
+        }).click();
+
+        await picker(page).getByRole('button', {
+            name: 'Save avatar',
+        }).click();
+
+        await expect(picker(page).getByRole('alert')).toBeVisible();
+        await expect(picker(page)).toBeVisible();
+
+        expect((await profile(request, user)).avatarId).toBe('original');
+
+        await page.unroute('**/api/v1/users/me');
+
+        await picker(page).getByRole('button', {
+            name: 'Save avatar',
+        }).click();
+
+        await expect(picker(page)).toHaveCount(0);
+        await expect(profileImage(page)).toHaveAttribute('src', /scarf_dog_2/);
+    });
+
+    test('Avatar picker remains usable on desktop and mobile', async ({ page, request }) => {
+        await signIn(page, await createUser(request));
+        await page.goto('/profile');
+
+        await showPicker(page);
+
+        for (const width of [1440, 768, 390, 320]) {
+            await page.setViewportSize({ width, height: 844 });
+
+            const modal = page.locator('.modal').filter({
+                has: picker(page),
+            });
+
+            await expect(modal).toBeVisible();
+
+            const bounds = await modal.boundingBox();
+
+            expect(bounds.x).toBeGreaterThanOrEqual(-1);
+            expect(bounds.y).toBeGreaterThanOrEqual(-1);
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+            expect(bounds.y + bounds.height).toBeLessThanOrEqual(845);
+
+            const actions = picker(page).locator('.wd-form-actions');
+
+            await expect(actions).toHaveCSS(
+                'justify-content',
+                /^(flex-start|flow-start|start)$/
+            );
+
+            const group = await actions.boundingBox();
+            const cancel = await actions.getByRole('button', {
+                name: 'Cancel',
+            }).boundingBox();
+
+            const save = await actions.getByRole('button', {
+                name: 'Save avatar',
+            }).boundingBox();
+
+            expect(Math.abs(Math.min(cancel.x, save.x) - group.x))
+                .toBeLessThanOrEqual(2);
+
+            for (const button of [cancel, save]) {
+                expect(button.x).toBeGreaterThanOrEqual(group.x - 1);
+                expect(button.x + button.width)
+                    .toBeLessThanOrEqual(group.x + group.width + 1);
+                expect(button.height).toBeGreaterThanOrEqual(24);
+                expect(button.height).toBeLessThanOrEqual(56);
+            }
+
+            await expect.poll(() => page.evaluate(() =>
+                document.documentElement.scrollWidth - window.innerWidth
+            )).toBeLessThanOrEqual(1);
+        }
+
+        await picker(page).getByRole('button', {
+            name: 'The Blue Dog',
+            exact: true,
+        }).click();
+
+        await expect(picker(page).getByRole('button', {
+            name: 'Save avatar',
+        })).toBeEnabled();
+    });
+});
+
+test('Shared page presentation remains consistent', async ({ page, request }) => {
+    test.setTimeout(90000);
+
+    await signIn(page, await createUser(request));
+
+    for (const width of [1440, 768, 390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+
+        let referenceHeader;
+        let referenceButton;
+        let referenceTab;
+
+        for (const route of ['/subscriptions', '/products', '/notifications']) {
+            await page.goto(route);
+
+            const header = page.locator('.page-header--illustrated');
+            const mascot = header.locator('.page-header-illustration');
+
+            await expect(header).toBeVisible();
+            await expect(mascot).toBeVisible();
+
+            await expect.poll(() =>
+                mascot.evaluate(img => img.naturalWidth)
+            ).toBeGreaterThan(0);
+
+            const geometry = await header.evaluate(element => {
+                const img = element.querySelector('.page-header-illustration');
+                const title = element.querySelector('.page-header-title');
+
+                const i = img.getBoundingClientRect();
+                const t = title.getBoundingClientRect();
+                const h = element.getBoundingClientRect();
+
+                return {
+                    imageX: i.x,
+                    imageY: i.y,
+                    imageWidth: i.width,
+                    imageHeight: i.height,
+                    titleX: t.x,
+                    titleY: t.y,
+                    headerWidth: h.width,
+                };
+            });
+
+            if (!referenceHeader) {
+                referenceHeader = geometry;
+            } else {
+                for (const key of Object.keys(geometry)) {
+                    expect.soft(
+                        Math.abs(geometry[key] - referenceHeader[key]),
+                        `${route} at ${width}px: ${key}`
+                    ).toBeLessThanOrEqual(1.5);
+                }
+            }
+
+            if (route !== '/notifications') {
+                const action = page.locator('.wd-page-empty-action');
+
+                await expect(action).toBeVisible();
+
+                const styles = await action.evaluate(button => {
+                    const css = getComputedStyle(button);
+
+                    return {
+                        background: css.backgroundColor,
+                        radius: css.borderRadius,
+                        font: css.fontFamily,
+                        fontSize: css.fontSize,
+                        fontWeight: css.fontWeight,
+                        padding: css.padding,
+                        height: button.getBoundingClientRect().height,
+                    };
+                });
+
+                if (!referenceButton) {
+                    referenceButton = styles;
+                } else {
+                    expect.soft(styles).toEqual(referenceButton);
+                }
+
+                const tab = page.locator(
+                    '.dashboard-filter-tabs button, .wd-product-tabs button'
+                ).first();
+
+                await expect(tab).toBeVisible();
+
+                const tabStyles = await tab.evaluate(button => {
+                    const css = getComputedStyle(button);
+
+                    return {
+                        background: css.backgroundColor,
+                        radius: css.borderRadius,
+                        fontSize: css.fontSize,
+                        fontWeight: css.fontWeight,
+                        borderBottom: css.borderBottomStyle,
+                        borderColor: css.borderBottomColor,
+                    };
+                });
+
+                if (!referenceTab) {
+                    referenceTab = tabStyles;
+                } else {
+                    expect.soft(tabStyles).toEqual(referenceTab);
+                }
+            }
+
+            await expect.poll(() => page.evaluate(() =>
+                document.documentElement.scrollWidth - window.innerWidth
+            )).toBeLessThanOrEqual(1);
+        }
+    }
+});

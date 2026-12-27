@@ -5,7 +5,7 @@ import Button from '../common/Button.jsx';
 import Error from '../common/Error.jsx';
 import PawIcon from '../common/PawIcon.jsx';
 import { MIN_PASSWORD_LENGTH } from '../../utils/auth.utils.js';
-import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
+import useAvatarImage from '../../hooks/useAvatarImage.js';
 
 function PasswordField({ id, label, value, onChange, autoComplete, disabled }) {
     const { t } = useTranslation();
@@ -51,6 +51,7 @@ export default function ChangePasswordModal({
     onConfirmPasswordChange,
 }) {
     const { t } = useTranslation();
+    const greenCapDog = useAvatarImage();
     if (!isOpen) return null;
 
     return (

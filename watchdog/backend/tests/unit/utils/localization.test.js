@@ -50,6 +50,30 @@ describe('Backend localization (Issue 6.2)', () => {
         assert.match(res.body.error.details[0].message, /[א-ת]/);
     });
 
+    it('localizes avatar and document-name errors without changing codes or fields', () => {
+        const errors = [
+            ['Invalid avatar selection', 'בחירת האווטאר אינה תקינה'],
+            ['Please select a valid avatar', 'יש לבחור אווטאר תקין'],
+            ['Invalid file name', 'שם הקובץ אינו תקין'],
+            ['The file extension cannot be changed', 'לא ניתן לשנות את סיומת הקובץ'],
+        ];
+        for (const [english, hebrew] of errors) {
+            assert.equal(translateMessage(english, 'en'), english);
+            assert.equal(translateMessage(english, 'he'), hebrew);
+        }
+        const err = new AppError(400, 'VALIDATION_ERROR', errors[0][0], [
+            { field: 'avatarId', message: errors[1][0] },
+        ]);
+        const res = {
+            status(statusCode) { this.statusCode = statusCode; return this; },
+            json(body) { this.body = body; return this; },
+        };
+        errorMiddleware(err, { headers: { 'accept-language': 'he' } }, res, () => assert.fail());
+        assert.equal(res.statusCode, 400);
+        assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+        assert.deepEqual(res.body.error.details, [{ field: 'avatarId', message: errors[1][1] }]);
+    });
+
     it('keeps the same account email link in both languages', () => {
         const url = 'http://localhost:5173/reset-password?token=test-token';
         for (const kind of ['passwordReset', 'verifyEmail']) {

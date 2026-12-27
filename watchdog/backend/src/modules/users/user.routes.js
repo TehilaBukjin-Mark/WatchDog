@@ -36,8 +36,8 @@ const updateMeValidation = [
     .custom(isSupportedLanguage)
     .withMessage('Preferred language must be en or he'),
   body().custom((value, { req }) => {
-    if (req.body.name === undefined && req.body.emailNotificationsEnabled === undefined && req.body.preferredLanguage === undefined) {
-      throw new Error('At least one field must be provided (name or emailNotificationsEnabled or preferredLanguage)');
+    if (req.body.name === undefined && req.body.emailNotificationsEnabled === undefined && req.body.preferredLanguage === undefined && req.body.avatarId === undefined) {
+      throw new Error('At least one field must be provided (name, emailNotificationsEnabled, preferredLanguage or avatarId)');
     }
     return true;
   }),

@@ -1,5 +1,6 @@
 import { localizeMessage } from '../i18n/messages.js';
 import { useTranslation } from 'react-i18next';
+import PageEmptyState from '../components/common/PageEmptyState.jsx';
 import { getApiErrorMessage, shouldRefreshAfterMutationError } from '../utils/api-error.utils.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -11,8 +12,7 @@ import {
     RefreshCw,
     CheckCircle2,
 } from 'lucide-react';
-import PageHeader from '../components/common/PageHeader';
-import greenCapDog from '../assets/watchdog/green-cap-dog.png';
+import WatchDogPageHeader from '../components/common/WatchDogPageHeader.jsx';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import NotificationCard from '../components/notifications/NotificationCard';
@@ -381,10 +381,9 @@ export default function NotificationsPage() {
             )}
 
             <div className="wd-notifications-page">
-                <PageHeader
+                <WatchDogPageHeader
                     title={t("notifications.title")}
                     subtitle={countUnreadNotifications(notifications) > 0 ? t("notifications.summaryUnread", { count: notifications.length, total: notifications.length, unread: countUnreadNotifications(notifications) }) : t("notifications.totalCount", { count: notifications.length })}
-                    illustration={greenCapDog}
                     className="wd-notifications-hero"
                 />
 
@@ -485,17 +484,7 @@ export default function NotificationsPage() {
                         </Button>
                     </Card>
                 ) : notifications.length === 0 ? (
-                    <Card className="wd-notification-empty">
-                        <div className="wd-notification-empty-icon wd-notification-success">
-                            <CheckCircle2 className="h-7 w-7" />
-                        </div>
-                        <div className="max-w-md mx-auto space-y-1.5">
-                            <h3 className="text-lg font-bold text-slate-900">{t("notifications.empty", { defaultValue: "No new notifications" })}</h3>
-                            <p className="text-sm text-slate-500">
-                                {t("notifications.emptyHint", { defaultValue: "You are all caught up! We will notify you about upcoming subscription charges and warranty expirations right here (and by email if enabled)." })}
-                            </p>
-                        </div>
-                    </Card>
+                    <PageEmptyState icon={CheckCircle2} title={t("notifications.empty")} />
                 ) : visibleNotifications.length === 0 ? (
                     <Card className="wd-notification-empty">
                         <Bell className="mx-auto h-8 w-8 text-slate-300" />

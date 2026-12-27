@@ -58,10 +58,9 @@
 .profile-avatar img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    object-position: 78% top;
-    transform: translateY(6%) scale(1.15);
-    transform-origin: center top;
+    display: block;
+    object-fit: contain;
+    object-position: center;
 }
 
 .profile-identity {
@@ -451,7 +450,7 @@
     background: #faf7f2;
     box-shadow: 0 24px 60px rgba(40, 45, 38, 0.25);
     color: var(--wd-products-text);
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--wd-dialog-font);
     font-size: 13px;
     line-height: 1.4;
 }
@@ -550,7 +549,7 @@
 .password-dialog-form h2 {
     margin-bottom: 4px;
     padding-inline-end: 40px;
-    font-size: 26px;
+    font-size: var(--wd-dialog-title-size);
     font-weight: 700;
     letter-spacing: -0.9px;
     line-height: 1.25;
@@ -660,20 +659,22 @@
 .password-dialog-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--wd-dialog-action-gap);
     margin-top: auto;
+    justify-content: var(--wd-dialog-action-align);
+    flex-wrap: wrap;
 }
 
 .password-dialog .button.password-dialog-submit {
     display: flex;
-    flex: 1;
+    flex: 0 0 auto;
     align-items: center;
-    justify-content: space-between;
-    min-height: 46px;
-    padding-block: 0;
-    padding-inline: 20px 8px;
+    justify-content: center;
+    min-height: var(--wd-dialog-action-height);
+    padding: 0 var(--wd-dialog-action-padding);
     background: var(--wd-products-green);
-    font-size: 14px;
+    font-size: var(--wd-dialog-button-size);
+    gap: var(--wd-dialog-action-gap);
 }
 
 .password-dialog .button.password-dialog-submit:not(:disabled):hover {
@@ -683,21 +684,22 @@
 .password-dialog-submit span {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     background: rgba(255, 255, 255, 0.16);
 }
 
 .password-dialog-cancel {
-    padding: 10px 12px;
+    padding: 0 var(--wd-dialog-action-padding);
     border: none;
     background: transparent;
     color: var(--wd-products-muted);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--wd-dialog-button-size);
     font-weight: 600;
     cursor: pointer;
+    min-height: var(--wd-dialog-action-height);
 }
 
 .password-dialog button:focus-visible {
@@ -731,3 +733,79 @@ html[dir="rtl"] .password-dialog-submit svg { transform: scaleX(-1); }
 html[dir="rtl"] .password-field input { direction: ltr; text-align: start; }
 html[dir="rtl"] .profile-switch-track::after { right: 3px; left: auto; }
 html[dir="rtl"] .profile-switch input:checked + .profile-switch-track::after { transform: translateX(-17px); }
+/* Avatar picker */
+.modal-overlay .modal:has(.avatar-picker) {
+    max-width: var(--ui-modal-sm, 440px);
+}
+
+.avatar-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.avatar-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 8px;
+    border: 1px solid var(--wd-ui-border);
+    border-radius: var(--wd-radius-input);
+    background: var(--wd-ui-surface);
+    color: var(--wd-ui-primary);
+    font: inherit;
+    font-size: 12px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.avatar-option img {
+    width: min(100%, 88px);
+    height: auto;
+    aspect-ratio: 1;
+}
+
+.avatar-option.selected,
+.avatar-option:hover {
+    border-color: var(--wd-ui-primary);
+}
+
+.avatar-option.selected {
+    background: var(--wd-brand-sage);
+}
+
+.avatar-option span {
+    overflow-wrap: anywhere;
+}
+
+.avatar-change-button {
+    min-height: 36px;
+    padding: 6px 10px;
+    background: none;
+    border: 0;
+    color: var(--wd-ui-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.avatar-option:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.avatar-option:focus-visible,
+.avatar-change-button:focus-visible {
+    outline: 2px solid var(--wd-ui-primary);
+    outline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+    .avatar-change-button {
+        min-height: 44px;
+    }
+}

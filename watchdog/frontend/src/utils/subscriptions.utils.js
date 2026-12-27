@@ -1,3 +1,4 @@
+import { formatDisplayDate as formatDateForLocale } from './date.utils.js';
 import i18n from '../i18n/index.js';
 
 export const SUBSCRIPTION_CATEGORIES = [
@@ -460,3 +461,6 @@ export const isNameReplaced = (previousName, nextName) => {
     return previous.slice(0, 2) !== next.slice(0, 2) &&
         previous.slice(-2) !== next.slice(-2);
 };
+
+export const formatDisplayDate = (value, locale = i18n.resolvedLanguage === 'he' ? 'he-IL' : 'en-US') =>
+    formatDateForLocale(value, locale);

@@ -259,10 +259,6 @@
 
 /* Dashboard page */
 
-.dashboard-shell .subscriptions-page > .page-header {
-    margin: 0 0 6px;
-}
-
 .dashboard-shell .subscriptions-page {
     max-width: none;
     padding: 0;
@@ -641,7 +637,7 @@ button.highlight-title:hover {
 }
 
 .dashboard-table th:last-child,
-.dashboard-table td:last-child {
+.dashboard-table tr[data-subscription-id] > td:last-child {
     width: 28px;
 }
 
@@ -800,7 +796,9 @@ button.highlight-title:hover {
         border-radius: 0;
         background: none;
     }
+}
 
+@media (max-width: 640px) {
     .dashboard-table .dashboard-empty-row {
         display: block;
     }
@@ -821,14 +819,7 @@ button.highlight-title:hover {
     margin: 16px 0 8px;
 }
 
-.dashboard-filter-tabs {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.dashboard-filter-tab {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -846,19 +837,13 @@ button.highlight-title:hover {
     transition: all 160ms ease;
 }
 
-.dashboard-filter-tab span {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) span {
     font-size: 12px;
     font-weight: 400;
     opacity: 0.75;
 }
 
-.dashboard-filter-tab.active {
-    background: #203e32;
-    border-color: #203e32;
-    color: #fffdf7;
-}
-
-.dashboard-filter-tab:not(.active):hover {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)):not(.active):hover {
     background: #e9eee4;
     border-color: #cbd8c6;
 }
@@ -872,14 +857,8 @@ button.highlight-title:hover {
 }
 
 @media (max-width: 640px) {
-    .dashboard-filter-tabs {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        max-width: 100%;
-        padding-bottom: 4px;
-    }
 
-    .dashboard-filter-tab {
+    .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
         flex-shrink: 0;
     }
 }
@@ -905,14 +884,14 @@ button.highlight-title:hover {
     margin: 18px 0 10px;
 }
 
-.dashboard-filter-tab {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
     padding: 9px 12px;
     background: rgba(255, 255, 255, 0.45);
     border: 1px solid #dfd5c8;
     font-size: 12px;
 }
 
-.dashboard-filter-tab.active {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)).active {
     background: #203e32;
     border-color: #203e32;
     color: #fffdf7;
@@ -966,14 +945,7 @@ button.highlight-title:hover {
     margin: 16px 0 8px;
 }
 
-.dashboard-filter-tabs {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.dashboard-filter-tab {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -991,19 +963,13 @@ button.highlight-title:hover {
     transition: all 160ms ease;
 }
 
-.dashboard-filter-tab span {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) span {
     font-size: 12px;
     font-weight: 400;
     opacity: 0.75;
 }
 
-.dashboard-filter-tab.active {
-    background: #203e32;
-    border-color: #203e32;
-    color: #fffdf7;
-}
-
-.dashboard-filter-tab:not(.active):hover {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)):not(.active):hover {
     background: #e9eee4;
     border-color: #cbd8c6;
 }
@@ -1017,14 +983,8 @@ button.highlight-title:hover {
 }
 
 @media (max-width: 640px) {
-    .dashboard-filter-tabs {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        max-width: 100%;
-        padding-bottom: 4px;
-    }
 
-    .dashboard-filter-tab {
+    .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
         flex-shrink: 0;
     }
 }
@@ -1050,14 +1010,14 @@ button.highlight-title:hover {
     margin: 18px 0 10px;
 }
 
-.dashboard-filter-tab {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
     padding: 9px 12px;
     background: rgba(255, 255, 255, 0.45);
     border: 1px solid #dfd5c8;
     font-size: 12px;
 }
 
-.dashboard-filter-tab.active {
+.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)).active {
     background: #203e32;
     border-color: #203e32;
     color: #fffdf7;
@@ -1101,7 +1061,7 @@ button.highlight-title:hover {
     text-align: center;
 }
 
-.dashboard-empty-row h3 {
+.dashboard-empty-row > h3 {
     margin: 0 0 14px;
     font-size: 15px;
     font-weight: 600;
@@ -1447,4 +1407,17 @@ html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:fi
 }
 html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:last-child {
     box-shadow: inset 2px 0 0 #9c7048;
+}
+
+
+/* Keep long subscription names inside the row */
+
+.dashboard-table tbody tr[data-subscription-id] > td:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-table tbody tr[data-subscription-id] > td:first-child > * {
+    min-width: 0;
+    max-width: 100%;
 }

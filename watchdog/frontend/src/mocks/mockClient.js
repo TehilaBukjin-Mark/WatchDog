@@ -1,4 +1,8 @@
 import {
+    DEFAULT_AVATAR_ID,
+    isValidAvatarId,
+} from '../constants/avatar-ids.constants.js';
+import {
     mockUserResponse,
     mockAuthResponse,
     MOCK_REFERENCE_DATE,
@@ -46,6 +50,15 @@ function createApiError(status, code, message, details = []) {
     };
 }
 
+function withMockAvatar(user) {
+    return {
+        ...user,
+        avatarId: isValidAvatarId(user.avatarId)
+            ? user.avatarId
+            : DEFAULT_AVATAR_ID,
+    };
+}
+
 function getEffectiveMockUser() {
     try {
         const raw = localStorage.getItem('watchdog_mock_user');
@@ -54,12 +67,12 @@ function getEffectiveMockUser() {
             const baseUser = parsed.email === MOCK_NOTIFICATION_TESTER_EMAIL
                 ? mockNotificationTesterUser
                 : mockUserResponse.data.user;
-            return { ...clone(baseUser), ...parsed };
+            return withMockAvatar({ ...clone(baseUser), ...parsed });
         }
     } catch {
         // ignore storage errors
     }
-    return clone(mockUserResponse.data.user);
+    return withMockAvatar(clone(mockUserResponse.data.user));
 }
 
 const isNotificationTesterSession = () =>
@@ -72,7 +85,7 @@ const getCurrentMockUserId = () =>
 
 function saveMockUser(user) {
     try {
-        localStorage.setItem('watchdog_mock_user', JSON.stringify(user));
+        localStorage.setItem('watchdog_mock_user', JSON.stringify(withMockAvatar(user)));
     } catch {
         // ignore storage errors
     }
@@ -1798,7 +1811,7 @@ const mockClient = {
             resetMockSessionStores();
             return {
                 success: true,
-                data: { token: mockAuthResponse.data.token, user },
+                data: { token: mockAuthResponse.data.token, user: withMockAvatar(user) },
                 meta: {},
             };
         }
@@ -1822,7 +1835,7 @@ const mockClient = {
             saveMockUser(user);
             return {
                 success: true,
-                data: { token: mockAuthResponse.data.token, user },
+                data: { token: mockAuthResponse.data.token, user: withMockAvatar(user) },
                 meta: {},
             };
         }
@@ -1863,9 +1876,25 @@ const mockClient = {
             if (body.preferredLanguage !== undefined && !['en', 'he'].includes(body.preferredLanguage)) {
                 throw createApiError(400, 'VALIDATION_ERROR', 'Preferred language must be en or he');
             }
+            if (
+                body.avatarId !== undefined &&
+                !isValidAvatarId(body.avatarId)
+            ) {
+                throw createApiError(
+                    400,
+                    'VALIDATION_ERROR',
+                    'Invalid avatar selection',
+                    [{
+                        field: 'avatarId',
+                        message: 'Please select a valid avatar',
+                    }]
+                );
+            }
+
             const current = getEffectiveMockUser();
             const updated = {
                 ...current,
+                avatarId: body.avatarId ?? current.avatarId,
                 ...(body.name !== undefined ? { name: body.name.trim() } : {}),
                 ...(body.preferredLanguage !== undefined
                     ? { preferredLanguage: body.preferredLanguage }
@@ -2148,6 +2177,65 @@ const mockClient = {
             }
 
             product.documents = [...(product.documents || []), ...docResult.documents];
+            product.updatedAt = new Date().toISOString();
+            recalculateProductWarrantyFields(product);
+
+            return {
+                success: true,
+                data: { product: clone(product) },
+            };
+        }
+
+        if (method === 'PATCH' && /^\/products\/[^/]+\/documents\/[^/]+$/.test(url)) {
+            requireAuth();
+
+            const parts = url.split('/');
+            const productId = parts[2];
+            const docId = parts[4];
+
+            const store = getProductsStore();
+            const product = store.find(item => item._id === productId);
+
+            if (!product) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Product not found');
+            }
+
+            const document = (product.documents || []).find(doc => doc._id === docId);
+
+            if (!document) {
+                throw createApiError(404, 'RESOURCE_NOT_FOUND', 'Product or document not found');
+            }
+
+            const fileName = typeof body.fileName === 'string'
+                ? body.fileName.trim()
+                : '';
+
+            if (
+                !fileName ||
+                fileName.length > 255 ||
+                fileName === '.' ||
+                fileName === '..' ||
+                /[<>:"\/\\|?*\u0000-\u001F\u007F]/.test(fileName)
+            ) {
+                throw createApiError(400, 'VALIDATION_ERROR', 'Invalid file name');
+            }
+
+            const getExtension = name => {
+                const dot = name.lastIndexOf('.');
+                return dot > 0 && dot < name.length - 1
+                    ? name.slice(dot).toLowerCase()
+                    : '';
+            };
+
+            if (getExtension(fileName) !== getExtension(document.fileName)) {
+                throw createApiError(
+                    400,
+                    'VALIDATION_ERROR',
+                    'The file extension cannot be changed'
+                );
+            }
+
+            document.fileName = fileName;
             product.updatedAt = new Date().toISOString();
             recalculateProductWarrantyFields(product);
 

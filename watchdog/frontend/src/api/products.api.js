@@ -82,3 +82,9 @@ export async function fetchDocumentBlob(productId, docId) {
         responseType: 'blob',
     });
 }
+
+export async function renameProductDocument(productId, docId, fileName) {
+    return client.patch(`/products/${productId}/documents/${docId}`, {
+        fileName
+    });
+}

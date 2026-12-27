@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
+import { CreditCard as EmptySubscriptionIcon } from 'lucide-react';
+import PageEmptyState from '../common/PageEmptyState.jsx';
 import React from 'react';
 import BrandLogo from './BrandLogo.jsx';
 
 import {
     formatCurrency,
-    formatDate,
+    formatDisplayDate,
     formatShortDate,
     getNextChargeDate,
     getFrequencyLabel
@@ -42,6 +44,7 @@ export default function SubscriptionTable({
     sortOrder,
     onSortChange,
     onResetFilters,
+    onAdd,
     children,
     onViewDetails,
     onEdit,
@@ -54,7 +57,7 @@ export default function SubscriptionTable({
     const { t } = useTranslation();
 
     return (
-        <section className="dashboard-table-card">
+        <section className={`dashboard-table-card${allSubscriptions.length === 0 ? " dashboard-table-card--empty" : ""}`}>
             <div className="dashboard-table-heading">
                 <h2>{t("subscriptions.allSubscriptions")}</h2>
 
@@ -94,20 +97,27 @@ export default function SubscriptionTable({
                         {subscriptions.length === 0 && (
                         <tr>
                             <td colSpan={5} className="dashboard-empty-row">
-                                <h3>
-                                    {allSubscriptions.length === 0
-                                        ? t("subscriptions.noSubscriptions")
-                                        : t("subscriptions.noMatchingSubscriptions")}
-                                </h3>
-
-                                {allSubscriptions.length > 0 && (
-                                    <button
-                                        type="button"
-                                        className="dashboard-filter-tab"
-                                        onClick={onResetFilters}
-                                    >
-                                        {t("subscriptions.resetFilters")}
-                                    </button>
+                                {allSubscriptions.length === 0 ? (
+                                    <PageEmptyState
+                                        icon={EmptySubscriptionIcon}
+                                        title={t("subscriptions.noSubscriptions")}
+                                        action={{
+                                            label: t('subscriptions.addFirst'),
+                                            disabled: isMutating,
+                                            onClick: onAdd,
+                                        }}
+                                    />
+                                ) : (
+                                    <>
+                                        <h3>{t("subscriptions.noMatchingSubscriptions")}</h3>
+                                        <button
+                                            type="button"
+                                            className="dashboard-filter-tab"
+                                            onClick={onResetFilters}
+                                        >
+                                            {t("subscriptions.resetFilters")}
+                                        </button>
+                                    </>
                                 )}
                             </td>
                         </tr>
@@ -169,7 +179,7 @@ export default function SubscriptionTable({
 
                                     <td>
                                         {canceled ? '—' : (
-                                            <span title={formatDate(getNextChargeDate(sub))}>
+                                            <span title={formatDisplayDate(getNextChargeDate(sub))}>
                                                 {formatShortDate(getNextChargeDate(sub))}
                                             </span>
                                         )}

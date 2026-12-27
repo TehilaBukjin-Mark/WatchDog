@@ -162,7 +162,8 @@
     "sharedWithOthers_one": "shared with {{count}} other",
     "sharedWithOthers_two": "shared with {{count}} others",
     "sharedWithOthers_other": "shared with {{count}} others",
-    "cancelledLabel": "Cancelled"
+    "cancelledLabel": "Cancelled",
+    "addFirst": "Add your first subscription"
   },
   "frequencies": {
     "daily": "Daily",
@@ -439,7 +440,15 @@
     "googleCredentialType": "Google credential must be a string",
     "googleCredentialInvalid": "Invalid Google credential",
     "invalidAuthResponse": "Invalid authentication response",
-    "sniffingSubscriptions": "Sniffing out your subscriptions..."
+    "sniffingSubscriptions": "Sniffing out your subscriptions...",
+    "avatarInvalidSelection": "Invalid avatar selection",
+    "avatarSelectValid": "Please select a valid avatar",
+    "avatarSaveFailed": "Could not save avatar.",
+    "avatarInvalidResponse": "Invalid avatar response",
+    "documentRenamed": "Document renamed successfully",
+    "documentRenameFailed": "Failed to rename document",
+    "invalidFileName": "Invalid file name",
+    "fileExtensionCannotChange": "The file extension cannot be changed"
   },
   "feedback": {
     "retry": "Try again",
@@ -630,7 +639,16 @@
     "documentTypeRedesign": "Document type",
     "deleteProductRedesign": "Delete product",
     "editDetailsRedesign": "Edit details",
-    "detailsAction": "Product"
+    "detailsAction": "Receipts &",
+    "editName": "Edit {{name}}",
+    "invalidFileName": "Enter a valid file name.",
+    "photos": "Product photos",
+    "viewPhoto": "View product photo {{name}}",
+    "newFileName": "New file name",
+    "saveFileName": "Save file name",
+    "cancelRename": "Cancel rename",
+    "renameFile": "Rename {{name}}",
+    "rename": "Rename"
   },
   "productStatus": {
     "ALL": "All",
@@ -753,5 +771,16 @@
     "emptyStop": "{{date}}: nothing due",
     "trialEnds": "{{name}} trial ends",
     "introEnds": "{{name}} intro price ends"
+  },
+  "avatar": {
+    "change": "Change avatar",
+    "choose": "Choose your WatchDog",
+    "saving": "Saving...",
+    "save": "Save avatar",
+    "names": {
+      "original": "The Original",
+      "blue": "The Blue Dog",
+      "scarf": "The Explorer"
+    }
   }
 }

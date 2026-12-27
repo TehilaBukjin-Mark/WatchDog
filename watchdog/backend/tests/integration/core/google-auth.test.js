@@ -226,6 +226,27 @@ describe('Google Authentication Integration', () => {
     );
   });
 
+  it('preserves the selected avatar on subsequent Google login', async (t) => {
+    const first = await createGoogleAccount(t, 'avatar-repeat');
+
+    assert.equal(first.user.avatarId, 'original');
+
+    const result = await request(
+      'PATCH', '/users/me', { avatarId: 'scarf' }, first.token
+    );
+
+    assert.equal(result.status, 200);
+
+    const stored = await User.findById(first.user._id);
+
+    assert.equal(stored.avatarId, 'scarf');
+
+    const second = await googleLogin();
+
+    assert.equal(second.status, 200);
+    assert.equal(second.body.data.user.avatarId, 'scarf');
+  });
+
   it('creates only one account during concurrent Google registration', async (t) => {
     const payload = identity('concurrent');
     mockGoogle(t, payload);

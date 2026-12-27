@@ -162,7 +162,8 @@
     "sharedWithOthers_one": "משותף עם משתתף נוסף",
     "sharedWithOthers_two": "משותף עם {{count}} משתתפים נוספים",
     "sharedWithOthers_other": "משותף עם {{count}} משתתפים נוספים",
-    "cancelledLabel": "מבוטל"
+    "cancelledLabel": "מבוטל",
+    "addFirst": "הוספת המנוי הראשון"
   },
   "frequencies": {
     "daily": "יומי",
@@ -439,7 +440,15 @@
     "googleCredentialType": "פרטי האימות של Google חייבים להיות מחרוזת",
     "googleCredentialInvalid": "פרטי אימות Google אינם תקינים",
     "invalidAuthResponse": "התקבלה תשובת התחברות לא תקינה",
-    "sniffingSubscriptions": "מחפשים את המנויים שלך..."
+    "sniffingSubscriptions": "מחפשים את המנויים שלך...",
+    "avatarInvalidSelection": "בחירת האווטאר אינה תקינה",
+    "avatarSelectValid": "יש לבחור אווטאר תקין",
+    "avatarSaveFailed": "לא ניתן לשמור את האווטאר.",
+    "avatarInvalidResponse": "התקבלה תגובת אווטאר לא תקינה",
+    "documentRenamed": "שם המסמך שונה בהצלחה",
+    "documentRenameFailed": "שינוי שם המסמך נכשל",
+    "invalidFileName": "שם הקובץ אינו תקין",
+    "fileExtensionCannotChange": "לא ניתן לשנות את סיומת הקובץ"
   },
   "feedback": {
     "retry": "ניסיון נוסף",
@@ -618,7 +627,7 @@
     "deleteSuffix": "? פעולה זו תמחק לצמיתות גם את כל הקבלות והמסמכים המצורפים.",
     "deleteConfirmRedesign": "כן, למחוק את המוצר",
     "receiptsHelp": "עד {{max}} קבצים, PDF או תמונה",
-    "detailsSubject": "המוצר",
+    "detailsSubject": "ופרטים",
     "loadingDetails": "טוען את פרטי המוצר",
     "purchaseDateRedesign": "תאריך רכישה",
     "warrantyEnded": "האחריות הסתיימה",
@@ -630,7 +639,16 @@
     "documentTypeRedesign": "סוג המסמך",
     "deleteProductRedesign": "מחיקת המוצר",
     "editDetailsRedesign": "עריכת פרטים",
-    "detailsAction": "פרטי"
+    "detailsAction": "קבלות",
+    "editName": "עריכת {{name}}",
+    "invalidFileName": "יש להזין שם קובץ תקין.",
+    "photos": "תמונות המוצר",
+    "viewPhoto": "צפייה בתמונת המוצר {{name}}",
+    "newFileName": "שם קובץ חדש",
+    "saveFileName": "שמירת שם הקובץ",
+    "cancelRename": "ביטול שינוי השם",
+    "renameFile": "שינוי השם של {{name}}",
+    "rename": "שינוי שם"
   },
   "productStatus": {
     "ALL": "הכול",
@@ -753,5 +771,16 @@
     "emptyStop": "{{date}}: אין חיובים או אירועים",
     "trialEnds": "סיום ניסיון חינם: {{name}}",
     "introEnds": "סיום מחיר היכרות: {{name}}"
+  },
+  "avatar": {
+    "change": "החלפת אווטאר",
+    "choose": "בחירת כלב WatchDog",
+    "saving": "שומר...",
+    "save": "שמירת אווטאר",
+    "names": {
+      "original": "הכלב המקורי",
+      "blue": "הכלב הכחול",
+      "scarf": "הכלב החוקר"
+    }
   }
 }

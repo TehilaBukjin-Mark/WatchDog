@@ -320,6 +320,39 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
   });
 
   describe('PATCH /me', () => {
+
+    for (const [avatarId, status] of [
+      ['original', 200],
+      ['blue', 200],
+      ['scarf', 200],
+      ['unknown-avatar', 400],
+      [123, 400],
+    ]) {
+      it(`validates avatar selection: ${avatarId}`, async () => {
+        const res = await fetch(`${baseUrl}/me`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ avatarId }),
+        });
+
+        const body = await res.json();
+        assert.equal(res.status, status);
+
+        if (status === 200) {
+          assert.equal(body.data.avatarId, avatarId);
+          const stored = [...usersStore.values()].find(
+            (user) => String(user._id) === String(body.data._id)
+          );
+          assert.equal(stored.avatarId, avatarId);
+        } else {
+          assert.equal(body.error.code, 'VALIDATION_ERROR');
+        }
+      });
+    }
+
     it('updates the name and email notification preference successfully', async () => {
       const res = await fetch(`${baseUrl}/me`, {
         method: 'PATCH',
