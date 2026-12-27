@@ -31,8 +31,8 @@ const updateMeValidation = [
     .isBoolean({ strict: true })
     .withMessage('Email notification preference must be a boolean'),
   body().custom((value, { req }) => {
-    if (req.body.name === undefined && req.body.emailNotificationsEnabled === undefined) {
-      throw new Error('At least one field must be provided (name or emailNotificationsEnabled)');
+    if (req.body.name === undefined && req.body.emailNotificationsEnabled === undefined && req.body.avatarId === undefined) {
+      throw new Error('At least one field must be provided (name, emailNotificationsEnabled or avatarId)');
     }
     return true;
   }),

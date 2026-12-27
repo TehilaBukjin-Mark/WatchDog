@@ -10,8 +10,7 @@ import {
     RefreshCw,
     CheckCircle2,
 } from 'lucide-react';
-import PageHeader from '../components/common/PageHeader';
-import greenCapDog from '../assets/watchdog/green-cap-dog.png';
+import WatchDogPageHeader from '../components/common/WatchDogPageHeader.jsx';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import NotificationCard from '../components/notifications/NotificationCard';
@@ -369,10 +368,9 @@ export default function NotificationsPage() {
             )}
 
             <div className="wd-notifications-page">
-                <PageHeader
+                <WatchDogPageHeader
                     title="Notifications"
                     subtitle={getNotificationsSummary(notifications)}
-                    illustration={greenCapDog}
                     className="wd-notifications-hero"
                 />
 

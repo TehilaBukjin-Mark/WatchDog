@@ -31,7 +31,7 @@
         radial-gradient(ellipse 75% 90% at 100% 82%, #dfebda, transparent),
         var(--wd-products-background);
     color: var(--wd-products-text);
-    font-family: var(--wd-font);
+    font-family: var(--wd-app-font-family);
 }
 
 .dashboard-shell .dashboard-header,
@@ -66,6 +66,7 @@
     font-weight: 800;
     letter-spacing: -1.06px;
     line-height: 45px;
+    font-family: var(--wd-app-font-family);
 }
 
 .dashboard-shell .page-header-subtitle,
@@ -76,6 +77,7 @@
     font-size: 14px;
     line-height: 18px;
     opacity: 1;
+    font-family: var(--wd-app-font-family);
 }
 
 /* Header */
@@ -175,5 +177,6 @@
         font-size: 26px;
         letter-spacing: -1px;
         line-height: 31px;
+        font-family: var(--wd-app-font-family);
     }
 }

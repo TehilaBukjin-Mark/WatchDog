@@ -1,3 +1,4 @@
+const { AVATAR_IDS } = require('../../constants/avatars.constants.js');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const env = require('../../config/env');
@@ -25,7 +26,7 @@ const userService = {
     return sanitizeUser(user);
   },
 
-  async updateMe(userId, { name, emailNotificationsEnabled }) {
+  async updateMe(userId, { name, emailNotificationsEnabled, avatarId }) {
     const updateFields = {};
 
     if (name !== undefined) {
@@ -36,6 +37,27 @@ const userService = {
       updateFields.emailNotificationsEnabled = Boolean(
         emailNotificationsEnabled
       );
+    }
+
+    if (avatarId !== undefined) {
+      if (
+        typeof avatarId !== 'string' ||
+        !AVATAR_IDS.includes(avatarId)
+      ) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          'Invalid avatar selection',
+          [
+            {
+              field: 'avatarId',
+              message: 'Please select a valid avatar',
+            },
+          ]
+        );
+      }
+
+      updateFields.avatarId = avatarId;
     }
 
     const updatedUser = await userRepository.updateUserById(

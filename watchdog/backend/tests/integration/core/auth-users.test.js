@@ -186,6 +186,39 @@ describe('Auth & Users Integration Tests (Issue 2.4)', () => {
     assert.equal(user.emailNotificationsEnabled, false);
   });
 
+  it('persists avatar selections in MongoDB', async () => {
+    const before = await User.findOne({ email }).lean();
+
+    for (const avatarId of ['blue', 'scarf', 'original']) {
+      const result = await request(
+        'PATCH', '/users/me', { avatarId }, accessToken
+      );
+
+      assert.equal(result.status, 200);
+
+      const saved = await User.findOne({ email }).lean();
+
+      assert.equal(saved.avatarId, avatarId);
+      assert.equal(saved.name, before.name);
+      assert.equal(saved.email, before.email);
+      assert.equal(
+        saved.emailNotificationsEnabled,
+        before.emailNotificationsEnabled
+      );
+    }
+
+    for (const avatarId of [null, '', 123, {}, [], 'unknown', ' blue ']) {
+      const result = await request(
+        'PATCH', '/users/me', { avatarId }, accessToken
+      );
+
+      assert.equal(result.status, 400);
+
+      const saved = await User.findOne({ email }).lean();
+      assert.equal(saved.avatarId, 'original');
+    }
+  });
+
   it('changes the password and allows login with the new password', async () => {
     const newPassword = 'ChangedPassword123!';
 

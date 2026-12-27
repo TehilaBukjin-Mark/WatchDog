@@ -1,4 +1,8 @@
 import {
+    DEFAULT_AVATAR_ID,
+    isValidAvatarId,
+} from '../constants/avatar-ids.constants.js';
+import {
     mockUserResponse,
     mockAuthResponse,
     MOCK_REFERENCE_DATE,
@@ -46,6 +50,15 @@ function createApiError(status, code, message, details = []) {
     };
 }
 
+function withMockAvatar(user) {
+    return {
+        ...user,
+        avatarId: isValidAvatarId(user.avatarId)
+            ? user.avatarId
+            : DEFAULT_AVATAR_ID,
+    };
+}
+
 function getEffectiveMockUser() {
     try {
         const raw = localStorage.getItem('watchdog_mock_user');
@@ -54,12 +67,12 @@ function getEffectiveMockUser() {
             const baseUser = parsed.email === MOCK_NOTIFICATION_TESTER_EMAIL
                 ? mockNotificationTesterUser
                 : mockUserResponse.data.user;
-            return { ...clone(baseUser), ...parsed };
+            return withMockAvatar({ ...clone(baseUser), ...parsed });
         }
     } catch {
         // ignore storage errors
     }
-    return clone(mockUserResponse.data.user);
+    return withMockAvatar(clone(mockUserResponse.data.user));
 }
 
 const isNotificationTesterSession = () =>
@@ -72,7 +85,7 @@ const getCurrentMockUserId = () =>
 
 function saveMockUser(user) {
     try {
-        localStorage.setItem('watchdog_mock_user', JSON.stringify(user));
+        localStorage.setItem('watchdog_mock_user', JSON.stringify(withMockAvatar(user)));
     } catch {
         // ignore storage errors
     }
@@ -1798,7 +1811,7 @@ const mockClient = {
             resetMockSessionStores();
             return {
                 success: true,
-                data: { token: mockAuthResponse.data.token, user },
+                data: { token: mockAuthResponse.data.token, user: withMockAvatar(user) },
                 meta: {},
             };
         }
@@ -1818,7 +1831,7 @@ const mockClient = {
             saveMockUser(user);
             return {
                 success: true,
-                data: { token: mockAuthResponse.data.token, user },
+                data: { token: mockAuthResponse.data.token, user: withMockAvatar(user) },
                 meta: {},
             };
         }
@@ -1856,9 +1869,25 @@ const mockClient = {
 
         if (method === 'PATCH' && url === '/users/me') {
             requireAuth();
+            if (
+                body.avatarId !== undefined &&
+                !isValidAvatarId(body.avatarId)
+            ) {
+                throw createApiError(
+                    400,
+                    'VALIDATION_ERROR',
+                    'Invalid avatar selection',
+                    [{
+                        field: 'avatarId',
+                        message: 'Please select a valid avatar',
+                    }]
+                );
+            }
+
             const current = getEffectiveMockUser();
             const updated = {
                 ...current,
+                avatarId: body.avatarId ?? current.avatarId,
                 ...(body.name !== undefined ? { name: body.name.trim() } : {}),
                 ...(body.emailNotificationsEnabled !== undefined
                     ? { emailNotificationsEnabled: Boolean(body.emailNotificationsEnabled) }

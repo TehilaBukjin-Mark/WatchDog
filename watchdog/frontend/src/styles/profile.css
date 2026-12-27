@@ -58,10 +58,9 @@
 .profile-avatar img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    object-position: 78% top;
-    transform: translateY(6%) scale(1.15);
-    transform-origin: center top;
+    display: block;
+    object-fit: contain;
+    object-position: center;
 }
 
 .profile-identity {
@@ -726,5 +725,82 @@
 
     .password-dialog-form {
         padding: 26px 22px 22px;
+    }
+}
+
+/* Avatar picker */
+.modal-overlay .modal:has(.avatar-picker) {
+    max-width: var(--ui-modal-sm, 440px);
+}
+
+.avatar-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.avatar-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 8px;
+    border: 1px solid var(--wd-ui-border);
+    border-radius: var(--wd-radius-input);
+    background: var(--wd-ui-surface);
+    color: var(--wd-ui-primary);
+    font: inherit;
+    font-size: 12px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.avatar-option img {
+    width: min(100%, 88px);
+    height: auto;
+    aspect-ratio: 1;
+}
+
+.avatar-option.selected,
+.avatar-option:hover {
+    border-color: var(--wd-ui-primary);
+}
+
+.avatar-option.selected {
+    background: var(--wd-brand-sage);
+}
+
+.avatar-option span {
+    overflow-wrap: anywhere;
+}
+
+.avatar-change-button {
+    min-height: 36px;
+    padding: 6px 10px;
+    background: none;
+    border: 0;
+    color: var(--wd-ui-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.avatar-option:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.avatar-option:focus-visible,
+.avatar-change-button:focus-visible {
+    outline: 2px solid var(--wd-ui-primary);
+    outline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+    .avatar-change-button {
+        min-height: 44px;
     }
 }

@@ -7,7 +7,7 @@ import {
     formatDaysUntil,
     formatShortDate
 } from '../../utils/subscriptions.utils.js';
-import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
+import useAvatarImage from '../../hooks/useAvatarImage.js';
 
 const FIRST_WALK_DELAY = 900;
 const FIRST_WALK_STAY = 3600;
@@ -21,6 +21,7 @@ function getStopLabel({ day, date, events }) {
 }
 
 export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) {
+    const greenCapDog = useAvatarImage();
     const stops = useMemo(() => buildTimeline(subscriptions), [subscriptions]);
     const firstStopDay = stops.find((stop) => stop.day > 0)?.day;
 

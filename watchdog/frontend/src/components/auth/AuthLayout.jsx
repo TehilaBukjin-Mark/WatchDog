@@ -2,7 +2,7 @@ import React from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import Button from '../common/Button.jsx';
 import PawIcon from '../common/PawIcon.jsx';
-import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
+import greenCapDog from '../../assets/watchdog/green-cap-dog.webp';
 import '../../styles/auth-redesign.css';
 
 function GoogleAuthButton({ onSuccess, onError, disabled }) {

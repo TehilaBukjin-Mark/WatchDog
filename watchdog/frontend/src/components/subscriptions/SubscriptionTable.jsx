@@ -1,6 +1,5 @@
 import { CreditCard as EmptySubscriptionIcon } from 'lucide-react';
 import PageEmptyState from '../common/PageEmptyState.jsx';
-import EmptyStateButton from '../common/Button.jsx';
 import React from 'react';
 import BrandLogo from './BrandLogo.jsx';
 
@@ -96,14 +95,12 @@ export default function SubscriptionTable({
                                     <PageEmptyState
                                         icon={EmptySubscriptionIcon}
                                         title="No subscriptions yet"
-                                    >
-                                        <EmptyStateButton
-                                            disabled={isMutating}
-                                            onClick={onAdd}
-                                        >
-                                            Add your first subscription
-                                        </EmptyStateButton>
-                                    </PageEmptyState>
+                                        action={{
+                                            label: 'Add your first subscription',
+                                            disabled: isMutating,
+                                            onClick: onAdd,
+                                        }}
+                                    />
                                 ) : (
                                     <>
                                         <h3>No matching subscriptions</h3>

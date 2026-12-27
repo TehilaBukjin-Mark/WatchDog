@@ -1,3 +1,4 @@
+import UserAvatar from './UserAvatar.jsx';
 import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -39,8 +40,8 @@ export default function DashboardHeader({ user, onLogout }) {
         };
     }, []);
 
-    const initial =
-        user?.name?.trim()?.charAt(0)?.toUpperCase() || 'U';
+
+    const initial = Array.from(user?.name?.trim() || 'U')[0].toUpperCase();
 
     return (
         <header className="dashboard-header">
@@ -65,7 +66,7 @@ export default function DashboardHeader({ user, onLogout }) {
                     <div className="dashboard-account-menu">
                         <div className="dashboard-account-identity">
                             <span className="dashboard-account-initial">
-                                {initial}
+                                <UserAvatar avatarId={user?.avatarId} size={32} />
                             </span>
                             <div className="dashboard-account-name">
                                 <strong>{user?.name?.trim() || 'User'}</strong>

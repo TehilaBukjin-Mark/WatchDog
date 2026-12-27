@@ -481,19 +481,19 @@ export default function ProductsPage() {
                         </Button>
                     </Card>
                 ) : products.length === 0 ? (
-                    <PageEmptyState icon={ShieldCheck} title="No products yet">
-                        <Button
-                            disabled={isMutating}
-                            onClick={() => {
+                    <PageEmptyState
+                        icon={ShieldCheck}
+                        title="No products yet"
+                        action={{
+                            label: 'Add your first product',
+                            disabled: isMutating,
+                            onClick: () => {
                                 if (mutationLockRef.current) return;
-
                                 setEditingProduct(null);
                                 setIsFormOpen(true);
-                            }}
-                        >
-                            Add your first product
-                        </Button>
-                    </PageEmptyState>
+                            },
+                        }}
+                    />
                 ) : visibleProducts.length === 0 ? (
                     <Card className="wd-card wd-products-state">
                         <SearchX size={36} />

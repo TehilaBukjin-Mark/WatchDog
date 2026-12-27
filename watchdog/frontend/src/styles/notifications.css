@@ -3,25 +3,10 @@
 .wd-notifications-page {
     min-width: 0;
     color: var(--wd-products-text);
-    font-family: var(--wd-ui-font);
+    font-family: var(--wd-app-font-family);
 }
 
 /* The dog stands on the line under the title */
-
-.wd-notifications-page .wd-notifications-hero {
-    align-items: end;
-    margin: 0;
-    padding-bottom: 0;
-    border-bottom: 1.5px solid var(--wd-products-line);
-}
-
-.wd-notifications-hero .page-header-text {
-    padding-bottom: 24px;
-}
-
-.wd-notifications-hero .page-header-illustration {
-    margin: -34px 24px -3px 0;
-}
 
 /* Filters and page actions */
 
@@ -34,7 +19,6 @@
     margin: 16px 0 28px;
 }
 
-.wd-notification-tabs,
 .wd-notification-tools,
 .wd-notification-read-filter {
     display: flex;
@@ -42,16 +26,11 @@
     flex-wrap: wrap;
 }
 
-.wd-notification-tabs {
-    gap: 8px 24px;
-}
-
 .wd-notification-tools {
     gap: 8px 22px;
     margin-left: auto;
 }
 
-.wd-notification-tabs button,
 .wd-notification-text-button {
     padding: 5px 0;
     border: none;
@@ -61,19 +40,6 @@
     font-weight: 500;
     cursor: pointer;
     transition: color var(--wd-transition);
-}
-
-.wd-notification-tabs button {
-    color: var(--wd-products-muted);
-}
-
-.wd-notification-tabs button:hover,
-.wd-notification-tabs button[aria-pressed='true'] {
-    color: var(--wd-products-text);
-}
-
-.wd-notification-tabs button[aria-pressed='true'] {
-    font-weight: 700;
 }
 
 .wd-notification-text-button {
@@ -484,7 +450,6 @@
 
 /* Accessibility */
 
-.wd-notification-tabs button:focus-visible,
 .wd-notification-text-button:focus-visible,
 .wd-notification-read-filter button:focus-visible,
 .wd-notifications-page .button:focus-visible {
@@ -501,20 +466,9 @@
 }
 
 @media (max-width: 600px) {
-    .wd-notifications-hero .page-header-illustration {
-        margin: -12px 0 -2px;
-    }
 
     .wd-notification-toolbar {
         margin-bottom: 24px;
-    }
-
-    .wd-notification-tabs {
-        gap: 4px 16px;
-    }
-
-    .wd-notification-tabs button {
-        font-size: 13px;
     }
 
     .wd-notification-tools {
@@ -536,8 +490,7 @@
         animation: none;
     }
 
-    .wd-notifications-page .wd-notification-card,
-    .wd-notification-tabs button {
+    .wd-notifications-page .wd-notification-card {
         transition: none;
     }
 }

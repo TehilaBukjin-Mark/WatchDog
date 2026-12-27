@@ -171,3 +171,7 @@
     --wd-highlight-background: #e1ecd9;
     --wd-highlight-border: #4f8562;
 }
+
+:root {
+    --wd-app-font-family: "WatchDog Shekel", "Plus Jakarta Sans", sans-serif;
+}

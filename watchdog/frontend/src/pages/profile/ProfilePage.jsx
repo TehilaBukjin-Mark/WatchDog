@@ -1,3 +1,4 @@
+import AvatarPickerModal from '../../components/profile/AvatarPickerModal.jsx';
 import React, { useEffect, useState } from 'react';
 import useLogoutRedirect from '../../hooks/useLogoutRedirect.js';
 import Button from '../../components/common/Button.jsx';
@@ -20,7 +21,7 @@ import {
     MIN_PASSWORD_LENGTH
 } from '../../utils/auth.utils.js';
 
-import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
+import UserAvatar from '../../components/common/UserAvatar.jsx';
 import '../../styles/profile.css';
 
 export default function ProfilePage() {
@@ -29,6 +30,7 @@ export default function ProfilePage() {
 
     // Modal state
 
+    const [isAvatarOpen, setIsAvatarOpen] = useState(false);
     const [isPasswordOpen, setIsPasswordOpen] = useState(false);
     const [isEmailOpen, setIsEmailOpen] = useState(false);
 
@@ -300,11 +302,9 @@ export default function ProfilePage() {
                     <div className="profile-identity">
 
                         <div className="profile-avatar">
-                            <img
-                                src={greenCapDog}
-                                alt="WatchDog mascot"
-                            />
+                            <UserAvatar avatarId={user?.avatarId} size={96} />
                         </div>
+                        <button type="button" className="avatar-change-button" onClick={() => setIsAvatarOpen(true)}>Change avatar</button>
 
                         <h2>
                             {user?.name || 'WatchDog user'}
@@ -531,6 +531,8 @@ export default function ProfilePage() {
                 </div>
 
             </div>
+
+            {isAvatarOpen && <AvatarPickerModal onClose={() => setIsAvatarOpen(false)} />}
 
             {/* Password modal */}
 

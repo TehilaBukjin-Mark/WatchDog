@@ -4,7 +4,7 @@ import Button from '../common/Button.jsx';
 import Error from '../common/Error.jsx';
 import PawIcon from '../common/PawIcon.jsx';
 import { MIN_PASSWORD_LENGTH } from '../../utils/auth.utils.js';
-import greenCapDog from '../../assets/watchdog/green-cap-dog.png';
+import useAvatarImage from '../../hooks/useAvatarImage.js';
 
 function PasswordField({ id, label, value, onChange, autoComplete, disabled }) {
     const [isVisible, setIsVisible] = useState(false);
@@ -48,6 +48,7 @@ export default function ChangePasswordModal({
     confirmPassword,
     onConfirmPasswordChange,
 }) {
+    const greenCapDog = useAvatarImage();
     if (!isOpen) return null;
 
     return (
