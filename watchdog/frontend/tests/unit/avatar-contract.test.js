@@ -1,6 +1,7 @@
 ﻿import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 import {
     AVATAR_IDS,
@@ -35,6 +36,19 @@ describe('Avatar contract', () => {
     it('accepts all supported avatars', () => {
         for (const id of AVATAR_IDS) {
             assert.equal(isValidAvatarId(id), true);
+        }
+    });
+
+    it('provides a localized name for every supported avatar in both languages', () => {
+        for (const lang of ['en', 'he']) {
+            const messages = JSON.parse(readFileSync(new URL(
+                '../../src/i18n/locales/' + lang + '.json', import.meta.url), 'utf8'));
+            const names = messages.avatar.names;
+            assert.deepEqual(Object.keys(names).sort(), [...AVATAR_IDS].sort());
+            for (const id of AVATAR_IDS) {
+                assert.ok(typeof names[id] === 'string' && names[id].trim());
+                if (lang === 'he') assert.match(names[id], /[\u0590-\u05FF]/u);
+            }
         }
     });
 

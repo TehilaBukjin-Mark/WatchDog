@@ -767,6 +767,48 @@ test.describe('Avatar personalization', () => {
         expect(englishProfile.preferredLanguage).toBe('en');
     });
 
+    test('New avatar pack is localized and persists every new avatar', async ({ page, request }) => {
+        const user = await createUser(request);
+        await signIn(page, user);
+        await page.goto('/profile');
+        const switcher = page.locator('.wd-language-switcher select');
+        const avatars = [
+            { id: 'corgi', en: 'The Corgi', he: 'הקורגי', image: /corgi-pink-bow/ },
+            { id: 'shepherd', en: 'The Guardian', he: 'השומר', image: /german-shepherd/ },
+            { id: 'poodle', en: 'The Scholar', he: 'המלומד', image: /poodle-dog/ },
+        ];
+        await showPicker(page);
+        await expect(picker(page).locator('.avatar-option')).toHaveCount(6);
+        for (const avatar of avatars) {
+            await expect(picker(page).getByRole('button', { name: avatar.en, exact: true })).toBeVisible();
+        }
+        await picker(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+        await switcher.selectOption('he');
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        for (const avatar of avatars) {
+            await page.getByRole('button', { name: 'החלפת אווטאר', exact: true }).click();
+            const option = picker(page).getByRole('button', { name: avatar.he, exact: true });
+            await expect(option).toBeVisible();
+            await option.click();
+            await picker(page).getByRole('button', { name: 'שמירת אווטאר', exact: true }).click();
+            await expect(picker(page)).toHaveCount(0);
+            await expect(profileImage(page)).toHaveAttribute('src', avatar.image);
+            await expect(profileImage(page)).toHaveAttribute('alt', avatar.he);
+            const saved = await profile(request, user);
+            expect(saved.avatarId).toBe(avatar.id);
+            expect(saved.preferredLanguage).toBe('he');
+        }
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(profileImage(page)).toHaveAttribute('src', /poodle-dog/);
+        await switcher.selectOption('en');
+        await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+        await expect(profileImage(page)).toHaveAttribute('alt', 'The Scholar');
+        const saved = await profile(request, user);
+        expect(saved.avatarId).toBe('poodle');
+        expect(saved.preferredLanguage).toBe('en');
+    });
+
     test('Avatar defaults and account isolation are enforced by the API', async ({ request }) => {
         const first = await createUser(request);
         const second = await createUser(request);

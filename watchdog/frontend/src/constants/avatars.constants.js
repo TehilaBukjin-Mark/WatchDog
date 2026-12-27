@@ -1,6 +1,9 @@
 import originalDog from '../assets/watchdog/green-cap-dog.webp';
 import blueDog from '../assets/watchdog/blue_dog_1.webp';
 import scarfDog from '../assets/watchdog/scarf_dog_2.webp';
+import corgiDog from '../assets/watchdog/corgi-pink-bow.png';
+import shepherdDog from '../assets/watchdog/german-shepherd.png';
+import poodleDog from '../assets/watchdog/poodle-dog.png';
 import {
     DEFAULT_AVATAR_ID,
     AVATAR_IDS,
@@ -9,6 +12,9 @@ import {
 export { DEFAULT_AVATAR_ID, AVATAR_IDS };
 
 const details = {
+    corgi: { name: 'The Corgi', image: corgiDog },
+    shepherd: { name: 'The Guardian', image: shepherdDog },
+    poodle: { name: 'The Scholar', image: poodleDog },
     original: { name: 'The Original', image: originalDog },
     blue: { name: 'The Blue Dog', image: blueDog },
     scarf: { name: 'The Explorer', image: scarfDog },

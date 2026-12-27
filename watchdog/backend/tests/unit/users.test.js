@@ -325,6 +325,9 @@ describe('Users Profile Endpoints (/api/v1/users)', () => {
       ['original', 200],
       ['blue', 200],
       ['scarf', 200],
+      ['corgi', 200],
+      ['shepherd', 200],
+      ['poodle', 200],
       ['unknown-avatar', 400],
       [123, 400],
     ]) {

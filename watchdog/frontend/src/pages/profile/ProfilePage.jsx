@@ -2,6 +2,7 @@ import { localizeMessage } from '../../i18n/messages.js';
 import { useTranslation } from 'react-i18next';
 import AvatarPickerModal from '../../components/profile/AvatarPickerModal.jsx';
 import React, { useEffect, useState } from 'react';
+import { Camera } from 'lucide-react';
 import useLogoutRedirect from '../../hooks/useLogoutRedirect.js';
 import Button from '../../components/common/Button.jsx';
 import Card from '../../components/common/Card.jsx';
@@ -304,10 +305,19 @@ export default function ProfilePage() {
 
                     <div className="profile-identity">
 
-                        <div className="profile-avatar">
+                        <div className="profile-avatar" data-avatar={user?.avatarId}>
                             <UserAvatar avatarId={user?.avatarId} size={96} />
                         </div>
-                        <button type="button" className="avatar-change-button" onClick={() => setIsAvatarOpen(true)}>{t("avatar.change")}</button>
+                        <button
+                            type="button"
+                            className="avatar-change-button"
+                            onClick={() => setIsAvatarOpen(true)}
+                        >
+                            <span className="avatar-change-icon">
+                                <Camera aria-hidden="true" />
+                            </span>
+                            {t("avatar.change")}
+                        </button>
 
                         <h2>
                             {user?.name || t("profile.user", { defaultValue: "WatchDog user" })}

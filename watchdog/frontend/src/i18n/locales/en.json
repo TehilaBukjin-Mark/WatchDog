@@ -780,7 +780,10 @@
     "names": {
       "original": "The Original",
       "blue": "The Blue Dog",
-      "scarf": "The Explorer"
+      "scarf": "The Explorer",
+      "corgi": "The Corgi",
+      "shepherd": "The Guardian",
+      "poodle": "The Scholar"
     }
   }
 }

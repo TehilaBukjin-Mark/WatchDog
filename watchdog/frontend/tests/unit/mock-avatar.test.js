@@ -37,7 +37,7 @@ test('Mock profile supports avatar selection and preserves account details', asy
         const initial = await getProfile();
         assert.equal(initial.avatarId, 'original');
 
-        for (const avatarId of ['blue', 'scarf', 'original', 'blue']) {
+        for (const avatarId of ['blue', 'scarf', 'corgi', 'shepherd', 'poodle', 'original', 'blue']) {
             const result = await client.patch('/users/me', { avatarId });
             const updated = result.data.user ?? result.data;
 

@@ -37,17 +37,18 @@
 .profile-summary-card {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     padding: 24px;
-    gap: 16px;
+    gap: var(--wd-space-xl);
     border-radius: 24px;
     background: #dbe5d6;
     box-shadow: 0 12px 24px rgba(39, 65, 49, 0.09);
 }
 
 .profile-avatar {
-    width: 108px;
-    height: 108px;
+    box-sizing: border-box;
+    width: 128px;
+    height: 128px;
     flex-shrink: 0;
     overflow: hidden;
     border-radius: 50%;
@@ -61,10 +62,21 @@
     display: block;
     object-fit: contain;
     object-position: center;
+    /* A close-up of the face */
+    transform: translate(-8%, 16%) scale(2);
+}
+
+.profile-avatar[data-avatar='blue'] img,
+.profile-avatar[data-avatar='scarf'] img {
+    transform: translate(-6%, 14%) scale(1.6);
 }
 
 .profile-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     width: 100%;
+    text-align: center;
 }
 
 .profile-identity h2 {
@@ -127,6 +139,10 @@
     font-weight: 650;
     cursor: pointer;
     transition: background 180ms ease;
+}
+
+.wd-ui .profile-summary-card .profile-logout {
+    border-color: var(--wd-ui-disabled);
 }
 
 .profile-logout:hover {
@@ -781,16 +797,47 @@ html[dir="rtl"] .profile-switch input:checked + .profile-switch-track::after { t
     overflow-wrap: anywhere;
 }
 
+/* Sits on the bottom edge of the picture */
 .avatar-change-button {
-    min-height: 36px;
-    padding: 6px 10px;
-    background: none;
-    border: 0;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wd-space-sm);
+    min-height: 32px;
+    margin-top: calc(-1 * var(--wd-space-lg));
+    margin-bottom: var(--wd-space-lg);
+    padding-block: var(--wd-space-xs);
+    padding-inline: var(--wd-space-xs) var(--wd-space-md);
+    border: 2px solid var(--wd-brand-sage);
+    border-radius: var(--wd-radius-pill);
+    background: var(--wd-ui-surface);
+    box-shadow: var(--wd-shadow-raised);
     color: var(--wd-ui-primary);
     font: inherit;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--wd-font-sm);
+    font-weight: var(--wd-weight-bold);
+    white-space: nowrap;
     cursor: pointer;
+    transition: background var(--wd-transition);
+}
+
+.avatar-change-icon {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--wd-ui-primary);
+    color: var(--wd-ui-surface);
+}
+
+.avatar-change-icon svg {
+    width: 12px;
+    height: 12px;
+}
+
+.avatar-change-button:hover {
+    background: var(--wd-ui-white);
 }
 
 .avatar-option:disabled {

@@ -193,7 +193,7 @@ describe('Auth & Users Integration Tests (Issue 2.4)', () => {
   it('persists avatar selections in MongoDB', async () => {
     const before = await User.findOne({ email }).lean();
 
-    for (const avatarId of ['blue', 'scarf', 'original']) {
+    for (const avatarId of ['blue', 'scarf', 'corgi', 'shepherd', 'poodle', 'original']) {
       const result = await request(
         'PATCH', '/users/me', { avatarId }, accessToken
       );
