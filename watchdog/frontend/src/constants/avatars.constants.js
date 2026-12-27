@@ -1,9 +1,9 @@
 import originalDog from '../assets/watchdog/green-cap-dog.webp';
 import blueDog from '../assets/watchdog/blue_dog_1.webp';
 import scarfDog from '../assets/watchdog/scarf_dog_2.webp';
-import corgiDog from '../assets/watchdog/corgi-pink-bow.png';
-import shepherdDog from '../assets/watchdog/german-shepherd.png';
-import poodleDog from '../assets/watchdog/poodle-dog.png';
+import corgiDog from '../assets/watchdog/corgi-pink-bow.webp';
+import shepherdDog from '../assets/watchdog/german-shepherd.webp';
+import poodleDog from '../assets/watchdog/poodle-dog.webp';
 import {
     DEFAULT_AVATAR_ID,
     AVATAR_IDS,
