@@ -58,7 +58,8 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
         err.success === false &&
         err.status === 401 &&
         err.error.code === backendEnvelope.error.code &&
-        err.error.message === backendEnvelope.error.message
+        err.error.message === backendEnvelope.error.message &&
+        err.isRawHttpError === undefined
     );
 
     await assert.rejects(
@@ -67,7 +68,8 @@ describe('Frontend API Client & Mock Layer - Unit Tests (Issue 1.5)', () => {
         err.success === false &&
         err.status === 502 &&
         err.error.code === 'REQUEST_ERROR' &&
-        err.error.message === 'Bad Gateway'
+        err.error.message === 'Bad Gateway' &&
+        err.isRawHttpError === true
     );
 
     await assert.rejects(

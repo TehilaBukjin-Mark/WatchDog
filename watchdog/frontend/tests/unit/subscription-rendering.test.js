@@ -7,6 +7,8 @@ import { createServer } from 'vite';
 let server;
 let SubscriptionTable;
 let DashboardHighlights;
+let ComingUpTimeline;
+let i18n;
 
 const noop = () => {};
 const ILS = '\u20AA';
@@ -114,9 +116,7 @@ describe('Subscription component rendering (Issue 5.4)', () => {
             appType: 'custom'
         });
 
-        const { default: i18n } = await server.ssrLoadModule(
-            '/src/i18n/index.js'
-        );
+        ({ default: i18n } = await server.ssrLoadModule('/src/i18n/index.js'));
 
         await i18n.changeLanguage('en');
 
@@ -129,6 +129,12 @@ describe('Subscription component rendering (Issue 5.4)', () => {
         DashboardHighlights = (
             await server.ssrLoadModule(
                 '/src/components/subscriptions/DashboardHighlights.jsx'
+            )
+        ).default;
+
+        ComingUpTimeline = (
+            await server.ssrLoadModule(
+                '/src/components/subscriptions/ComingUpTimeline.jsx'
             )
         ).default;
     });
@@ -253,6 +259,34 @@ describe('Subscription component rendering (Issue 5.4)', () => {
         assert.ok(html.includes(`${ILS}609.68`));
     });
 
+    it('shows the monthly total and the time left until the next charge', () => {
+        const card = getChargeCard(renderToStaticMarkup(
+            React.createElement(DashboardHighlights, {
+                subscriptions: [makeSubscription({ nextBillingDate: futureDate(7) })],
+                summary: { totalExpectedILS: 201.11 },
+                onViewDetails: noop,
+                onCategorySelect: noop
+            })
+        ));
+
+        assert.ok(card.replace(/<[^>]*>/g, '').includes(`${ILS}201.11`));
+        assert.ok(card.includes('in 7 days'));
+    });
+
+    it('renders upcoming subscriptions on the timeline', () => {
+        const renderTimeline = (subscriptions) => renderToStaticMarkup(
+            React.createElement(ComingUpTimeline, { subscriptions, onViewDetails: noop })
+        );
+        const html = renderTimeline([makeSubscription({ nextBillingDate: futureDate(7) })]);
+
+        // Only today's details are open; the other days are dots.
+        assert.ok(html.includes('Nothing due'));
+        assert.ok(html.includes(': Test subscription"'));
+        assert.ok(!html.includes('coming-up-event'));
+        assert.equal(html.match(/class="coming-up-marker/g).length, 2);
+        assert.equal(renderTimeline([]).match(/class="coming-up-marker/g).length, 1);
+    });
+
     it('selects the nearest installment and displays one payment', () => {
         const yearly = makeSubscription({
             _id: 'yearly',
@@ -321,5 +355,41 @@ describe('Subscription component rendering (Issue 5.4)', () => {
         const card = getChargeCard(renderHighlights([sub]));
 
         assert.ok(card.includes('$10.00'));
+    });
+
+    it('localizes redesigned dashboard, timeline and shared rows without altering the subscription name', async () => {
+        const sub = makeSubscription({
+            name: 'מנוי Family',
+            isShared: true,
+            acceptedParticipantsCount: 2,
+            nextBillingDate: futureDate(4)
+        });
+        try {
+            await i18n.changeLanguage('he');
+            const table = renderTable([sub], 60);
+            assert.match(table, /מנוי Family/);
+            assert.match(table, /משותף עם משתתף נוסף/);
+            assert.match(table, /תוכנה/);
+            assert.doesNotMatch(table, /shared with|Software|Next charge|Monthly/);
+            const highlights = renderToStaticMarkup(React.createElement(DashboardHighlights, {
+                subscriptions: [sub], summary: { totalExpectedILS: 1234.56 }, onViewDetails: noop
+            }));
+            assert.match(highlights, /בעוד 4 ימים/);
+            assert.match(highlights.replace(/<[^>]*>/g, ''), /1,234\.56 ₪/);
+            assert.doesNotMatch(highlights, /Where |By category|in 4 days/);
+            const timeline = renderToStaticMarkup(React.createElement(ComingUpTimeline, {
+                subscriptions: [sub], onViewDetails: noop
+            }));
+            assert.match(timeline, /בקרוב/);
+            assert.match(timeline, /שלושת השבועות הקרובים/);
+            assert.match(timeline, /התאריך הבא/);
+            assert.match(timeline, /מנוי Family/);
+            assert.match(timeline, /left:100%/);
+            assert.doesNotMatch(timeline, /Coming up|Nothing due|Next date/);
+        } finally {
+            await i18n.changeLanguage('en');
+        }
+        assert.match(renderTable([sub], 60), /shared with 1 other/);
+        assert.match(renderTable([sub], 60), /מנוי Family/);
     });
 });

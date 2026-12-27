@@ -189,7 +189,7 @@ it('switches the rendered card to read while the PATCH is still pending', async 
     await act(async () => patch.resolve({ data: { notification: { isRead: true } } }));
 });
 
-it('offers Mark as unread only on read cards and leaves their body click one-way', async () => {
+it('offers the matching read toggle on every card and leaves their body click one-way', async () => {
     const read = { ...notificationFor('Product', 12), isRead: true };
     const unread = { ...notificationFor('Subscription', 42), _id: 'notification-2' };
     const requests = [];
@@ -207,9 +207,54 @@ it('offers Mark as unread only on read cards and leaves their body click one-way
     const selector = 'button[aria-label="Mark as unread"]';
     assert.equal(readCard.querySelector(selector)?.title, 'Mark as unread');
     assert.equal(unreadCard.querySelector(selector), null);
+    const readSelector = 'button[aria-label="Mark as read"]';
+    assert.equal(unreadCard.querySelector(readSelector)?.title, 'Mark as read');
+    assert.equal(readCard.querySelector(readSelector), null);
     await act(async () => click(readCard.querySelector('h3')));
     assert.ok(readCard.classList.contains('wd-notification-card--read'));
     assert.ok(requests.every((request) => !request.startsWith('patch')));
+});
+
+it('marks an unread card as read from its button', async () => {
+    const requests = [];
+    await renderNotifications({
+        notification: notificationFor('Product', 12),
+        requests,
+        responses: { 'patch /notifications/notification-1/read': { success: true } },
+    });
+
+    await act(async () => click(document.querySelector('button[aria-label="Mark as read"]')));
+    assert.ok(document.querySelector('.wd-notification-card--read'));
+    assert.equal(requests.filter((request) => request === 'patch /notifications/notification-1/read').length, 1);
+});
+
+it('shows only read or only unread notifications and combines with the category', async () => {
+    const read = { ...notificationFor('Product', 12), _id: 'n-read', isRead: true };
+    const unread = { ...notificationFor('Subscription', 42), _id: 'n-unread' };
+    await renderNotifications({
+        requests: [],
+        responses: {
+            'get /notifications': { data: { notifications: [read, unread] }, meta: { unreadCount: 1 } },
+        },
+    });
+    const shownIds = () => [...document.querySelectorAll('.wd-notification-card')]
+        .map((card) => card.dataset.notificationId).sort();
+    const press = (text) => act(async () => click(buttonByText(text)));
+
+    await press('Read');
+    assert.deepEqual(shownIds(), ['n-read']);
+    assert.equal(buttonByText('Read').getAttribute('aria-pressed'), 'true');
+    await press('Unread');
+    assert.deepEqual(shownIds(), ['n-unread']);
+    await press('Unread');
+    assert.deepEqual(shownIds(), ['n-read', 'n-unread']);
+
+    await press('Unread');
+    await press('Products & Warranties');
+    assert.deepEqual(shownIds(), []);
+    assert.match(document.body.textContent, /No unread notifications\./);
+    await press('All');
+    assert.deepEqual(shownIds(), ['n-read', 'n-unread']);
 });
 
 it('marks a card unread immediately, restores the badge, and shows the saved value after reload', async () => {
@@ -233,7 +278,7 @@ it('marks a card unread immediately, restores the badge, and shows the saved val
     await renderNotifications(options);
     const selector = 'button[aria-label="Mark as unread"]';
     const bulkButton = () => [...document.querySelectorAll('button')]
-        .find((button) => button.textContent.trim() === 'Mark All as Read');
+        .find((button) => button.textContent.trim() === 'Mark all as read');
     assert.equal(document.querySelector('.floating-notification-dot'), null);
     assert.equal(bulkButton().disabled, true);
 
@@ -299,7 +344,7 @@ it('sends a bulk read after an earlier unread write has settled', async () => {
 
     await act(async () => click(document.querySelector('button[aria-label="Mark as unread"]')));
     const markAll = [...document.querySelectorAll('button')]
-        .find((button) => button.textContent.trim() === 'Mark All as Read');
+        .find((button) => button.textContent.trim() === 'Mark all as read');
     await act(async () => click(markAll));
     assert.ok(document.querySelector('.wd-notification-card--read'));
     assert.ok(!requests.includes('patch /notifications/read-all'));
@@ -330,7 +375,7 @@ it('optimistically marks all cards as read, clears the badge and restores the sa
     };
     await renderNotifications(options);
     const getButton = () => [...document.querySelectorAll('button')]
-        .find((button) => button.textContent.trim() === 'Mark All as Read');
+        .find((button) => button.textContent.trim() === 'Mark all as read');
 
     assert.ok(document.querySelector('.floating-notification-dot'));
     assert.equal(getButton().disabled, false);
@@ -365,7 +410,7 @@ it('waits for the read request before navigating and restores unread state on fa
         responses: { 'patch /notifications/notification-1/read': patch.promise },
     });
     const view = [...document.querySelectorAll('button')]
-        .find((button) => button.textContent.trim() === 'View Product');
+        .find((button) => button.textContent.trim() === 'View product');
     await act(async () => click(view));
     assert.equal(router.state.location.pathname, '/notifications');
     assert.ok(document.querySelector('.wd-notification-card--read'));
@@ -397,7 +442,7 @@ it('rolls back a failed bulk read without undoing a successful overlapping singl
     assert.ok(firstCard);
     assert.ok(secondCard);
     const markAll = [...document.querySelectorAll('button')]
-        .find((button) => button.textContent.trim() === 'Mark All as Read');
+        .find((button) => button.textContent.trim() === 'Mark all as read');
     await act(async () => click(firstCard));
     await act(async () => click(markAll));
     await act(async () => single.resolve({ success: true }));
@@ -442,7 +487,7 @@ for (const scenario of [
         t.mock.timers.enable({ apis: ['setTimeout'] });
 
         const view = [...document.querySelectorAll('button')]
-            .find((button) => button.textContent.trim() === `View ${scenario.entityType}`);
+            .find((button) => button.textContent.trim() === `View ${scenario.entityType.toLowerCase()}`);
         await act(async () => click(view));
         assert.ok(requests.includes('patch /notifications/notification-1/read'));
         assert.equal(router.state.location.pathname, scenario.path);
@@ -456,7 +501,7 @@ for (const scenario of [
         assert.ok(target?.classList.contains(scenario.highlightClass));
         assert.deepEqual(scrolled, [{
             element: target,
-            options: { behavior: 'smooth', block: 'center' },
+            options: { behavior: 'auto', block: 'center' },
         }]);
         assert.equal(document.querySelector('[role="dialog"]'), null);
         assert.ok(!requests.includes(`get ${scenario.path}/42`));
@@ -519,7 +564,7 @@ it('shows an unlisted pending invitation as a target without opening details', a
     });
 
     const view = [...document.querySelectorAll('button')]
-        .find((button) => button.textContent.trim() === 'View Subscription');
+        .find((button) => button.textContent.trim() === 'View subscription');
     await act(async () => click(view));
     const target = document.querySelector('.dashboard-invitation-highlight');
     assert.equal(target?.dataset.subscriptionId, invitation._id);
@@ -539,7 +584,7 @@ it('shows the loading skeleton and then an empty state without unread indicators
     });
 
     assert.ok(document.querySelector('.wd-notification-loading'));
-    assert.equal(buttonByText('Mark All as Read').disabled, true);
+    assert.equal(buttonByText('Mark all as read').disabled, true);
 
     await act(async () => list.resolve({
         success: true,
@@ -549,8 +594,8 @@ it('shows the loading skeleton and then an empty state without unread indicators
     assert.equal(document.querySelector('.wd-notification-loading'), null);
     assert.match(document.body.textContent, /No new notifications/);
     assert.equal(document.querySelector('.wd-notification-card'), null);
-    assert.equal(buttonByText('Mark All as Read').disabled, true);
-    assert.ok(![...document.querySelectorAll('button')].some((button) => /Clear All/.test(button.textContent)));
+    assert.equal(buttonByText('Mark all as read').disabled, true);
+    assert.ok(![...document.querySelectorAll('button')].some((button) => /Clear all/.test(button.textContent)));
     assert.equal(document.querySelector('.floating-notification-dot'), null);
 });
 
@@ -571,7 +616,7 @@ it('shows a load error and recovers with Try Again', async () => {
 
     assert.match(document.body.textContent, /Failed to load notifications/);
     assert.equal(document.querySelector('.wd-notification-card'), null);
-    assert.equal(buttonByText('Mark All as Read').disabled, true);
+    assert.equal(buttonByText('Mark all as read').disabled, true);
 
     serverAvailable = true;
     await act(async () => click(buttonByText('Try Again')));
@@ -614,7 +659,7 @@ it('renders all five notification types grouped by category in server order with
     const viewLabels = cards.map((card) => [...card.querySelectorAll('button')]
         .map((button) => button.textContent.trim())
         .find((label) => label.startsWith('View')) ?? null);
-    assert.deepEqual(viewLabels, ['View Subscription', 'View Subscription', 'View Subscription', null, 'View Product']);
+    assert.deepEqual(viewLabels, ['View subscription', 'View subscription', 'View subscription', null, 'View product']);
     assert.match(cards[0].textContent, /Sent by Email/);
     assert.doesNotMatch(cards[1].textContent, /Sent by Email/);
     assert.equal(document.querySelectorAll('.wd-notification-card--unread').length, 4);
@@ -633,7 +678,10 @@ it('categorizes a warranty notification without a related entity under products'
         responses: { 'get /notifications': { data: { notifications: [warranty] }, meta: { unreadCount: 1 } } },
     });
 
-    assert.match(document.querySelector('.wd-notification-card').textContent, /Products & Warranties/);
+    assert.equal(
+        document.querySelector('.wd-notification-card').closest('.wd-notification-group').querySelector('h2').textContent,
+        'Products & Warranties'
+    );
     await act(async () => click(buttonByText('Products & Warranties')));
     assert.equal(document.querySelectorAll('.wd-notification-card').length, 1);
     await act(async () => click(buttonByText('Subscriptions & Billing')));
@@ -732,7 +780,7 @@ it('clears all notifications after confirmation and hides the badge', async () =
         },
     });
 
-    await act(async () => click(buttonByText('Clear All (2)')));
+    await act(async () => click(buttonByText('Clear all')));
     assert.match(document.querySelector('[role="dialog"]').textContent, /permanently delete all 2 notifications/);
     assert.ok(!requests.includes('delete /notifications'));
 
@@ -741,7 +789,7 @@ it('clears all notifications after confirmation and hides the badge', async () =
     assert.equal(document.querySelector('.wd-notification-card'), null);
     assert.match(document.body.textContent, /No new notifications/);
     assert.equal(document.querySelector('.floating-notification-dot'), null);
-    assert.equal(buttonByText('Mark All as Read').disabled, true);
+    assert.equal(buttonByText('Mark all as read').disabled, true);
 });
 
 for (const scenario of [
@@ -769,7 +817,7 @@ for (const scenario of [
             },
         });
 
-        await act(async () => click(buttonByText('View Subscription')));
+        await act(async () => click(buttonByText('View subscription')));
         await act(async () => new Promise((resolve) => setImmediate(resolve)));
 
         assert.equal(router.state.location.pathname, '/subscriptions');
@@ -798,7 +846,7 @@ it('handles a deleted product target without opening details or crashing', async
         },
     });
 
-    await act(async () => click(buttonByText('View Product')));
+    await act(async () => click(buttonByText('View product')));
     await act(async () => new Promise((resolve) => setImmediate(resolve)));
 
     assert.equal(router.state.location.pathname, '/products');
@@ -822,7 +870,7 @@ it('keeps the notification unread and stays on the page when the notification it
         },
     });
 
-    await act(async () => click(buttonByText('View Subscription')));
+    await act(async () => click(buttonByText('View subscription')));
 
     assert.equal(router.state.location.pathname, '/notifications');
     assert.ok(document.querySelector('.wd-notification-card--unread'));
@@ -848,7 +896,7 @@ it('reloads translated notifications and keeps read-state actions and the badge 
         },
     });
     const gets = requests.filter((request) => request === 'get /notifications').length;
-    assert.ok(buttonByText('Mark All as Read'));
+    assert.ok(buttonByText('Mark all as read'));
     try {
         await act(async () => i18n.changeLanguage('he'));
         assert.ok(requests.filter((request) => request === 'get /notifications').length > gets);
@@ -862,11 +910,40 @@ it('reloads translated notifications and keeps read-state actions and the badge 
         assert.deepEqual(titles, [i18n.t('notifications.subscriptions'), i18n.t('notifications.products')]);
         assert.ok(buttonByText(i18n.t('notifications.viewProduct')));
         assert.equal(document.querySelector('.page-header-subtitle').textContent,
-            i18n.t('notifications.totalCount', { count: 2 }));
+            i18n.t('notifications.summaryUnread', { count: 2, total: 2, unread: 1 }));
 
     } finally {
         await act(async () => i18n.changeLanguage('en'));
     }
-    assert.ok(buttonByText('Mark All as Read'));
+    assert.ok(buttonByText('Mark all as read'));
     assert.ok(document.querySelector('button[aria-label="Mark as unread"]'));
+});
+
+it('does not display cached notification text in the previous language during a language change', async () => {
+    const pendingHebrew = deferred();
+    const notification = { ...notificationFor('Product', 12), isRead: true };
+    const response = (title) => ({
+        data: { notifications: [{ ...notification, title }] },
+        meta: { totalCount: 1, unreadCount: 0 }
+    });
+    await renderNotifications({
+        requests: [],
+        responses: {
+            'get /notifications': () => i18n.resolvedLanguage === 'he'
+                ? pendingHebrew.promise
+                : response('English server reminder')
+        }
+    });
+    assert.match(document.body.textContent, /English server reminder/);
+    try {
+        await act(async () => i18n.changeLanguage('he'));
+        assert.doesNotMatch(document.body.textContent, /English server reminder/);
+        assert.equal(document.querySelector('.wd-notification-card'), null);
+        await act(async () => pendingHebrew.resolve(response('תזכורת בעברית')));
+        assert.match(document.body.textContent, /תזכורת בעברית/);
+        assert.ok(document.querySelector('.wd-notification-card--read'));
+        assert.ok(document.querySelector('button[aria-label="סימון כלא נקראה"]'));
+    } finally {
+        await act(async () => i18n.changeLanguage('en'));
+    }
 });

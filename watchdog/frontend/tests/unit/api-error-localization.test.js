@@ -1,6 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getApiErrorMessage } from '../../src/utils/api-error.utils.js';
+import { localizeMessage } from '../../src/i18n/messages.js';
+import en from '../../src/i18n/locales/en.json' with { type: 'json' };
+import he from '../../src/i18n/locales/he.json' with { type: 'json' };
 
 function createError(code, message, status, details = []) {
     return {
@@ -137,4 +140,47 @@ describe('API error localization regression', () => {
             assert.equal(getApiErrorMessage(error), expected);
         });
     }
+});
+
+describe('Unstructured HTTP error localization', () => {
+    const translate = (locale) => (key, options = {}) =>
+        locale.messages[key.replace(/^messages\./, '')] ?? options.defaultValue;
+    const cases = [
+        [400, 'Please check your input and try again.', 'יש לבדוק את הפרטים שהוזנו ולנסות שוב.'],
+        [403, 'You do not have permission to perform this action.', 'אין לך הרשאה לבצע פעולה זו.'],
+        [429, 'Something went wrong. Please try again.', 'משהו השתבש. יש לנסות שוב.'],
+        ...[500, 502, 503, 504, 599].map(status => [
+            status,
+            'Something went wrong on the server. Please try again.',
+            'אירעה שגיאה בשרת. יש לנסות שוב.'
+        ])
+    ];
+    for (const [status, english, hebrew] of cases) {
+        it(`localizes an unstructured HTTP ${status} response in both languages`, () => {
+            const error = {
+                ...createError('REQUEST_ERROR', `Request failed with status code ${status}`, status),
+                isRawHttpError: true
+            };
+            const diagnostic = structuredClone(error);
+            const message = getApiErrorMessage(error);
+            assert.equal(localizeMessage(message, translate(en)), english);
+            assert.equal(localizeMessage(message, translate(he)), hebrew);
+            assert.deepEqual(error, diagnostic);
+        });
+    }
+
+    it('retains the actual backend message for a structured 400 REQUEST_ERROR', () => {
+        const message = 'הבקשה אינה תקינה';
+        assert.equal(getApiErrorMessage(createError('REQUEST_ERROR', message, 400)), message);
+    });
+
+    it('retains a specific operational server message for other error codes', () => {
+        const message = 'שמירת המסמכים נכשלה';
+        assert.equal(getApiErrorMessage(createError('STORAGE_ERROR', message, 503)), message);
+    });
+
+    it('localizes legacy unstructured 502 errors without the new flag', () => {
+        const message = getApiErrorMessage(createError('REQUEST_ERROR', 'Bad Gateway', 502));
+        assert.equal(localizeMessage(message, translate(he)), 'אירעה שגיאה בשרת. יש לנסות שוב.');
+    });
 });

@@ -689,11 +689,14 @@ test.describe('Products - list, privacy and layout', () => {
         await expect(cardNames(page)).toHaveText(['Blender', 'Camera', 'Amplifier']);
 
         const sort = page.getByLabel('Sort products');
-        await sort.selectOption('warrantyEndDate:desc');
+        await sort.click();
+        await page.getByRole('option', { name: 'Ends latest' }).click();
         await expect(cardNames(page)).toHaveText(['Camera', 'Blender', 'Amplifier']);
-        await sort.selectOption('name:asc');
+        await sort.click();
+        await page.getByRole('option', { name: 'Name A–Z' }).click();
         await expect(cardNames(page)).toHaveText(['Blender', 'Camera', 'Amplifier']);
-        await sort.selectOption('purchaseDate:asc');
+        await sort.click();
+        await page.getByRole('option', { name: 'Oldest purchase' }).click();
         await expect(cardNames(page)).toHaveText(['Camera', 'Blender', 'Amplifier']);
 
         const status = page.getByRole('group', { name: 'Filter products by warranty status' });

@@ -43,6 +43,7 @@
     "saveFailed": "לא ניתן היה לשמור את העדפת השפה. יש לנסות שוב."
   },
   "dashboard": {
+    "whereMonthGoes": "ההוצאות בחודש {{month}}",
     "yourShareOf": "החלק שלך מתוך {{amount}}",
     "sharedWith": "משותף עם {{count}} משתתפים נוספים",
     "mascot": "כלב השמירה של WatchDog",
@@ -52,7 +53,8 @@
     "introductoryOffers": "מבצעי היכרות",
     "expectedThisMonth": "הוצאות צפויות החודש",
     "spendingBreakdown": "פילוח הוצאות",
-    "monthlySpendingByCategory": "הוצאות חודשיות לפי קטגוריה"
+    "monthlySpendingByCategory": "הוצאות חודשיות לפי קטגוריה",
+    "byCategory": "לפי קטגוריה"
   },
   "categories": {
     "Fitness": "כושר",
@@ -154,7 +156,13 @@
     "updatedSuccessfully": "המנוי \"{{name}}\" עודכן בהצלחה.",
     "pendingInvitationLabel": "הזמנה ממתינה למנוי",
     "pendingInvitation": "הזמנה ממתינה למנוי משותף",
-    "reviewInvitation": "סקירת ההזמנה"
+    "reviewInvitation": "סקירת ההזמנה",
+    "pageSubtitle": "כל מה שמשלמים עליו, במקום אחד",
+    "sharedLabel": "משותף",
+    "sharedWithOthers_one": "משותף עם משתתף נוסף",
+    "sharedWithOthers_two": "משותף עם {{count}} משתתפים נוספים",
+    "sharedWithOthers_other": "משותף עם {{count}} משתתפים נוספים",
+    "cancelledLabel": "מבוטל"
   },
   "frequencies": {
     "daily": "יומי",
@@ -430,7 +438,8 @@
     "googleManagedAccount": "פעולה זו אינה זמינה בחשבונות Google",
     "googleCredentialType": "פרטי האימות של Google חייבים להיות מחרוזת",
     "googleCredentialInvalid": "פרטי אימות Google אינם תקינים",
-    "invalidAuthResponse": "התקבלה תשובת התחברות לא תקינה"
+    "invalidAuthResponse": "התקבלה תשובת התחברות לא תקינה",
+    "sniffingSubscriptions": "מחפשים את המנויים שלך..."
   },
   "feedback": {
     "retry": "ניסיון נוסף",
@@ -651,6 +660,14 @@
     "endDate": "לפי תאריך סיום"
   },
   "notifications": {
+    "all": "הכול",
+    "clearAll": "מחיקת הכול",
+    "emptyRead": "אין התראות שנקראו.",
+    "emptyUnread": "אין התראות שלא נקראו.",
+    "markRead": "סימון כנקראה",
+    "read": "נקראו",
+    "summaryUnread": "התראות: {{total}}, מתוכן {{unread}} שלא נקראו",
+    "unread": "לא נקראו",
     "title": "התראות",
     "subtitle": "עדכונים על חידושי מנויים, סיום תקופות ניסיון וסיום אחריות.",
     "emailHint": "התראה זו נשלחה גם לכתובת הדוא״ל שלך",
@@ -678,7 +695,8 @@
     "markUnread": "סימון כלא נקראה",
     "totalCount_one": "התראה אחת",
     "totalCount_two": "{{count}} התראות",
-    "totalCount_other": "{{count}} התראות"
+    "totalCount_other": "{{count}} התראות",
+    "summaryUnread_one": "התראה אחת שלא נקראה"
   },
   "legacy": {
     "subscriptions": "מנויים",
@@ -718,5 +736,22 @@
     "noMatches": "לא נמצאו מותגים תואמים.",
     "brands": "מותגים",
     "customName": "שימוש בשם \"{{name}}\" כשם מותאם אישית"
+  },
+  "timeline": {
+    "title": "בקרוב",
+    "subtitle": "שלושת השבועות הקרובים",
+    "previousDate": "התאריך הקודם",
+    "nextDate": "התאריך הבא",
+    "today": "היום",
+    "todayRelative": "היום",
+    "tomorrow": "מחר",
+    "inDays_one": "בעוד יום",
+    "inDays_two": "בעוד יומיים",
+    "inDays_other": "בעוד {{count}} ימים",
+    "nothingDue": "אין חיובים או אירועים",
+    "todayDate": "היום, {{date}}",
+    "emptyStop": "{{date}}: אין חיובים או אירועים",
+    "trialEnds": "סיום ניסיון חינם: {{name}}",
+    "introEnds": "סיום מחיר היכרות: {{name}}"
   }
 }

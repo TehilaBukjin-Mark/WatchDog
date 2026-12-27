@@ -22,7 +22,8 @@ describe('Remaining screen translation resources', () => {
         for (const section of [
             'auth', 'profile', 'products', 'productStatus', 'productSort',
             'documentTypes', 'warrantyUnits', 'warrantyModes', 'notifications',
-            'feedback', 'messages', 'subscriptionActions', 'legacy'
+            'feedback', 'messages', 'subscriptionActions', 'legacy', 'timeline',
+            'dashboard', 'subscriptions'
         ]) {
             assert.ok(en[section] && he[section]);
             assert.deepEqual(flattenKeys(en[section]), flattenKeys(he[section]), section);
@@ -51,7 +52,7 @@ describe('Remaining screens render in Hebrew and English', () => {
     let server, i18n, AuthContext, MemoryRouter;
     let AuthLayout, LoginPage, RegisterPage, ForgotPasswordPage, ResetPasswordPage;
     let ProductsHero, ProductCard, ProductFilters, ProductFormModal, ProductDetailDrawer;
-    let ProfilePage, ChangePasswordModal, NotificationsPage, ErrorComponent;
+    let ProfilePage, ChangePasswordModal, NotificationsPage, ErrorComponent, DogLoading;
 
     const product = {
         _id: 'product-test',
@@ -104,6 +105,7 @@ describe('Remaining screens render in Hebrew and English', () => {
         ChangePasswordModal = await load('components/profile/ChangePasswordModal.jsx');
         NotificationsPage = await load('pages/NotificationsPage.jsx');
         ErrorComponent = await load('components/common/Error.jsx');
+        DogLoading = await load('components/common/DogLoading.jsx');
     });
 
     after(async () => {
@@ -133,7 +135,8 @@ describe('Remaining screens render in Hebrew and English', () => {
         });
         assert.match(filters, /חיפוש מוצרים/);
         assert.match(filters, /סיום קרוב/);
-        assert.match(filters, /value="warrantyEndDate:asc"/);
+        assert.match(filters, /role="combobox"[^>]*aria-label="מיון מוצרים"/);
+        assert.match(filters, /<span>סיום קרוב<\/span>/);
         const form = render(ProductFormModal, { isOpen: true, onClose: noop, onSubmit: noop });
         assert.match(form, /הוספת מוצר ואחריות/);
         assert.match(form, /value="months"/);
@@ -155,6 +158,7 @@ describe('Remaining screens render in Hebrew and English', () => {
         assert.match(password, /שינוי סיסמה/);
         assert.match(password, /סיסמה נוכחית/);
         assert.match(render(NotificationsPage), /התראות/);
+        assert.match(render(DogLoading, { message: 'Sniffing out your subscriptions...' }), /מחפשים את המנויים שלך/);
         assert.match(render(ErrorComponent, { message: 'Password is required.' }), /יש להזין סיסמה/);
         await i18n.changeLanguage('en');
         assert.match(render(ProfilePage), /Account details/);

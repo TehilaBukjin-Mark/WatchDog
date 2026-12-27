@@ -1,7 +1,7 @@
 import { formatLocalizedDate } from '../../i18n/formatters.js';
 import { localizeMessage } from '../../i18n/messages.js';
 import { useTranslation } from 'react-i18next';
-import { useEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import Button from '../common/Button';
 import {
@@ -72,7 +72,8 @@ export default function ProductFormModal({
     const [fileError, setFileError] = useState('');
     const [isDragging, setIsDragging] = useState(false);
 
-    useEffect(() => {
+    // Before the form is shown, so it never appears empty or with old values
+    useLayoutEffect(() => {
         if (!isOpen) return;
         setForm(buildInitialForm(initialProduct));
         setAttachments([]);

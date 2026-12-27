@@ -8,27 +8,32 @@ import {
 } from '../../utils/subscriptions.utils.js';
 
 const categoryColors = [
-    '#294D3E',
-    '#63876C',
+    '#243A30',
+    '#678A6C',
+    '#FFF3DC',
+    '#85501F',
     '#A8B99A',
-    '#FFF0D7',
-    '#8C6745',
     '#52625C',
     '#D9DCC2',
-    '#BC8954'
+    '#5B7480'
 ];
 
 export default function CategoryBreakdown({
     subscriptions = [],
     onCategorySelect
 }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const data = buildCategoryChartData(subscriptions);
 
     const total = data.reduce(
         (sum, item) => sum + item.amountILS,
         0
     );
+
+    const month = new Intl.DateTimeFormat(i18n.resolvedLanguage === 'he' ? 'he-IL' : 'en-US', {
+        month: 'long',
+        timeZone: 'UTC'
+    }).format(new Date());
 
     const radius = 57;
     const circumference = 2 * Math.PI * radius;
@@ -55,12 +60,8 @@ export default function CategoryBreakdown({
         <article className="highlight-card highlight-breakdown">
 
             <div className="breakdown-header">
-                <div>
-                    <h3>{t("dashboard.spendingBreakdown")}</h3>
-                    <p>{t("dashboard.monthlySpendingByCategory")}</p>
-                </div>
-
-                <PieChart size={20} />
+                <h3>{t("dashboard.whereMonthGoes", { month })}</h3>
+                <p>{t("dashboard.byCategory")}</p>
             </div>
 
             {data.length > 0 ? (
@@ -78,7 +79,7 @@ export default function CategoryBreakdown({
                                 r={radius}
                                 fill="none"
                                 stroke="rgba(255,255,255,0.3)"
-                                strokeWidth="17"
+                                strokeWidth="18"
                             />
 
                             {segments.map(segment => (
@@ -89,7 +90,7 @@ export default function CategoryBreakdown({
                                     r={radius}
                                     fill="none"
                                     stroke={segment.color}
-                                    strokeWidth="17"
+                                    strokeWidth="18"
                                     strokeDasharray={
                                         `${Math.max(0, segment.length - 2)}
                                         ${circumference}`

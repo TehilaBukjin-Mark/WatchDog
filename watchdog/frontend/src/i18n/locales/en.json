@@ -43,6 +43,7 @@
     "saveFailed": "Could not save your language preference. Please try again."
   },
   "dashboard": {
+    "whereMonthGoes": "Where {{month}} goes",
     "yourShareOf": "Your share of {{amount}}",
     "sharedWith": "Shared with {{count}} other(s)",
     "mascot": "WatchDog detective mascot",
@@ -52,7 +53,8 @@
     "introductoryOffers": "introductory offers",
     "expectedThisMonth": "Expected this month",
     "spendingBreakdown": "Spending breakdown",
-    "monthlySpendingByCategory": "Monthly spending by category"
+    "monthlySpendingByCategory": "Monthly spending by category",
+    "byCategory": "By category"
   },
   "categories": {
     "Fitness": "Fitness",
@@ -65,11 +67,11 @@
     "Cloud": "Cloud"
   },
   "subscriptions": {
-    "sortNextCharge": "Sort: Next charge",
+    "sortNextCharge": "Next charge",
     "count": "{{count}} subscriptions",
     "expensesAppearHere": "Your subscription expenses will appear here.",
     "actions": "Actions",
-    "searchPlaceholder": "Sniff out a subscription or date...",
+    "searchPlaceholder": "Sniff out a name or date",
     "status": "Status",
     "billing": "Billing",
     "noSpending": "No spending this month",
@@ -79,9 +81,10 @@
     "activeCount": "{{count}} active",
     "searchSubscriptions": "Search subscriptions",
     "allSubscriptions": "All subscriptions",
-    "sortCostAsc": "Cost: Low to high",
+    "sortCostAsc": "Cost: low to high",
     "sharedSubscription": "Shared subscription",
     "installments_other": "{{count}} installments",
+    "installments_two": "{{count}} installments",
     "sortLatestCharge": "Latest charge",
     "leaveAndDelete": "Leave & Delete",
     "noSubscriptions": "No subscriptions yet",
@@ -91,9 +94,9 @@
     "yourShare": "Your share",
     "actionsFor": "Actions for {{name}}",
     "cancelSubscription": "Cancel subscription",
-    "sortNameDesc": "Name: Z-A",
-    "sortCostDesc": "Cost: High to low",
-    "sortNameAsc": "Name: A-Z",
+    "sortNameDesc": "Name: Z–A",
+    "sortCostDesc": "Cost: high to low",
+    "sortNameAsc": "Name: A–Z",
     "introPrice": "Intro price",
     "resetFilters": "Reset filters",
     "freeTrial": "Free trial",
@@ -153,7 +156,13 @@
     "updatedSuccessfully": "Updated \"{{name}}\" successfully.",
     "pendingInvitationLabel": "Pending subscription invitation",
     "pendingInvitation": "Pending shared subscription invitation",
-    "reviewInvitation": "Review invitation"
+    "reviewInvitation": "Review invitation",
+    "pageSubtitle": "Everything you pay for, in one place",
+    "sharedLabel": "shared",
+    "sharedWithOthers_one": "shared with {{count}} other",
+    "sharedWithOthers_two": "shared with {{count}} others",
+    "sharedWithOthers_other": "shared with {{count}} others",
+    "cancelledLabel": "Cancelled"
   },
   "frequencies": {
     "daily": "Daily",
@@ -429,7 +438,8 @@
     "googleManagedAccount": "This action is not available for Google accounts",
     "googleCredentialType": "Google credential must be a string",
     "googleCredentialInvalid": "Invalid Google credential",
-    "invalidAuthResponse": "Invalid authentication response"
+    "invalidAuthResponse": "Invalid authentication response",
+    "sniffingSubscriptions": "Sniffing out your subscriptions..."
   },
   "feedback": {
     "retry": "Try again",
@@ -650,6 +660,14 @@
     "endDate": "By end date"
   },
   "notifications": {
+    "all": "All",
+    "clearAll": "Clear all",
+    "emptyRead": "No read notifications.",
+    "emptyUnread": "No unread notifications.",
+    "markRead": "Mark as read",
+    "read": "Read",
+    "summaryUnread": "{{total}} notifications, {{unread}} unread",
+    "unread": "Unread",
     "title": "Notifications",
     "subtitle": "Stay updated on subscription renewals, trial endings, and warranty expirations.",
     "emailHint": "This notification was also sent to your email",
@@ -668,16 +686,17 @@
     "allCount": "All ({{n}})",
     "subscriptions": "Subscriptions & Billing",
     "products": "Products & Warranties",
-    "viewProduct": "View Product",
-    "viewSubscription": "View Subscription",
-    "viewSubscriptions": "View Subscriptions",
+    "viewProduct": "View product",
+    "viewSubscription": "View subscription",
+    "viewSubscriptions": "View subscriptions",
     "deleteNamed": "Delete Notification: {{title}}",
     "clearQuestion": "Are you sure you want to permanently delete all {{n}} notifications?",
-    "markAllRead": "Mark All as Read",
+    "markAllRead": "Mark all as read",
     "markUnread": "Mark as unread",
     "totalCount_one": "{{count}} notification",
     "totalCount_two": "{{count}} notifications",
-    "totalCount_other": "{{count}} notifications"
+    "totalCount_other": "{{count}} notifications",
+    "summaryUnread_one": "{{total}} notification, {{unread}} unread"
   },
   "legacy": {
     "subscriptions": "Subscriptions",
@@ -717,5 +736,22 @@
     "noMatches": "No matching brands found.",
     "brands": "Brands",
     "customName": "Use \"{{name}}\" as a custom name"
+  },
+  "timeline": {
+    "title": "Coming up",
+    "subtitle": "Next 3 weeks",
+    "previousDate": "Previous date",
+    "nextDate": "Next date",
+    "today": "Today",
+    "todayRelative": "today",
+    "tomorrow": "tomorrow",
+    "inDays_one": "in {{count}} day",
+    "inDays_two": "in {{count}} days",
+    "inDays_other": "in {{count}} days",
+    "nothingDue": "Nothing due",
+    "todayDate": "Today, {{date}}",
+    "emptyStop": "{{date}}: nothing due",
+    "trialEnds": "{{name}} trial ends",
+    "introEnds": "{{name}} intro price ends"
   }
 }

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
+import DropdownSelect from '../common/DropdownSelect.jsx';
 
 const STATUS_OPTIONS = [
     { key: 'ALL', label: 'All' },
@@ -34,8 +35,8 @@ export function ProductFiltersView({
     onSortOrderChange,
     t = (key, options) => options?.defaultValue ?? key,
 }) {
-    const handleSortChange = (event) => {
-        const [field, direction] = event.target.value.split(':');
+    const handleSortChange = (value) => {
+        const [field, direction] = value.split(':');
         onSortByChange(field);
         onSortOrderChange(direction);
     };
@@ -75,21 +76,13 @@ export function ProductFiltersView({
                     />
                 </div>
 
-                <div className="wd-product-sort">
-                    <select
-                        value={`${sortBy}:${sortOrder}`}
-                        onChange={handleSortChange}
-                        aria-label={t("products.sort", { defaultValue: "Sort products" })}
-                    >
-                        {SORT_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {t(`productSort.${option.value.replace(":", "_")}`, { defaultValue: option.label })}
-                            </option>
-                        ))}
-                    </select>
-
-                    <ChevronDown size={13} aria-hidden="true" />
-                </div>
+                <DropdownSelect
+                    className="wd-product-sort"
+                    label={t("products.sort", { defaultValue: "Sort products" })}
+                    value={`${sortBy}:${sortOrder}`}
+                    options={SORT_OPTIONS.map((option) => ({ ...option, label: t(`productSort.${option.value.replace(":", "_")}`, { defaultValue: option.label }) }))}
+                    onChange={handleSortChange}
+                />
             </div>
         </div>
     );

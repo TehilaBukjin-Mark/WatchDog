@@ -152,6 +152,25 @@ for (const data of languages) {
                 .toContainText(data.network);
         });
 
+        for (const status of [400, 502]) {
+            test(`localizes a non-JSON HTTP ${status} response`, async ({ page }) => {
+                await prepareLogin(page, language);
+                await page.route(LOGIN, route => route.fulfill({
+                    status,
+                    contentType: 'text/plain',
+                    body: status === 502 ? 'Bad Gateway' : 'Bad Request'
+                }));
+                await submitLogin(page);
+                const expected = status === 502
+                    ? data.server
+                    : language === 'he'
+                        ? 'יש לבדוק את הפרטים שהוזנו ולנסות שוב.'
+                        : 'Please check your input and try again.';
+                await expect(page.getByRole('alert')).toContainText(expected);
+                await expect(page.getByRole('alert')).not.toContainText('Request failed with status code');
+            });
+        }
+
         test('localizes internal server error', async ({ page }) => {
             await prepareLogin(page, language);
 

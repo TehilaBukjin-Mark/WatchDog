@@ -34,8 +34,10 @@ import {
 } from '../../src/utils/products.utils.js';
 import {
     countUnreadNotifications,
+    formatNotificationMessage,
     getNotificationCardStateClass,
     getNotificationNavigation,
+    getNotificationsSummary,
     scrollNotificationTargetIntoView,
 } from '../../src/utils/notifications.utils.js';
 
@@ -423,6 +425,15 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
         assert.equal(afterAll.meta.unreadCount, 0);
     });
 
+    it('shows currency symbols in messages and counts unread notifications in the summary', () => {
+        assert.equal(formatNotificationMessage('Your share is ILS 23.30.'), 'Your share is \u20AA23.30.');
+        assert.equal(formatNotificationMessage('Regular rate (USD 9.9)'), 'Regular rate ($9.9)');
+        assert.equal(formatNotificationMessage('Prices in ILS only'), 'Prices in ILS only');
+        assert.equal(getNotificationsSummary([]), '0 notifications');
+        assert.equal(getNotificationsSummary([{ isRead: true }]), '1 notification');
+        assert.equal(getNotificationsSummary([{ isRead: true }, { isRead: false }]), '2 notifications, 1 unread');
+    });
+
     it('derives read styling, unread badge counts, and modal-free target navigation', () => {
         const notifications = [
             {
@@ -500,7 +511,7 @@ describe('Products, Warranties & Notifications UI Logic & Mock API (Issue 4.4)',
             true
         );
         assert.deepEqual(scrollOptions, {
-            behavior: 'smooth',
+            behavior: 'auto',
             block: 'center',
         });
     });

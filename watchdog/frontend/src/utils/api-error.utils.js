@@ -68,6 +68,19 @@ export function getApiErrorMessage(
         return transportMessage;
     }
 
+    // REQUEST_ERROR can represent a real localized server response, or a
+    // technical HTTP error synthesized by apiClient (e.g. a proxy 502).
+    // Do not expose raw HTTP diagnostics as user-facing messages.
+    if (code === 'REQUEST_ERROR') {
+        const status = err?.status;
+        if (status >= 500 && status < 600) {
+            return TRANSPORT_ERROR_MESSAGES.INTERNAL_SERVER_ERROR;
+        }
+        if (err?.isRawHttpError === true) {
+            return overrideMessage ?? getMappedMessage(HTTP_ERROR_MESSAGES, status) ?? fallback;
+        }
+    }
+
     const details = err?.error?.details;
 
     if (Array.isArray(details)) {

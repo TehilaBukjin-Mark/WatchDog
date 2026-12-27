@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import React from 'react';
-import { ArrowRight, CalendarDays, Clock3 } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import {
     formatCurrency,
-    formatDate,
+    formatDaysUntil,
+    formatShortDate,
+    getDaysUntil,
     getNextChargeDate,
     getNextChargeAmount,
     getNextChargeCurrency,
@@ -28,12 +30,9 @@ function getUpcoming(items, getDate) {
         )[0];
 }
 
-function shortDate(value) {
-    return formatDate(value, undefined, false);
-}
-
 export default function DashboardHighlights({
     subscriptions = [],
+    summary,
     onViewDetails,
     onCategorySelect
 }) {
@@ -51,59 +50,62 @@ export default function DashboardHighlights({
         getNextChargeDate
     );
 
-    const nextTrial = getUpcoming(
-        available.filter(
-            (sub) =>
-                sub.status === 'Trial' &&
-                sub.offer?.type === 'freeTrial'
-        ),
-        (sub) => sub.offer?.endDate
-    );
-
     const currency = nextCharge ? getNextChargeCurrency(nextCharge) : undefined;
+    const formattedTotal = formatCurrency(summary?.totalExpectedILS, 'ILS');
+    const [, total, cents, suffix] = formattedTotal.match(/^(.*)\.(\d{2})(.*)$/u) || [];
 
     return (
         <section className="dashboard-highlights">
             <article className="highlight-card highlight-charge">
-                <div className="highlight-label">
-                    <CalendarDays size={16} />
-                    {t("dashboard.nextCharge")}
+                <p className="highlight-label">{t("dashboard.expectedThisMonth")}</p>
+
+                <p className="highlight-total" dir="ltr">
+                    {cents ? <>{total}<span>.{cents}</span>{suffix}</> : formattedTotal}
+                </p>
+
+                <div className="highlight-next">
+                    <CalendarDays size={18} aria-hidden="true" />
+
+                    {nextCharge ? (
+                        <>
+                            <div className="highlight-next-text">
+                                <button
+                                    type="button"
+                                    className="highlight-title"
+                                    onClick={() => onViewDetails(nextCharge)}
+                                >
+                                    {t("dashboard.nextCharge")}
+                                    {' · '}
+                                    {formatShortDate(getNextChargeDate(nextCharge))}
+                                    {' · '}
+                                    {nextCharge.name}
+                                </button>
+
+                                <p className="highlight-description">
+                                    {nextCharge.isShared
+                                        ? t("dashboard.yourShareOf", { amount: formatCurrency(
+                                            getNextChargeTotalAmount(nextCharge),
+                                            currency
+                                        ) })
+                                        : t(`frequencies.${getNextChargeFrequency(nextCharge)}`, { defaultValue: getFrequencyLabel(getNextChargeFrequency(nextCharge)) })}
+                                    {' · '}
+                                    {formatDaysUntil(
+                                        getDaysUntil(getNextChargeDate(nextCharge))
+                                    )}
+                                </p>
+                            </div>
+
+                            <strong className="highlight-amount">
+                                {formatCurrency(
+                                    getNextChargeAmount(nextCharge),
+                                    currency
+                                )}
+                            </strong>
+                        </>
+                    ) : (
+                        <p className="highlight-title">{t("dashboard.noUpcomingCharges")}</p>
+                    )}
                 </div>
-
-                {nextCharge ? (
-                    <>
-                        <button
-                            type="button"
-                            className="highlight-title"
-                            onClick={() => onViewDetails(nextCharge)}
-                        >
-                            {shortDate(getNextChargeDate(nextCharge))}
-                            {' · '}
-                            {nextCharge.name}
-                        </button>
-
-                        <p className="highlight-description">
-                            {nextCharge.isShared
-                                ? t("dashboard.sharedWith", { count: Math.max(0, (nextCharge.acceptedParticipantsCount || 1) - 1) })
-                                : t(`frequencies.${getNextChargeFrequency(nextCharge)}`, { defaultValue: getFrequencyLabel(getNextChargeFrequency(nextCharge)) })}
-                        </p>
-
-                        <div className="highlight-amount">
-                            {formatCurrency(
-                                getNextChargeAmount(nextCharge),
-                                currency
-                            )}
-                        </div>
-
-                        {nextCharge.isShared && (
-                            <p className="highlight-description">
-                                {t("dashboard.yourShareOf", { amount: formatCurrency(getNextChargeTotalAmount(nextCharge), currency) })}
-                            </p>
-                        )}
-                    </>
-                ) : (
-                    <h3>{t("dashboard.noUpcomingCharges")}</h3>
-                )}
             </article>
 
             <CategoryBreakdown

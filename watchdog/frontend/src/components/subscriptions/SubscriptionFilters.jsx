@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { ArrowDownUp, Search, X } from 'lucide-react';
+import DropdownSelect from '../common/DropdownSelect.jsx';
 
 const statusOptions = [
     { value: 'ALL', label: 'All' },
@@ -9,6 +10,25 @@ const statusOptions = [
     { value: 'Introductory', label: 'Intro price' },
     { value: 'Canceled', label: 'Cancelled' }
 ];
+
+// Each value is "<sort field>:<direction>".
+const sortOptions = [
+    { value: 'nextBillingDate:asc', label: 'Next charge' },
+    { value: 'nextBillingDate:desc', label: 'Latest charge' },
+    { value: 'currentMonthExpectedILS:desc', label: 'Cost: high to low' },
+    { value: 'currentMonthExpectedILS:asc', label: 'Cost: low to high' },
+    { value: 'name:asc', label: 'Name: A–Z' },
+    { value: 'name:desc', label: 'Name: Z–A' }
+];
+
+const SORT_KEYS = {
+    'nextBillingDate:asc': 'sortNextCharge',
+    'nextBillingDate:desc': 'sortLatestCharge',
+    'currentMonthExpectedILS:desc': 'sortCostDesc',
+    'currentMonthExpectedILS:asc': 'sortCostAsc',
+    'name:asc': 'sortNameAsc',
+    'name:desc': 'sortNameDesc'
+};
 
 export default function SubscriptionFilters({
     subscriptions = [],
@@ -23,30 +43,6 @@ export default function SubscriptionFilters({
     const { t } = useTranslation();
     return (
         <>
-            <div style={{ marginBottom: 16 }}>
-                <div className="dashboard-global-search">
-                    <Search size={19} />
-
-                    <input
-                        type="search"
-                        placeholder={t("subscriptions.searchPlaceholder")}
-                        aria-label={t("subscriptions.searchSubscriptions")}
-                        value={searchQuery}
-                        onChange={e => onSearchChange(e.target.value)}
-                    />
-
-                    {searchQuery && (
-                        <button
-                            type="button"
-                            aria-label={t("subscriptions.clearSearch")}
-                            onClick={() => onSearchChange('')}
-                        >
-                            <X size={15} />
-                        </button>
-                    )}
-                </div>
-            </div>
-
             <div className="dashboard-filters">
             <div className="dashboard-filter-tabs">
                 {statusOptions.map(({ value, label }) => {
@@ -66,42 +62,45 @@ export default function SubscriptionFilters({
                             aria-pressed={status === value}
                             onClick={() => onStatusChange(value)}
                         >
-                            {value === "Trial" ? t("subscriptions.freeTrial") : value === "Introductory" ? t("subscriptions.introPrice") : t(`statuses.${value}`, { defaultValue: label })}
+                            {value === "Trial" ? t("subscriptions.freeTrial") : value === "Introductory" ? t("subscriptions.introPrice") : value === "Canceled" ? t("subscriptions.cancelledLabel") : t(`statuses.${value}`, { defaultValue: label })}
                             <span>{count}</span>
                         </button>
                     );
                 })}
             </div>
 
-            <div className="dashboard-sort">
-                <ArrowDownUp size={15} />
+            <div className="dashboard-global-search">
+                <Search size={16} />
 
-                <select
-                    aria-label={t("subscriptions.sortSubscriptions")}
-                    value={`${sortBy}:${sortOrder}`}
-                    onChange={e => {
-                        const [field, order] =
-                            e.target.value.split(':');
+                <input
+                    type="search"
+                    placeholder={t("subscriptions.searchPlaceholder")}
+                    aria-label={t("subscriptions.searchSubscriptions")}
+                    value={searchQuery}
+                    onChange={e => onSearchChange(e.target.value)}
+                />
 
-                        onSortChange(field, order);
-                    }}
-                >
-                    <option value="nextBillingDate:asc">
-                        {t("subscriptions.sortNextCharge")}
-                    </option>
-                    <option value="nextBillingDate:desc">
-                        {t("subscriptions.sortLatestCharge")}
-                    </option>
-                    <option value="currentMonthExpectedILS:desc">
-                        {t("subscriptions.sortCostDesc")}
-                    </option>
-                    <option value="currentMonthExpectedILS:asc">
-                        {t("subscriptions.sortCostAsc")}
-                    </option>
-                    <option value="name:asc">{t("subscriptions.sortNameAsc")}</option>
-                    <option value="name:desc">{t("subscriptions.sortNameDesc")}</option>
-                </select>
+                {searchQuery && (
+                    <button
+                        type="button"
+                        aria-label={t("subscriptions.clearSearch")}
+                        onClick={() => onSearchChange('')}
+                    >
+                        <X size={15} />
+                    </button>
+                )}
             </div>
+
+            <DropdownSelect
+                label={t("subscriptions.sortSubscriptions")}
+                icon={ArrowDownUp}
+                value={`${sortBy}:${sortOrder}`}
+                options={sortOptions.map(option => ({
+                    ...option,
+                    label: t(`subscriptions.${SORT_KEYS[option.value]}`, { defaultValue: option.label })
+                }))}
+                onChange={value => onSortChange(...value.split(':'))}
+            />
             </div>
         </>
     );

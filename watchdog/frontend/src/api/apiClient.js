@@ -79,6 +79,9 @@ apiClient.interceptors.response.use(
         return Promise.reject({
             success: false,
             status,
+            // Only unstructured HTTP failures get this flag. Keep the raw
+            // diagnostic and the original API error envelope intact.
+            ...(error.response && !isTimeout ? { isRawHttpError: true } : {}),
             error: {
                 code: isTimeout
                     ? 'REQUEST_TIMEOUT'

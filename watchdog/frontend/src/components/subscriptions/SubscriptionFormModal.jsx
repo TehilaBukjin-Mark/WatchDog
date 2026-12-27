@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../common/Modal.jsx';
@@ -79,7 +79,8 @@ export default function SubscriptionFormModal({
     const participantsRef = useRef(null);
     const [validationError, setValidationError] = useState('');
 
-    useEffect(() => {
+    // Before the form is shown, so it never appears empty or with old values
+    useLayoutEffect(() => {
         if (!isOpen) {
             return;
         }
