@@ -41,9 +41,9 @@ textarea {
     padding: 10px 18px;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
-    font-size: 14px;
+    font-size: var(--wd-font-md);
     font-family: 'Libre Franklin', sans-serif;
-    font-weight: 500;
+    font-weight: var(--wd-weight-medium);
     letter-spacing: 0;
     cursor: pointer;
     transition: background-color 0.2s;
@@ -65,7 +65,7 @@ textarea {
 }
 
 .button--secondary:hover {
-    background-color: #ebe8df;
+    background-color: var(--wd-ui-line-warm);
 }
 
 .button--danger {
@@ -109,7 +109,7 @@ textarea {
 .header-brand h1 {
     font-family: 'Fraunces', serif;
     font-size: 30px;
-    font-weight: 800;
+    font-weight: var(--wd-weight-heavy);
     letter-spacing: -0.8px;
     color: var(--color-primary);
     margin: 0;
@@ -142,8 +142,8 @@ textarea {
 
 .header-profile {
     font-family: inherit;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--wd-font-body);
+    font-weight: var(--wd-weight-semibold);
     letter-spacing: 0;
 }
 
@@ -159,7 +159,7 @@ textarea {
 .navigation a {
     font-family: 'Libre Franklin', sans-serif;
     font-size: 16px;
-    font-weight: 600;
+    font-weight: var(--wd-weight-semibold);
     letter-spacing: 0;
     padding: 20px 14px;
     text-decoration: none;
@@ -169,7 +169,7 @@ textarea {
 
 .navigation a.active {
     border-bottom-color: var(--color-primary);
-    font-weight: 600;
+    font-weight: var(--wd-weight-semibold);
 }
 
 /* Modal */
@@ -196,7 +196,7 @@ textarea {
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius-modal);
     padding: 22px;
-    box-shadow: 0 16px 48px rgba(41, 77, 62, 0.15);
+    box-shadow: 0 16px 48px var(--wd-ui-focus-ring);
     font-family: var(--wd-dialog-font);
 }
 
@@ -231,7 +231,7 @@ textarea {
 .modal-header h2 {
     margin: 0;
     font-size: var(--wd-dialog-title-size);
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
     color: var(--ui-primary);
     overflow-wrap: anywhere;
 }
@@ -242,7 +242,7 @@ textarea {
     width: 36px;
     height: 36px;
     flex-shrink: 0;
-    border-radius: 12px;
+    border-radius: var(--wd-radius-input);
     background: var(--ui-accent);
     color: var(--ui-primary);
 }
@@ -259,7 +259,7 @@ textarea {
     background: transparent;
     color: var(--ui-muted);
     cursor: pointer;
-    transition: background 180ms ease;
+    transition: background var(--wd-transition);
 }
 
 .modal-close:hover {
@@ -298,7 +298,7 @@ textarea {
 
 .form-control label {
     font-size: 16px;
-    font-weight: 600;
+    font-weight: var(--wd-weight-semibold);
     color: var(--color-text);
 }
 
@@ -311,7 +311,7 @@ textarea {
     border-radius: var(--radius-md);
     background-color: var(--color-surface);
     color: var(--color-text);
-    font-size: 15px;
+    font-size: var(--wd-font-body);
     transition: border-color 0.2s;
 }
 
@@ -356,7 +356,7 @@ textarea {
 
 .loading p {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--wd-font-md);
 }
 
 .loading-spinner {
@@ -396,8 +396,8 @@ textarea {
 
 .error p {
     margin: 0;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--wd-font-md);
+    font-weight: var(--wd-weight-medium);
     text-align: center;
 }
 
@@ -426,8 +426,8 @@ textarea {
     background: transparent;
     cursor: pointer;
     font-family: 'Libre Franklin', sans-serif;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--wd-font-body);
+    font-weight: var(--wd-weight-semibold);
     letter-spacing: 0.2px;
     color: white;
     display: flex;
@@ -450,8 +450,8 @@ textarea {
     position: relative;
     z-index: 1;
     font-family: inherit;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--wd-font-body);
+    font-weight: var(--wd-weight-semibold);
     letter-spacing: 0;
 }
 
@@ -470,7 +470,7 @@ textarea {
 .bone-button:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 3px;
-    border-radius: 12px;
+    border-radius: var(--wd-radius-input);
 }
 
 /* Bone Menu Card */
@@ -500,8 +500,8 @@ textarea {
 }
 
 .bone-button--secondary span {
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--wd-font-body);
+    font-weight: var(--wd-weight-semibold);
 }
 
 .bone-button--secondary svg {
@@ -568,7 +568,7 @@ textarea {
     border-radius: var(--ui-radius-button);
     font-family: inherit;
     font-size: var(--wd-dialog-button-size);
-    font-weight: 600;
+    font-weight: var(--wd-weight-semibold);
 }
 
 .modal .button--primary {
@@ -606,7 +606,7 @@ textarea {
 
 .modal .form-control label {
     font-size: var(--wd-dialog-label-size);
-    font-weight: 600;
+    font-weight: var(--wd-weight-semibold);
     color: var(--ui-text);
 }
 
@@ -644,7 +644,7 @@ textarea {
 
 .modal {
     padding: 16px 18px;
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
     line-height: 1.45;
     scrollbar-width: thin;
 }
@@ -674,13 +674,13 @@ textarea {
 }
 
 .modal p {
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
     line-height: 1.45;
     margin: 5px 0;
 }
 
 .modal h3 {
-    font-size: 13px;
+    font-size: var(--wd-font-body-sm);
 }
 
 .modal .form-control {
@@ -722,7 +722,7 @@ textarea {
     gap: 6px;
     padding: 7px 10px;
     border: 1px solid var(--wd-ui-border);
-    border-radius: 999px;
+    border-radius: var(--wd-radius-pill);
     background: var(--wd-ui-surface);
     color: var(--wd-brand-forest);
     flex-shrink: 0;
@@ -733,8 +733,8 @@ textarea {
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--wd-font-body-sm);
+    font-weight: var(--wd-weight-semibold);
     cursor: pointer;
 }
 
@@ -807,7 +807,7 @@ html[dir="rtl"] input[type="password"] { direction: ltr; text-align: left; }
 .wd-page-empty-state > h3 {
     margin: 0;
     font-size: 16px;
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
     overflow-wrap: anywhere;
     color: var(--wd-brand-ink);
 }
@@ -817,11 +817,11 @@ html[dir="rtl"] input[type="password"] { direction: ltr; text-align: left; }
     padding: 6px 14px;
     font-size: var(--wd-dialog-button-size);
     background: var(--wd-brand-deep);
-    color: #fffdf7;
+    color: var(--wd-ui-paper);
     border: 1px solid var(--wd-brand-deep);
-    border-radius: 999px;
+    border-radius: var(--wd-radius-pill);
     padding: 9px 20px;
-    font-weight: 600;
+    font-weight: var(--wd-weight-semibold);
     width: auto;
     height: auto;
     font-family: var(--wd-app-font-family);

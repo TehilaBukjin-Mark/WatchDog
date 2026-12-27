@@ -14,7 +14,7 @@
     color: var(--wd-products-text);
     box-shadow: 0 30px 70px rgba(27, 43, 36, 0.34);
     font-family: var(--wd-dialog-font);
-    font-size: 15px;
+    font-size: var(--wd-font-body);
 }
 
 .form-dialog .modal-header {
@@ -34,7 +34,7 @@
 }
 
 .form-dialog-title strong {
-    font-weight: 800;
+    font-weight: var(--wd-weight-heavy);
 }
 
 .form-dialog .modal-close {
@@ -88,7 +88,7 @@
     padding: 0;
     color: var(--dialog-label);
     font-size: var(--wd-dialog-label-size);
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
     letter-spacing: 0.12em;
     line-height: 1.4;
     text-transform: uppercase;
@@ -128,7 +128,7 @@
     color: var(--wd-products-text);
     font: inherit;
     font-size: var(--wd-dialog-input-size);
-    font-weight: 500;
+    font-weight: var(--wd-weight-medium);
     letter-spacing: -0.01em;
 }
 
@@ -169,7 +169,7 @@
     margin-right: 4px;
     color: var(--wd-products-forest);
     font-family: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
 }
 
 .dialog-field-box .dialog-inline-select {
@@ -178,12 +178,12 @@
     height: 25px;
     padding: 0 19px 0 10px;
     border: 1px solid var(--dialog-line);
-    border-radius: 999px;
+    border-radius: var(--wd-radius-pill);
     background-position: right 7px center;
     background-size: 11px;
     color: var(--wd-products-muted);
     font-size: 10.5px;
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
 }
 
 .dialog-field-box .dialog-inline-select--unit {
@@ -224,8 +224,8 @@
 .form-dialog .dialog-field-error {
     margin: 6px 0 0;
     color: var(--wd-products-danger);
-    font-size: 12px;
-    font-weight: 500;
+    font-size: var(--wd-font-sm);
+    font-weight: var(--wd-weight-medium);
     line-height: 1.35;
 }
 
@@ -244,7 +244,7 @@
 
 /* Safari shows today's date in an empty field, so keep it looking empty */
 .dialog-field--date:not(.has-value) input:not(:focus) {
-    color: #969b94;
+    color: var(--wd-ui-placeholder);
     font-weight: 400;
 }
 
@@ -259,7 +259,7 @@
 .dialog-date-text {
     position: absolute;
     left: 0;
-    font-weight: 500;
+    font-weight: var(--wd-weight-medium);
     letter-spacing: -0.01em;
     pointer-events: none;
     white-space: nowrap;
@@ -294,9 +294,9 @@
     gap: 7px;
     height: 40px;
     border: 1px solid var(--dialog-line);
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 500;
+    border-radius: var(--wd-radius-pill);
+    font-size: var(--wd-font-body-sm);
+    font-weight: var(--wd-weight-medium);
     white-space: nowrap;
 }
 
@@ -322,8 +322,8 @@
 .dialog-choice.is-selected {
     border-color: var(--wd-products-green);
     background: var(--wd-products-green);
-    color: #fff;
-    font-weight: 700;
+    color: var(--wd-ui-white);
+    font-weight: var(--wd-weight-strong);
 }
 
 .dialog-choice.is-selected::before,
@@ -354,7 +354,7 @@
 
 .dialog-choices--compact .dialog-choice {
     height: 31px;
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
 }
 
 /* Notes */
@@ -371,7 +371,7 @@
 
 .form-dialog-note strong {
     color: var(--wd-products-text);
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
 }
 
 .form-dialog .form-dialog-note p {
@@ -381,7 +381,7 @@
 
 .dialog-field .form-dialog-note {
     margin-top: 6px;
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
 }
 
 /* Product files */
@@ -392,7 +392,7 @@
 
 .form-dialog-upload.is-dragging .dialog-field-box {
     border-color: var(--wd-products-forest);
-    background: #f1f5ea;
+    background: var(--wd-ui-sage-soft);
 }
 
 .form-dialog-upload input {
@@ -405,14 +405,14 @@
 
 .form-dialog-upload-text {
     flex: 1;
-    color: #969b94;
+    color: var(--wd-ui-placeholder);
 }
 
 .form-dialog-upload-note {
     display: block;
     margin-top: 6px;
     color: var(--dialog-label);
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
     line-height: 1.35;
 }
 
@@ -437,8 +437,8 @@
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--wd-font-body-sm);
+    font-weight: var(--wd-weight-semibold);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -446,7 +446,7 @@
 .form-dialog-file small {
     flex: none;
     color: var(--dialog-label);
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
 }
 
 .form-dialog-file select {
@@ -455,12 +455,12 @@
     height: 27px;
     padding: 0 24px 0 11px;
     border: 1px solid var(--dialog-line);
-    border-radius: 999px;
+    border-radius: var(--wd-radius-pill);
     background: var(--dialog-chevron) no-repeat right 8px center / 11px;
     color: var(--wd-products-muted);
     font: inherit;
     font-size: 11.5px;
-    font-weight: 600;
+    font-weight: var(--wd-weight-semibold);
     cursor: pointer;
 }
 
@@ -495,7 +495,7 @@
 .form-dialog .form-dialog-form > .error p {
     margin: 0;
     color: var(--wd-products-danger);
-    font-size: 13px;
+    font-size: var(--wd-font-body-sm);
 }
 
 .form-dialog-actions {
@@ -512,11 +512,11 @@
     min-height: var(--wd-dialog-action-height);
     padding: 0 var(--wd-dialog-action-padding);
     border: 1px solid var(--dialog-line);
-    border-radius: 999px;
+    border-radius: var(--wd-radius-pill);
     background: transparent;
     color: var(--wd-products-muted);
     font-size: var(--wd-dialog-button-size);
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
 }
 
 .form-dialog .form-dialog-actions .button:hover:not(:disabled) {
@@ -528,7 +528,7 @@
     flex: 0 0 auto;
     border-color: var(--wd-products-green);
     background: var(--wd-products-green);
-    color: #fff;
+    color: var(--wd-ui-white);
 }
 
 .form-dialog .form-dialog-actions .button.form-dialog-submit:hover:not(:disabled) {

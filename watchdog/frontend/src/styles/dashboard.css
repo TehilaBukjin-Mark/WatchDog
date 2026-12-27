@@ -1,17 +1,5 @@
 
-/* WatchDog Dashboard — Design Tokens */
-
-:root {
-    --dash-peach: var(--wd-brand-peach);
-    --dash-cream: var(--wd-brand-cream);
-    --dash-sage: var(--wd-brand-sage);
-    --dash-forest: var(--wd-brand-forest);
-    --dash-ink: var(--wd-brand-ink);
-    --dash-honey: var(--wd-brand-honey);
-    --dash-muted: var(--wd-ui-muted);
-    --dash-surface: var(--wd-ui-card);
-    --dash-radius: var(--wd-radius-card);
-}
+/* WatchDog Dashboard */
 
 /* Dashboard Shell */
 
@@ -31,10 +19,10 @@
     display: inline-flex;
     align-items: center;
     gap: 12px;
-    color: #192c25;
+    color: var(--wd-brand-ink);
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 25px;
-    font-weight: 800;
+    font-weight: var(--wd-weight-heavy);
     letter-spacing: -1.2px;
     text-decoration: none;
 }
@@ -46,8 +34,8 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: #295840;
-    color: #f7b83e;
+    background: var(--wd-brand-forest);
+    color: var(--wd-brand-honey);
 }
 
 .dashboard-brand-icon svg {
@@ -66,10 +54,10 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: var(--dash-forest);
+    background: var(--wd-brand-forest);
     color: white;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--wd-font-body);
+    font-weight: var(--wd-weight-semibold);
     cursor: pointer;
     list-style: none;
 }
@@ -106,9 +94,9 @@
     border: none;
     border-radius: 10px;
     background: transparent;
-    color: var(--dash-forest);
+    color: var(--wd-brand-forest);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--wd-font-body-sm);
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
@@ -117,7 +105,7 @@
 .dashboard-account-menu a:hover,
 .dashboard-account-menu button:hover,
 .floating-add-menu button:hover {
-    background: var(--dash-sage);
+    background: var(--wd-brand-sage);
 }
 
 /* Floating Navigation */
@@ -132,8 +120,8 @@
     align-items: center;
     gap: 6px;
     padding: 7px;
-    border-radius: 999px;
-    background: var(--dash-forest);
+    border-radius: var(--wd-radius-pill);
+    background: var(--wd-brand-forest);
     box-shadow: 0 8px 28px rgba(29, 57, 43, 0.20);
 }
 
@@ -146,10 +134,10 @@
     gap: 5px;
     height: 56px;
     padding: 0 13px;
-    border-radius: 999px;
+    border-radius: var(--wd-radius-pill);
     color: #f7f4eb;
     text-decoration: none;
-    transition: background 180ms ease;
+    transition: background var(--wd-transition);
 }
 
 .floating-nav-icon {
@@ -158,8 +146,8 @@
 }
 
 .floating-nav-label {
-    font-size: 12px;
-    font-weight: 500;
+    font-size: var(--wd-font-sm);
+    font-weight: var(--wd-weight-medium);
     line-height: 15px;
     white-space: nowrap;
 }
@@ -171,8 +159,8 @@
 }
 
 .floating-nav-link.active .floating-nav-label {
-    font-size: 15px;
-    font-weight: 700;
+    font-size: var(--wd-font-body);
+    font-weight: var(--wd-weight-strong);
 }
 
 .floating-nav-link:not(.active):hover {
@@ -196,11 +184,11 @@
     color: var(--wd-products-yellow);
     font: inherit;
     cursor: pointer;
-    transition: transform 180ms ease;
+    transition: transform var(--wd-transition);
 }
 
 .floating-add-button .floating-nav-label {
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
 }
 
 .floating-add-icon {
@@ -216,8 +204,8 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    color: var(--dash-honey);
-    transition: color 180ms ease;
+    color: var(--wd-brand-honey);
+    transition: color var(--wd-transition);
 }
 
 .floating-add-symbol {
@@ -225,7 +213,7 @@
     z-index: 1;
     display: grid;
     place-items: center;
-    color: var(--dash-forest);
+    color: var(--wd-brand-forest);
 }
 
 .floating-add-button:hover {
@@ -254,7 +242,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--dash-honey);
+    background: var(--wd-brand-honey);
 }
 
 /* Dashboard page */
@@ -338,7 +326,7 @@
     overflow: hidden;
     min-height: 200px;
     padding: 24px;
-    border-radius: 24px;
+    border-radius: var(--wd-radius-card);
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -353,15 +341,15 @@
 
 .highlight-label {
     margin: 0;
-    color: #d5e2d3;
-    font-size: 14px;
-    font-weight: 600;
+    color: var(--wd-ui-sage-mid);
+    font-size: var(--wd-font-md);
+    font-weight: var(--wd-weight-semibold);
 }
 
 .highlight-total {
     margin: 0;
     font-size: clamp(44px, 5vw, 54px);
-    font-weight: 800;
+    font-weight: var(--wd-weight-heavy);
     letter-spacing: -1.5px;
     line-height: 1.15;
 }
@@ -380,7 +368,7 @@
     width: 100%;
     margin-top: auto;
     padding-top: 16px;
-    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    border-top: 1px solid var(--wd-ui-glass-faint);
 }
 
 .highlight-next > svg {
@@ -400,8 +388,8 @@
     background: transparent;
     color: inherit;
     font-family: inherit;
-    font-size: 14px;
-    font-weight: 700;
+    font-size: var(--wd-font-md);
+    font-weight: var(--wd-weight-strong);
     line-height: 1.4;
     text-align: start;
     overflow-wrap: anywhere;
@@ -418,13 +406,13 @@ button.highlight-title:hover {
 
 .highlight-description {
     margin: 2px 0 0;
-    color: #d5e2d3;
+    color: var(--wd-ui-sage-mid);
     font-size: 12.5px;
 }
 
 .highlight-amount {
     font-size: 19px;
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
     letter-spacing: -0.4px;
     white-space: nowrap;
 }
@@ -442,11 +430,7 @@ button.highlight-title:hover {
 /* Subscriptions Table */
 
 .dashboard-table-card {
-    background: var(--wd-products-card);
-    border: 1px solid var(--wd-products-border);
-    border-radius: 24px;
     padding: 24px 26px 14px;
-    box-shadow: 0 11px 18px -8px rgba(71, 57, 43, 0.14);
 }
 
 .dashboard-table-heading {
@@ -456,15 +440,15 @@ button.highlight-title:hover {
 .dashboard-table-heading h2 {
     margin: 0 0 4px;
     font-size: 20px;
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
     letter-spacing: -0.5px;
-    color: var(--dash-ink);
+    color: var(--wd-brand-ink);
 }
 
 .dashboard-table-heading p {
     margin: 0;
-    font-size: 12px;
-    color: var(--dash-muted);
+    font-size: var(--wd-font-sm);
+    color: var(--wd-ui-muted);
 }
 
 .dashboard-table {
@@ -473,22 +457,22 @@ button.highlight-title:hover {
     margin-inline: -12px;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: 13px;
+    font-size: var(--wd-font-body-sm);
     text-align: start;
 }
 
 .dashboard-table th {
     padding: 10px 12px;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--dash-muted);
+    font-size: var(--wd-font-xs);
+    font-weight: var(--wd-weight-medium);
+    color: var(--wd-ui-muted);
     border-bottom: 1px solid #e9e5dd;
 }
 
 .dashboard-table td {
     padding: 11px 12px;
-    border-bottom: 1px solid #eeeae2;
-    color: var(--dash-ink);
+    border-bottom: 1px solid var(--wd-ui-line-soft);
+    color: var(--wd-brand-ink);
     vertical-align: middle;
 }
 
@@ -513,7 +497,7 @@ button.highlight-title:hover {
     display: grid;
     place-items: center;
     background: #e9e6de;
-    color: #294d3e;
+    color: var(--ui-primary);
 }
 
 .category-streaming {
@@ -543,8 +527,8 @@ button.highlight-title:hover {
 }
 
 .dashboard-service-text strong {
-    font-size: 14px;
-    font-weight: 700;
+    font-size: var(--wd-font-md);
+    font-weight: var(--wd-weight-strong);
 }
 
 .dashboard-service-text small,
@@ -554,15 +538,15 @@ button.highlight-title:hover {
     gap: 4px;
     font-size: 11.5px;
     font-weight: 400;
-    color: var(--dash-muted);
+    color: var(--wd-ui-muted);
 }
 
 .dashboard-status {
     display: inline-flex;
     padding: 5px 10px;
-    border-radius: 999px;
+    border-radius: var(--wd-radius-pill);
     font-size: 11.5px;
-    font-weight: 600;
+    font-weight: var(--wd-weight-semibold);
     white-space: nowrap;
 }
 
@@ -642,7 +626,7 @@ button.highlight-title:hover {
 }
 
 .dashboard-table-price {
-    font-size: 14px;
+    font-size: var(--wd-font-md);
     font-weight: 650;
     white-space: nowrap;
 }
@@ -652,13 +636,13 @@ button.highlight-title:hover {
     justify-content: space-between;
     align-items: center;
     padding: 16px 0 5px;
-    font-size: 12px;
-    color: var(--dash-muted);
+    font-size: var(--wd-font-sm);
+    color: var(--wd-ui-muted);
 }
 
 .dashboard-table-footer strong {
     font-size: 17px;
-    color: var(--dash-forest);
+    color: var(--wd-brand-forest);
 }
 
 /* Table actions */
@@ -675,10 +659,10 @@ button.highlight-title:hover {
     place-items: center;
     width: 28px;
     height: 28px;
-    border-radius: 8px;
+    border-radius: var(--wd-radius-sm);
     cursor: pointer;
     list-style: none;
-    color: var(--dash-muted);
+    color: var(--wd-ui-muted);
 }
 
 .dashboard-row-actions .dashboard-row-trigger::-webkit-details-marker {
@@ -686,7 +670,7 @@ button.highlight-title:hover {
 }
 
 .dashboard-row-actions .dashboard-row-trigger:hover {
-    background: #eeeae2;
+    background: var(--wd-ui-line-soft);
 }
 
 .dashboard-row-menu {
@@ -696,9 +680,9 @@ button.highlight-title:hover {
     z-index: 20;
     min-width: 165px;
     padding: 6px;
-    border-radius: 12px;
-    background: #fffdf9;
-    box-shadow: 0 8px 25px rgba(41, 77, 62, 0.15);
+    border-radius: var(--wd-radius-input);
+    background: var(--ui-surface);
+    box-shadow: 0 8px 25px var(--wd-ui-focus-ring);
 }
 
 .dashboard-row-menu button {
@@ -709,8 +693,8 @@ button.highlight-title:hover {
     border-radius: 7px;
     background: transparent;
     font: inherit;
-    font-size: 12px;
-    color: var(--dash-ink);
+    font-size: var(--wd-font-sm);
+    color: var(--wd-brand-ink);
     text-align: start;
     white-space: nowrap;
     cursor: pointer;
@@ -721,7 +705,7 @@ button.highlight-title:hover {
 }
 
 .dashboard-row-menu .dashboard-delete {
-    color: #b54a43;
+    color: var(--ui-danger);
 }
 
 @media (max-width: 760px) {
@@ -762,7 +746,7 @@ button.highlight-title:hover {
         align-items: center;
         gap: 10px 8px;
         padding: 14px 9px;
-        border-bottom: 1px solid #eeeae2;
+        border-bottom: 1px solid var(--wd-ui-line-soft);
     }
 
     .dashboard-table tr[data-subscription-id] > td {
@@ -825,27 +809,27 @@ button.highlight-title:hover {
     justify-content: center;
     gap: 8px;
     padding: 9px 15px;
-    border: 1px solid #e0d6c9;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.5);
-    color: #192c25;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--wd-radius-pill);
+    background: var(--wd-ui-glass);
+    color: var(--wd-brand-ink);
     font: inherit;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--wd-font-sm);
+    font-weight: var(--wd-weight-semibold);
     white-space: nowrap;
     cursor: pointer;
     transition: all 160ms ease;
 }
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) span {
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
     font-weight: 400;
     opacity: 0.75;
 }
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)):not(.active):hover {
-    background: #e9eee4;
-    border-color: #cbd8c6;
+    background: var(--wd-ui-sage-pale);
+    border-color: var(--wd-ui-sage-line);
 }
 
 .dashboard-table-heading {
@@ -875,7 +859,7 @@ button.highlight-title:hover {
 
 .dashboard-table-heading h2 {
     font-size: 19px;
-    font-weight: 800;
+    font-weight: var(--wd-weight-heavy);
     letter-spacing: -0.6px;
 }
 
@@ -886,15 +870,15 @@ button.highlight-title:hover {
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
     padding: 9px 12px;
-    background: rgba(255, 255, 255, 0.45);
-    border: 1px solid #dfd5c8;
-    font-size: 12px;
+    background: var(--wd-ui-glass-light);
+    border: 1px solid var(--wd-ui-line);
+    font-size: var(--wd-font-sm);
 }
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)).active {
-    background: #203e32;
-    border-color: #203e32;
-    color: #fffdf7;
+    background: var(--wd-brand-deep);
+    border-color: var(--wd-brand-deep);
+    color: var(--wd-ui-paper);
 }
 
 /* Secondary filters */
@@ -910,7 +894,7 @@ button.highlight-title:hover {
     padding: 3px 0;
     color: var(--wd-products-muted);
     font-size: 12.5px;
-    font-weight: 600;
+    font-weight: var(--wd-weight-semibold);
     list-style: none;
     cursor: pointer;
 }
@@ -951,27 +935,27 @@ button.highlight-title:hover {
     justify-content: center;
     gap: 8px;
     padding: 9px 15px;
-    border: 1px solid #e0d6c9;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.5);
-    color: #192c25;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--wd-radius-pill);
+    background: var(--wd-ui-glass);
+    color: var(--wd-brand-ink);
     font: inherit;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--wd-font-sm);
+    font-weight: var(--wd-weight-semibold);
     white-space: nowrap;
     cursor: pointer;
     transition: all 160ms ease;
 }
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) span {
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
     font-weight: 400;
     opacity: 0.75;
 }
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)):not(.active):hover {
-    background: #e9eee4;
-    border-color: #cbd8c6;
+    background: var(--wd-ui-sage-pale);
+    border-color: var(--wd-ui-sage-line);
 }
 
 .dashboard-table-heading {
@@ -1001,7 +985,7 @@ button.highlight-title:hover {
 
 .dashboard-table-heading h2 {
     font-size: 19px;
-    font-weight: 800;
+    font-weight: var(--wd-weight-heavy);
     letter-spacing: -0.6px;
 }
 
@@ -1012,23 +996,23 @@ button.highlight-title:hover {
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
     padding: 9px 12px;
-    background: rgba(255, 255, 255, 0.45);
-    border: 1px solid #dfd5c8;
-    font-size: 12px;
+    background: var(--wd-ui-glass-light);
+    border: 1px solid var(--wd-ui-line);
+    font-size: var(--wd-font-sm);
 }
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)).active {
-    background: #203e32;
-    border-color: #203e32;
-    color: #fffdf7;
+    background: var(--wd-brand-deep);
+    border-color: var(--wd-brand-deep);
+    color: var(--wd-ui-paper);
 }
 
 /* Secondary filters */
 
 .dashboard-advanced-filters {
     margin-bottom: 10px;
-    color: var(--dash-muted);
-    font-size: 11px;
+    color: var(--wd-ui-muted);
+    font-size: var(--wd-font-xs);
 }
 
 .dashboard-advanced-filters summary {
@@ -1048,12 +1032,12 @@ button.highlight-title:hover {
     min-width: 0;
     max-width: 100%;
     padding: 9px 12px;
-    border: 1px solid #dfd5c8;
-    border-radius: 12px;
-    background: #fffdf9;
-    color: var(--dash-ink);
+    border: 1px solid var(--wd-ui-line);
+    border-radius: var(--wd-radius-input);
+    background: var(--ui-surface);
+    color: var(--wd-brand-ink);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
 }
 
 .dashboard-table .dashboard-empty-row {
@@ -1063,15 +1047,15 @@ button.highlight-title:hover {
 
 .dashboard-empty-row > h3 {
     margin: 0 0 14px;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--wd-font-body);
+    font-weight: var(--wd-weight-semibold);
 }
 
 /* Category Spending Breakdown */
 
 .highlight-breakdown {
     background: #ecb552;
-    color: var(--dash-ink);
+    color: var(--wd-brand-ink);
     gap: 14px;
 }
 
@@ -1086,14 +1070,14 @@ button.highlight-title:hover {
 .breakdown-header h3 {
     margin: 0;
     font-size: 19px;
-    font-weight: 800;
+    font-weight: var(--wd-weight-heavy);
     letter-spacing: -0.6px;
 }
 
 .breakdown-header p {
     margin: 0;
-    color: #55420f;
-    font-size: 13px;
+    color: var(--wd-ui-honey-text);
+    font-size: var(--wd-font-body-sm);
     white-space: nowrap;
 }
 
@@ -1167,17 +1151,17 @@ button.highlight-title:hover {
 
 .breakdown-category strong {
     font-size: 13.5px;
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
 }
 
 .breakdown-category small {
-    color: #55420f;
-    font-size: 12px;
+    color: var(--wd-ui-honey-text);
+    font-size: var(--wd-font-sm);
 }
 
 .breakdown-price {
     font-size: 13.5px;
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
     white-space: nowrap;
 }
 
@@ -1197,12 +1181,12 @@ button.highlight-title:hover {
 
 .breakdown-empty p {
     margin: 0;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--wd-font-md);
+    font-weight: var(--wd-weight-semibold);
 }
 
 .breakdown-empty small {
-    font-size: 11px;
+    font-size: var(--wd-font-xs);
     opacity: 0.7;
 }
 
@@ -1240,11 +1224,11 @@ button.highlight-title:hover {
     padding: 0 13px;
 
     background: rgba(255, 255, 255, 0.65);
-    border: 1px solid #dfd5c8;
-    border-radius: 999px;
+    border: 1px solid var(--wd-ui-line);
+    border-radius: var(--wd-radius-pill);
 
-    color: #626c64;
-    transition: all 180ms ease;
+    color: var(--wd-ui-muted);
+    transition: all var(--wd-transition);
 }
 
 .dashboard-global-search > svg {
@@ -1259,14 +1243,14 @@ button.highlight-title:hover {
     outline: none;
     background: transparent;
 
-    color: #192c25;
+    color: var(--wd-brand-ink);
     font-family: inherit;
     font-size: 12.5px;
-    font-weight: 500;
+    font-weight: var(--wd-weight-medium);
 }
 
 .dashboard-global-search input::placeholder {
-    color: #626c64;
+    color: var(--wd-ui-muted);
     opacity: 1;
 }
 
@@ -1288,14 +1272,14 @@ button.highlight-title:hover {
     border: none;
     border-radius: 50%;
     background: transparent;
-    color: #626c64;
+    color: var(--wd-ui-muted);
     cursor: pointer;
 }
 
 .dashboard-avatar {
     width: 44px;
     height: 44px;
-    background: #295840;
+    background: var(--wd-brand-forest);
     font-size: 17px;
     flex-shrink: 0;
 }
@@ -1318,7 +1302,7 @@ button.highlight-title:hover {
     }
 
     .dashboard-global-search input {
-        font-size: 12px;
+        font-size: var(--wd-font-sm);
     }
 }
 
@@ -1358,8 +1342,8 @@ button.highlight-title:hover {
     border-radius: 50%;
     background: var(--ui-accent);
     color: var(--ui-primary);
-    font-size: 13px;
-    font-weight: 700;
+    font-size: var(--wd-font-body-sm);
+    font-weight: var(--wd-weight-strong);
 }
 
 .dashboard-account-name {
@@ -1371,12 +1355,12 @@ button.highlight-title:hover {
 }
 
 .dashboard-account-name strong {
-    font-size: 13px;
+    font-size: var(--wd-font-body-sm);
     color: var(--ui-primary);
 }
 
 .dashboard-account-name small {
-    font-size: 11px;
+    font-size: var(--wd-font-xs);
     color: var(--ui-muted);
 }
 
@@ -1403,10 +1387,10 @@ html[dir="rtl"] .dashboard-account-menu {
 }
 
 html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:first-child {
-    box-shadow: inset -4px 0 0 #9c7048;
+    box-shadow: inset -4px 0 0 var(--wd-ui-honey-brown);
 }
 html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:last-child {
-    box-shadow: inset 2px 0 0 #9c7048;
+    box-shadow: inset 2px 0 0 var(--wd-ui-honey-brown);
 }
 
 

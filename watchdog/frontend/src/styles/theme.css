@@ -79,6 +79,33 @@
     --wd-ui-divider: #eee7dd;
     --wd-ui-disabled: #b8c0b5;
 
+    /* Repeated surfaces and lines */
+
+    --wd-ui-paper: #fffdf7;
+    --wd-ui-line: #dfd5c8;
+    --wd-ui-line-soft: #eeeae2;
+    --wd-ui-line-warm: #ebe8df;
+    --wd-ui-line-sand: #ddd8c6;
+    --wd-ui-line-cool: #e5e7eb;
+    --wd-ui-sage-soft: #f1f5ea;
+    --wd-ui-sage-pale: #e9eee4;
+    --wd-ui-sage-mid: #d5e2d3;
+    --wd-ui-sage-line: #cbd8c6;
+    --wd-ui-placeholder: #969b94;
+    --wd-ui-danger-soft: #fdf3f1;
+    --wd-ui-honey-text: #55420f;
+    --wd-ui-honey-brown: #9c7048;
+
+    /* Repeated transparent layers */
+
+    --wd-ui-glass-strong: rgba(255, 255, 255, 0.9);
+    --wd-ui-glass: rgba(255, 255, 255, 0.5);
+    --wd-ui-glass-light: rgba(255, 255, 255, 0.45);
+    --wd-ui-glass-faint: rgba(255, 255, 255, 0.16);
+    --wd-ui-focus-ring: rgba(41, 77, 62, 0.15);
+    --wd-ui-shade: rgba(0, 0, 0, 0.1);
+    --wd-ui-shade-strong: rgba(0, 0, 0, 0.18);
+
     /* Interactive colors */
 
     --wd-ui-primary: var(--wd-brand-deep);
@@ -103,14 +130,19 @@
     /* Typography */
 
     --wd-ui-font: 'Libre Franklin', sans-serif;
+    --wd-font-xs: 11px;
     --wd-font-sm: 12px;
+    --wd-font-body-sm: 13px;
     --wd-font-md: 14px;
+    --wd-font-body: 15px;
     --wd-font-lg: 18px;
     --wd-font-xl: 32px;
 
     --wd-weight-medium: 500;
     --wd-weight-semibold: 600;
+    --wd-weight-strong: 700;
     --wd-weight-bold: 750;
+    --wd-weight-heavy: 800;
 
     /* Shadows */
 
@@ -119,6 +151,12 @@
 
     --wd-shadow-raised:
         0 12px 24px rgba(39, 65, 49, 0.09);
+
+    --wd-shadow-panel:
+        0 11px 18px -8px rgba(71, 57, 43, 0.14);
+
+    --wd-shadow-soft:
+        0 2px 8px rgba(0, 0, 0, 0.04);
 
     /* Motion */
 
@@ -166,6 +204,12 @@
 
     --wd-products-danger: #9a3b2e;
     --wd-products-danger-chip: #f5d8d6;
+
+    /* The background of every page and of the opening screen */
+    --wd-page-background:
+        radial-gradient(ellipse 75% 85% at 18% 4%, #ffe1cb, transparent),
+        radial-gradient(ellipse 75% 90% at 100% 82%, #dfebda, transparent),
+        var(--wd-products-background);
 
     /* The item that a notification points to */
     --wd-highlight-background: #e1ecd9;

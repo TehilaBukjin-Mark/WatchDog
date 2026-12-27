@@ -7,19 +7,26 @@
 
 /* Cards */
 
+/* The one definition of how a card looks, on every page */
+.wd-card,
+.wd-notification-card,
+.wd-notification-loading,
+.dashboard-table-card,
+.coming-up {
+    border: 1px solid var(--wd-products-border);
+    border-radius: var(--wd-radius-card);
+    background: var(--wd-products-card);
+    box-shadow: var(--wd-shadow-panel);
+}
+
 .wd-card {
     min-width: 0;
     padding: var(--wd-space-lg);
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    border-radius: var(--wd-radius-card);
-    background: var(--wd-ui-card);
-    box-shadow: var(--wd-shadow-card);
 }
 
 .wd-card--sage {
     background: var(--wd-brand-sage);
     border-color: transparent;
-    box-shadow: var(--wd-shadow-raised);
 }
 
 /* Card heading */
@@ -80,7 +87,7 @@
 
 .wd-ui .button--secondary:not(:disabled):hover,
 .wd-ui .button--outline:not(:disabled):hover {
-    background: rgba(255, 255, 255, 0.5);
+    background: var(--wd-ui-glass);
 }
 
 /* Form controls */
@@ -367,7 +374,7 @@ html[dir="rtl"] .wd-toggle input:checked + .wd-toggle-track::after { transform: 
     padding: 0;
 }
 
-.page-header--illustrated .page-header-text {
+.page-header .page-header-text {
     min-width: 0;
     align-self: start;
     padding: 12px 0 0;
@@ -397,7 +404,7 @@ html[dir="rtl"] .wd-toggle input:checked + .wd-toggle-track::after { transform: 
         gap: 10px;
     }
 
-    .page-header--illustrated .page-header-text {
+    .page-header .page-header-text {
         padding-top: 0;
     }
 }
@@ -432,8 +439,8 @@ html[dir="rtl"] .wd-toggle input:checked + .wd-toggle-track::after { transform: 
     border-radius: 0;
     background: transparent;
     color: var(--wd-products-muted);
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--wd-font-md);
+    font-weight: var(--wd-weight-medium);
     line-height: 20px;
     white-space: nowrap;
     cursor: pointer;
@@ -460,7 +467,7 @@ button:focus-visible {
 }
 
 .dashboard-filter-tabs .dashboard-filter-tab span {
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
     font-weight: 400;
     opacity: 0.75;
 }

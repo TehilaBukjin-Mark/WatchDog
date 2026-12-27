@@ -12,13 +12,13 @@
     gap: 7px;
     height: 36px;
     padding: 0 12px;
-    border: 1px solid #dfd5c8;
+    border: 1px solid var(--wd-ui-line);
     border-radius: var(--wd-radius-pill);
     background: var(--wd-products-card);
     color: var(--wd-products-text);
     font: inherit;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--wd-font-sm);
+    font-weight: var(--wd-weight-semibold);
     white-space: nowrap;
     cursor: pointer;
     transition: border-color var(--wd-transition);
@@ -79,10 +79,10 @@
     justify-content: space-between;
     gap: 18px;
     padding: 9px 12px;
-    border-radius: 12px;
+    border-radius: var(--wd-radius-input);
     color: var(--wd-products-text);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--wd-font-body-sm);
+    font-weight: var(--wd-weight-medium);
     line-height: 1.3;
     white-space: nowrap;
     cursor: pointer;
@@ -94,7 +94,7 @@
 
 .wd-select-menu li[aria-selected='true'] {
     color: var(--wd-products-forest);
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {

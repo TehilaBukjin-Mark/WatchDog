@@ -7,6 +7,7 @@ import useLogoutRedirect from '../../hooks/useLogoutRedirect.js';
 import Button from '../../components/common/Button.jsx';
 import Card from '../../components/common/Card.jsx';
 import CardHeading from '../../components/common/CardHeading.jsx';
+import PageHeader from '../../components/common/PageHeader.jsx';
 import { Input } from '../../components/common/FormControls.jsx';
 import Toggle from '../../components/common/Toggle.jsx';
 import Modal from '../../components/common/Modal.jsx';
@@ -290,12 +291,11 @@ export default function ProfilePage() {
 
             {/* Page heading */}
 
-            <div className="profile-page-heading">
-                <h1>{t("profile.title", { defaultValue: "Profile" })}</h1>
-                <p>
-                    {t("profile.subtitle", { defaultValue: "Your account, notifications and security." })}
-                </p>
-            </div>
+            <PageHeader
+                headingAs="h1"
+                title={t("profile.title", { defaultValue: "Profile" })}
+                subtitle={t("profile.subtitle", { defaultValue: "Your account, notifications and security." })}
+            />
 
             <div className="profile-grid">
 
@@ -305,7 +305,7 @@ export default function ProfilePage() {
 
                     <div className="profile-identity">
 
-                        <div className="profile-avatar" data-avatar={user?.avatarId}>
+                        <div className="profile-avatar">
                             <UserAvatar avatarId={user?.avatarId} size={96} />
                         </div>
                         <button
