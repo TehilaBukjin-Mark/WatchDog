@@ -12,13 +12,13 @@
 
 .dog-loading p {
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--wd-font-body);
+    font-weight: var(--wd-weight-semibold);
 }
 
 .dog-loading-scene {
     width: min(320px, 80vw);
-    border-bottom: 2px solid #ddd8c6;
+    border-bottom: 2px solid var(--wd-ui-line-sand);
 }
 
 /* The paws stay on the line while the dog leans in for a closer look */
@@ -74,10 +74,7 @@
     inset: 0;
     display: grid;
     place-items: center;
-    background:
-        radial-gradient(ellipse 75% 85% at 18% 4%, #ffe1cb, transparent),
-        radial-gradient(ellipse 75% 90% at 100% 82%, #dfebda, transparent),
-        var(--wd-products-background);
+    background: var(--wd-page-background);
 }
 
 .entry-splash .dog-loading-dog {

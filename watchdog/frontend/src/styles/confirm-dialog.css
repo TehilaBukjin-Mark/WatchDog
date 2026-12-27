@@ -28,7 +28,7 @@
 .confirm-dialog .confirm-dialog-text p {
     margin: 0;
     color: var(--wd-products-muted);
-    font-size: 14px;
+    font-size: var(--wd-font-md);
     line-height: 1.55;
     overflow-wrap: anywhere;
 }
@@ -52,13 +52,13 @@
 
 .confirm-dialog .confirm-dialog-text .error p {
     color: var(--wd-products-danger);
-    font-size: 13px;
+    font-size: var(--wd-font-body-sm);
     text-align: start;
 }
 
 .confirm-dialog-text strong {
     color: var(--wd-products-text);
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
 }
 
 .confirm-dialog .form-dialog-actions {
@@ -74,7 +74,7 @@
     flex: 0 0 auto;
     border-color: transparent;
     background: var(--wd-products-green);
-    color: #fff;
+    color: var(--wd-ui-white);
 }
 
 .form-dialog.confirm-dialog .form-dialog-actions .button--danger:last-child {

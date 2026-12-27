@@ -65,6 +65,7 @@ export default function AvatarPickerModal({ onClose }) {
                             key={avatar.id}
                             type="button"
                             className={`avatar-option${selected === avatar.id ? ' selected' : ''}`}
+                            aria-label={t(`avatar.names.${avatar.id}`, { defaultValue: avatar.name })}
                             aria-pressed={selected === avatar.id}
                             disabled={saving}
                             onClick={() => {
@@ -72,8 +73,7 @@ export default function AvatarPickerModal({ onClose }) {
                                 setError('');
                             }}
                         >
-                            <UserAvatar avatarId={avatar.id} size={88} alt="" />
-                            <span>{t(`avatar.names.${avatar.id}`, { defaultValue: avatar.name })}</span>
+                            <UserAvatar avatarId={avatar.id} size={160} alt="" />
                         </button>
                     ))}
                 </div>

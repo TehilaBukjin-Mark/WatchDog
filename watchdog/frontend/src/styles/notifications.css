@@ -6,7 +6,16 @@
     font-family: var(--wd-app-font-family);
 }
 
-/* The dog stands on the line under the title */
+/*
+ * The same header as on the other pages, with a line under the paws. The
+ * height ends at the paws because the picture has a margin below them.
+ */
+.wd-notifications-page .page-header.wd-notifications-hero {
+    box-sizing: border-box;
+    height: 107px;
+    min-height: 0;
+    border-bottom: 1px solid var(--wd-products-line);
+}
 
 /* Filters and page actions */
 
@@ -16,7 +25,7 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 12px 24px;
-    margin: 16px 0 28px;
+    margin: var(--wd-space-md) 0 var(--wd-space-lg);
 }
 
 .wd-notification-tools,
@@ -31,21 +40,27 @@
     margin-inline-start: auto;
 }
 
+/* No line under the chosen tab, there is one right above */
+.wd-notifications-page .wd-notification-tabs button[aria-pressed='true'] {
+    border-bottom-color: transparent;
+    font-weight: var(--wd-weight-bold);
+}
+
 .wd-notification-text-button {
     padding: 5px 0;
     border: none;
     background: transparent;
     font: inherit;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--wd-font-md);
+    font-weight: var(--wd-weight-medium);
     cursor: pointer;
     transition: color var(--wd-transition);
 }
 
 .wd-notification-text-button {
     color: var(--wd-products-forest);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--wd-font-body-sm);
+    font-weight: var(--wd-weight-semibold);
 }
 
 .wd-notification-text-button:not(:disabled):hover {
@@ -59,25 +74,23 @@
 }
 
 .wd-notification-read-filter {
-    gap: 8px;
+    gap: 8px 22px;
 }
 
 .wd-notification-read-filter button {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    height: 32px;
-    padding: 0 13px;
-    border: 1px solid var(--wd-products-control);
-    border-radius: var(--wd-radius-pill);
+    padding: 5px 0;
+    border: none;
     background: transparent;
-    color: var(--wd-products-text);
+    color: var(--wd-products-muted);
     font: inherit;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--wd-font-body-sm);
+    font-weight: var(--wd-weight-medium);
+    text-underline-offset: 5px;
     cursor: pointer;
-    transition: background var(--wd-transition),
-                border-color var(--wd-transition);
+    transition: color var(--wd-transition);
 }
 
 .wd-notification-read-filter button::before {
@@ -85,25 +98,24 @@
     box-sizing: border-box;
     width: 11px;
     height: 11px;
-    border: 1px solid #b5b6af;
+    border: 1px solid var(--wd-ui-disabled);
     border-radius: 4px;
     background: var(--wd-products-card);
 }
 
 .wd-notification-read-filter .wd-notification-read-filter--unread::before {
-    border-color: #a3c39f;
-    background: #cde2c8;
+    border-color: var(--wd-ui-focus);
+    background: var(--wd-brand-sage);
 }
 
 .wd-notification-read-filter button:hover {
-    border-color: var(--wd-products-forest);
+    color: var(--wd-products-text);
 }
 
 .wd-notification-read-filter button[aria-pressed='true'] {
-    border-color: var(--wd-products-green);
-    background: var(--wd-products-green);
-    color: var(--wd-ui-white);
-    font-weight: 600;
+    color: var(--wd-products-text);
+    font-weight: var(--wd-weight-bold);
+    text-decoration: underline;
 }
 
 /* Notification groups */
@@ -112,7 +124,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
-    gap: 32px 28px;
+    gap: var(--wd-space-xl) 20px;
 }
 
 .wd-notification-groups--single {
@@ -155,7 +167,7 @@
     border: 1px dashed var(--wd-products-control);
     border-radius: 20px;
     color: var(--wd-products-muted);
-    font-size: 13px;
+    font-size: var(--wd-font-body-sm);
     text-align: center;
 }
 
@@ -171,22 +183,18 @@
     gap: 14px;
     min-width: 0;
     padding: 18px;
-    border: 1px solid #d9d4c9;
-    border-radius: 20px;
-    background: transparent;
-    box-shadow: none;
     transition: background var(--wd-transition),
                 border-color var(--wd-transition);
 }
 
 .wd-notifications-page .wd-notification-card--unread {
-    border-color: #d3e2cf;
-    background: #e8efe0;
+    border-color: var(--wd-brand-sage);
+    background: var(--wd-highlight-background);
     cursor: pointer;
 }
 
 .wd-notifications-page .wd-notification-card--unread:hover {
-    border-color: #b9d0b5;
+    border-color: var(--wd-ui-disabled);
 }
 
 .wd-notification-icon {
@@ -215,8 +223,8 @@
     min-width: 0;
     margin: 0;
     color: var(--wd-products-text);
-    font-size: 15px;
-    font-weight: 700;
+    font-size: var(--wd-font-body);
+    font-weight: var(--wd-weight-strong);
     letter-spacing: -0.2px;
     line-height: 1.35;
     overflow-wrap: anywhere;
@@ -226,7 +234,7 @@
     position: relative;
     flex-shrink: 0;
     color: var(--wd-products-muted);
-    font-size: 12px;
+    font-size: var(--wd-font-sm);
 }
 
 .wd-notification-hidden-text {
@@ -246,20 +254,27 @@
     overflow-wrap: anywhere;
 }
 
-/* Read notifications step back */
+/* A dot marks what was not read yet */
+
+.wd-notification-card--unread .wd-notification-title h3 {
+    position: relative;
+    padding-inline-start: 15px;
+}
+
+.wd-notification-card--unread .wd-notification-title h3::before {
+    content: '';
+    position: absolute;
+    top: 0.45em;
+    inset-inline-start: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--wd-products-green);
+}
 
 .wd-notification-card--read .wd-notification-icon {
-    background: rgba(27, 43, 36, 0.06);
-    color: var(--wd-products-muted);
-}
-
-.wd-notification-card--read .wd-notification-title h3,
-.wd-notifications-page .wd-notification-card--read .wd-notification-view {
-    color: var(--wd-products-muted);
-}
-
-.wd-notification-card--read .wd-notification-title h3 {
-    font-weight: 600;
+    background: var(--wd-highlight-background);
+    color: var(--wd-products-forest);
 }
 
 /* Card actions */
@@ -285,8 +300,8 @@
     background: var(--wd-products-card);
     color: var(--wd-products-text);
     font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--wd-font-body-sm);
+    font-weight: var(--wd-weight-semibold);
     white-space: nowrap;
 }
 
@@ -328,15 +343,83 @@
     }
 }
 
-@container (min-width: 540px) {
+/* The title takes the whole row, and the actions sit beside the message */
+@container (min-width: 420px) {
     .wd-notifications-page .wd-notification-card {
         grid-template-columns: auto minmax(0, 1fr) auto;
         align-items: center;
-        gap: 16px;
+        gap: 2px 14px;
+        padding: var(--wd-space-md);
+    }
+
+    .wd-notification-icon {
+        grid-row: span 2;
+    }
+
+    .wd-notification-info {
+        display: contents;
+    }
+
+    .wd-notification-title {
+        grid-column: 2 / -1;
+    }
+
+    .wd-notification-message {
+        align-self: start;
+        margin: 0;
     }
 
     .wd-notification-actions {
         grid-column: 3;
+        gap: 0;
+    }
+
+    .wd-notifications-page .wd-notification-view {
+        height: 32px;
+        margin-inline-end: var(--wd-space-xs);
+        padding: 0 12px;
+        gap: 6px;
+        font-size: var(--wd-font-sm);
+    }
+
+    .wd-notification-actions .wd-icon-button {
+        width: 28px;
+        height: 32px;
+    }
+
+    .wd-notification-actions .wd-notification-delete {
+        margin-inline-end: -6px;
+    }
+}
+
+/* Two cards side by side: save room for the message */
+@container (min-width: 420px) and (max-width: 539px) {
+    .wd-notifications-page .wd-notification-card {
+        column-gap: 10px;
+    }
+
+    .wd-notification-icon {
+        width: 36px;
+        height: 36px;
+    }
+
+    .wd-notification-message {
+        font-size: var(--wd-font-body-sm);
+    }
+
+    .wd-notification-actions {
+        display: grid;
+        grid-template-columns: auto auto;
+    }
+
+    .wd-notifications-page .wd-notification-view {
+        grid-row: span 2;
+        margin-inline-end: 0;
+        padding: 0 10px;
+    }
+
+    .wd-notification-actions .wd-icon-button {
+        height: 28px;
     }
 }
 
@@ -364,7 +447,7 @@
     max-width: 440px;
     margin: 0;
     color: var(--wd-ui-muted);
-    font-size: 14px;
+    font-size: var(--wd-font-md);
     line-height: 1.7;
 }
 
@@ -400,8 +483,8 @@
     background: transparent;
     color: var(--wd-products-text);
     font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--wd-font-body-sm);
+    font-weight: var(--wd-weight-semibold);
 }
 
 .wd-notification-empty .button svg {
@@ -416,14 +499,13 @@
     align-items: center;
     gap: 16px;
     padding: 24px;
-    border-radius: 18px;
     animation: wd-notification-pulse 1.4s infinite alternate;
 }
 
 .wd-notification-loading-icon {
     width: 40px;
     height: 40px;
-    border-radius: 12px;
+    border-radius: var(--wd-radius-input);
     background: var(--wd-brand-sage);
 }
 
@@ -466,6 +548,9 @@
 }
 
 @media (max-width: 600px) {
+    .wd-notifications-page .page-header.wd-notifications-hero {
+        height: 66px;
+    }
 
     .wd-notification-toolbar {
         margin-bottom: 24px;

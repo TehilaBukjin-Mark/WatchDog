@@ -4,10 +4,6 @@
     --dog-width: 112px;
 
     padding: 22px 26px 26px;
-    border: 1px solid var(--wd-products-border);
-    border-radius: 24px;
-    background: var(--wd-products-card);
-    box-shadow: 0 11px 18px -8px rgba(71, 57, 43, 0.14);
 }
 
 .coming-up-heading {
@@ -19,14 +15,14 @@
 .coming-up-heading h2 {
     margin: 0;
     font-size: 19px;
-    font-weight: 800;
+    font-weight: var(--wd-weight-heavy);
     letter-spacing: -0.6px;
 }
 
 .coming-up-heading p {
     margin: 0;
     color: var(--wd-products-muted);
-    font-size: 13px;
+    font-size: var(--wd-font-body-sm);
 }
 
 /* The line, with a tick for every day */
@@ -34,7 +30,7 @@
 .coming-up-track {
     position: relative;
     height: 96px;
-    border-bottom: 2px solid #ddd8c6;
+    border-bottom: 2px solid var(--wd-ui-line-sand);
 }
 
 .coming-up-track::after {
@@ -205,7 +201,7 @@ html[dir="rtl"] .coming-up-dog.faces-back {
 }
 
 .coming-up-date strong {
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
     letter-spacing: 0.8px;
     text-transform: uppercase;
 }
@@ -223,7 +219,7 @@ html[dir="rtl"] .coming-up-dog.faces-back {
 }
 
 .coming-up-nothing {
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
 }
 
 .coming-up-event {
@@ -238,7 +234,7 @@ html[dir="rtl"] .coming-up-dog.faces-back {
 
 .coming-up-event strong {
     margin-inline-end: 5px;
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
     overflow-wrap: anywhere;
 }
 

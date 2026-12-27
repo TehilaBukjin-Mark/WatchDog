@@ -26,10 +26,7 @@
     --wd-font: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
     --wd-ui-font: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
 
-    background:
-        radial-gradient(ellipse 75% 85% at 18% 4%, #ffe1cb, transparent),
-        radial-gradient(ellipse 75% 90% at 100% 82%, #dfebda, transparent),
-        var(--wd-products-background);
+    background: var(--wd-page-background);
     color: var(--wd-products-text);
     font-family: var(--wd-app-font-family);
 }
@@ -58,23 +55,21 @@
 /* Page titles */
 
 .dashboard-shell .page-header-title,
-.dashboard-shell .profile-page-heading h1,
 .dashboard-shell .wd-products-hero h1 {
     margin: 0;
     color: var(--wd-products-text);
     font-size: 33px;
-    font-weight: 800;
+    font-weight: var(--wd-weight-heavy);
     letter-spacing: -1.06px;
     line-height: 45px;
     font-family: var(--wd-app-font-family);
 }
 
 .dashboard-shell .page-header-subtitle,
-.dashboard-shell .profile-page-heading p,
 .dashboard-shell .wd-products-hero p {
     margin: 5px 0 0;
     color: var(--wd-products-muted);
-    font-size: 14px;
+    font-size: var(--wd-font-md);
     line-height: 18px;
     opacity: 1;
     font-family: var(--wd-app-font-family);
@@ -86,7 +81,7 @@
     gap: 15px;
     color: var(--wd-products-text);
     font-size: 28px;
-    font-weight: 700;
+    font-weight: var(--wd-weight-strong);
     letter-spacing: -0.6px;
 }
 
@@ -108,7 +103,7 @@
 .dashboard-shell .dashboard-avatar {
     width: 48px;
     height: 48px;
-    font-size: 18px;
+    font-size: var(--wd-font-lg);
 }
 
 /* Navigation */
@@ -172,7 +167,6 @@
     }
 
     .dashboard-shell .page-header-title,
-    .dashboard-shell .profile-page-heading h1,
     .dashboard-shell .wd-products-hero h1 {
         font-size: 26px;
         letter-spacing: -1px;
