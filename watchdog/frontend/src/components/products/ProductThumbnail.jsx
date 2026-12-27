@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Package } from 'lucide-react';
 import { fetchDocumentBlob } from '../../api/products.api';
 
 function extractDocIdFromUrl(thumbnailUrl) {
@@ -7,7 +8,7 @@ function extractDocIdFromUrl(thumbnailUrl) {
     return match ? match[1] : null;
 }
 
-export default function ProductThumbnail({ product, size = 'md' }) {
+export default function ProductThumbnail({ product, size = 'md', documentId, iconFallback = false }) {
     const [objectUrl, setObjectUrl] = useState(null);
     const [hasError, setHasError] = useState(false);
 
@@ -16,6 +17,7 @@ export default function ProductThumbnail({ product, size = 'md' }) {
     );
 
     const docId =
+        documentId ??
         extractDocIdFromUrl(product?.thumbnailUrl) ??
         productImage?._id ??
         null;
@@ -75,7 +77,7 @@ export default function ProductThumbnail({ product, size = 'md' }) {
             className={`${sizeClasses} wd-thumbnail-placeholder`}
             aria-hidden="true"
         >
-            {initial}
+            {iconFallback ? <Package size={20} /> : initial}
         </div>
     );
 }

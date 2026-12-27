@@ -1,3 +1,4 @@
+import { assertResponsiveActions } from './helpers/dialog-layout.js';
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
@@ -453,6 +454,7 @@ test.describe('WatchDog UI regression', () => {
         await action(page, 'Cancel Test', 'Cancel subscription');
 
         let dialog = page.getByRole('dialog', { name: 'Cancel Subscription' });
+        await assertResponsiveActions(page, dialog.locator('.form-dialog-actions'), { dialog, minButtons: 2 });
 
         await dialog.getByRole('button', { name: 'Keep Active' }).click();
         await expect(dialog).toBeHidden();
@@ -589,6 +591,12 @@ test.describe('WatchDog UI regression', () => {
             await createSubscription(page, 'Shared Plan', '12');
 
             let dialog = await details(page, 'Shared Plan');
+            await assertResponsiveActions(page,
+                dialog.locator('.sub-form-actions').filter({
+                    has: page.getByRole('button', { name: 'Send Invitation' })
+                }),
+                { dialog }
+            );
 
             await dialog.locator('#participant-email').fill('not-an-email');
 
@@ -769,6 +777,11 @@ test.describe('WatchDog UI regression', () => {
         await page.setViewportSize({ width: 390, height: 844 });
 
         const dialog = await openAdd(page);
+
+        await assertResponsiveActions(page,
+            dialog.locator('.form-dialog-actions'),
+            { dialog, minButtons: 2 }
+        );
 
         const bounds = await dialog.boundingBox();
 

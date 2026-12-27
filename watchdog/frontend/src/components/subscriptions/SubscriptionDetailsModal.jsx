@@ -10,7 +10,7 @@ import BrandLogo from './BrandLogo.jsx';
 import SubscriptionParticipantRow from './SubscriptionParticipantRow.jsx';
 import {
     formatCurrency,
-    formatDate,
+    formatDisplayDate,
     getNextChargeDate
 } from '../../utils/subscriptions.utils.js';
 
@@ -271,14 +271,14 @@ export default function SubscriptionDetailsModal({
                         {nextInstallmentDate ? 'Next installment' : 'Next billing date'}
                     </span>
                     <strong>
-                        {formatDate(status === 'Canceled' ? nextBillingDate : getNextChargeDate(subscription))}
+                        {formatDisplayDate(status === 'Canceled' ? nextBillingDate : getNextChargeDate(subscription))}
                     </strong>
                 </div>
 
                 {status !== 'Canceled' && nextInstallmentDate && (
                     <div className="sub-details-meta">
                         <span>Annual renewal</span>
-                        <strong>{formatDate(nextBillingDate)}</strong>
+                        <strong>{formatDisplayDate(nextBillingDate)}</strong>
                     </div>
                 )}
 

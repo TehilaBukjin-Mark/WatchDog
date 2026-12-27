@@ -63,6 +63,21 @@ async function addDocuments(req, res) {
     });
 }
 
+
+async function renameDocument(req, res) {
+    const product = await productService.renameDocument(
+        req.user._id,
+        req.params.id,
+        req.params.docId,
+        req.body?.fileName
+    );
+
+    return res.status(200).json({
+        success: true,
+        data: { product },
+    });
+}
+
 async function deleteDocument(req, res) {
     const product = await productService.deleteDocument(
         req.user._id,
@@ -112,6 +127,7 @@ module.exports = {
     updateProduct,
     addDocuments,
     deleteDocument,
+    renameDocument,
     deleteProduct,
     getDocumentFile,
 };

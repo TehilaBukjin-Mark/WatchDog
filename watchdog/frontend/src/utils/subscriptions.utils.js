@@ -447,3 +447,5 @@ export const isNameReplaced = (previousName, nextName) => {
     return previous.slice(0, 2) !== next.slice(0, 2) &&
         previous.slice(-2) !== next.slice(-2);
 };
+
+export { formatDisplayDate } from './date.utils.js';

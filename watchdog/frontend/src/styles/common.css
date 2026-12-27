@@ -197,7 +197,7 @@ textarea {
     border-radius: var(--ui-radius-modal);
     padding: 22px;
     box-shadow: 0 16px 48px rgba(41, 77, 62, 0.15);
-    font-family: var(--wd-font);
+    font-family: var(--wd-dialog-font);
 }
 
 .modal--sm {
@@ -230,7 +230,7 @@ textarea {
 
 .modal-header h2 {
     margin: 0;
-    font-size: 20px;
+    font-size: var(--wd-dialog-title-size);
     font-weight: 700;
     color: var(--ui-primary);
     overflow-wrap: anywhere;
@@ -283,7 +283,7 @@ textarea {
     }
 
     .modal-header h2 {
-        font-size: 18px;
+        font-size: var(--wd-dialog-title-size);
     }
 }
 
@@ -555,9 +555,9 @@ textarea {
 /* Shared confirmation actions */
 .confirmation-actions {
     display: flex;
-    justify-content: flex-end;
+    justify-content: var(--wd-dialog-action-align);
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--wd-dialog-action-gap);
     margin-top: 20px;
 }
 
@@ -567,7 +567,7 @@ textarea {
     padding: 9px 16px;
     border-radius: var(--ui-radius-button);
     font-family: inherit;
-    font-size: 13px;
+    font-size: var(--wd-dialog-button-size);
     font-weight: 600;
 }
 
@@ -605,7 +605,7 @@ textarea {
 }
 
 .modal .form-control label {
-    font-size: 13px;
+    font-size: var(--wd-dialog-label-size);
     font-weight: 600;
     color: var(--ui-text);
 }
@@ -619,7 +619,7 @@ textarea {
     background-color: var(--ui-input);
     color: var(--ui-text);
     font-family: inherit;
-    font-size: 13px;
+    font-size: var(--wd-dialog-input-size);
 }
 
 .modal .form-control select {
@@ -634,7 +634,7 @@ textarea {
 }
 
 .modal .confirmation-actions {
-    gap: 8px;
+    gap: var(--wd-dialog-action-gap);
     margin-top: 16px;
 }
 
@@ -654,7 +654,7 @@ textarea {
 }
 
 .modal-header h2 {
-    font-size: 17px;
+    font-size: var(--wd-dialog-title-size);
     font-weight: 650;
 }
 
@@ -689,14 +689,14 @@ textarea {
 }
 
 .modal .form-control label {
-    font-size: 11px;
+    font-size: var(--wd-dialog-label-size);
 }
 
 .modal .form-control input:not([type="radio"]):not([type="checkbox"]),
 .modal .form-control select,
 .modal .form-control textarea {
     padding: 7px 10px;
-    font-size: 12px;
+    font-size: var(--wd-dialog-input-size);
 }
 
 .modal .form-control select {
@@ -705,7 +705,7 @@ textarea {
 }
 
 .modal .button {
-    font-size: 12px;
+    font-size: var(--wd-dialog-button-size);
     padding: 8px 14px;
 }
 
@@ -714,3 +714,96 @@ textarea {
 }
 
 /* End Small Modal Typography */
+
+/* Shared dialog typography */
+:root {
+    --wd-dialog-font: 'Plus Jakarta Sans', var(--wd-ui-font, sans-serif);
+    --wd-dialog-title-size: 24px;
+    --wd-dialog-label-size: 11px;
+    --wd-dialog-input-size: 15px;
+    --wd-dialog-button-size: 12px;
+    --wd-dialog-action-height: 32px;
+    --wd-dialog-action-padding: 12px;
+    --wd-dialog-action-gap: 8px;
+    --wd-dialog-action-align: flex-start;
+}
+
+@media (max-width: 640px) {
+    :root {
+        --wd-dialog-title-size: 22px;
+        --wd-dialog-input-size: 16px;
+    }
+}
+
+
+/* Shared empty states */
+
+.wd-page-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 180px;
+    padding: 20px 12px;
+    text-align: center;
+}
+
+.wd-page-empty-state > svg {
+    color: var(--wd-brand-forest);
+}
+
+.wd-page-empty-state > h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.wd-page-empty-state .button {
+    min-height: var(--wd-dialog-action-height);
+    padding: 6px 14px;
+    font-size: var(--wd-dialog-button-size);
+}
+
+.dashboard-table-card.dashboard-table-card--empty {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+
+.dashboard-table-card--empty .dashboard-table thead {
+    display: none;
+}
+
+.dashboard-table-card--empty .dashboard-empty-row {
+    padding: 0;
+}
+
+@media (pointer: coarse) {
+    .wd-page-empty-state .button {
+        min-height: 44px;
+    }
+}
+
+
+/* Shared compact form actions */
+
+.modal .sub-form-actions .button,
+.modal .confirmation-actions .button,
+.modal .wd-form-actions .button,
+.wd-ui .wd-form-actions .button {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 100%;
+    min-height: var(--wd-dialog-action-height);
+    padding: 6px var(--wd-dialog-action-padding);
+    font-size: var(--wd-dialog-button-size);
+}
+
+@media (pointer: coarse) {
+    :root {
+        --wd-dialog-action-height: 44px;
+    }
+}

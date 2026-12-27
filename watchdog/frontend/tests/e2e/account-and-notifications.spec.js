@@ -1,3 +1,4 @@
+import { assertResponsiveActions } from './helpers/dialog-layout.js';
 import { test, expect } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -421,6 +422,27 @@ test.describe('Profile and account', () => {
     test('Name and email reminders are validated and saved', async ({ page, request }) => {
         await openProfile(page, request);
         const save = page.getByRole('button', { name: 'Save changes' });
+        // This is a card-header action, not a modal footer.
+        const originalViewport = page.viewportSize();
+
+        for (const width of [1440, 768, 390, 320]) {
+            await page.setViewportSize({ width, height: 844 });
+            await expect(save).toBeVisible();
+            await save.scrollIntoViewIfNeeded();
+
+            const bounds = await save.boundingBox();
+
+            expect(bounds.x).toBeGreaterThanOrEqual(-1);
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+            expect(bounds.height).toBeGreaterThanOrEqual(24);
+            expect(bounds.height).toBeLessThanOrEqual(56);
+
+            await expect.poll(() => page.evaluate(() =>
+                document.documentElement.scrollWidth - window.innerWidth
+            )).toBeLessThanOrEqual(1);
+        }
+
+        if (originalViewport) await page.setViewportSize(originalViewport);
 
         await page.locator('#profile-name').fill('A');
         await save.click();
@@ -444,6 +466,10 @@ test.describe('Profile and account', () => {
         const user = await openProfile(page, request);
         await page.getByRole('button', { name: 'Change password' }).click();
         const dialog = page.getByRole('dialog', { name: 'Change password' });
+        await assertResponsiveActions(page,
+            dialog.locator('.password-dialog-actions'),
+            { dialog, minButtons: 2 }
+        );
 
         const attempt = async (current, next, repeat) => {
             await dialog.locator('#current-password').fill(current);
@@ -478,6 +504,13 @@ test.describe('Profile and account', () => {
         await page.getByRole('button', { name: 'Change email address' }).click();
         const dialog = page.getByRole('dialog', { name: 'Change email address' });
         const send = dialog.getByRole('button', { name: 'Request email change' });
+        await assertResponsiveActions(page,
+            dialog.locator('.form-dialog-actions, .confirmation-actions, .wd-form-actions')
+                .filter({
+                    has: page.getByRole('button', { name: 'Request email change' })
+                }),
+            { dialog }
+        );
 
         await dialog.locator('#new-email').fill('not-an-email');
         await send.click();

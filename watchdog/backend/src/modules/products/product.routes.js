@@ -35,6 +35,11 @@ router.post(
     asyncHandler(productController.addDocuments)
 );
 
+router.patch(
+    '/:id/documents/:docId',
+    asyncHandler(productController.renameDocument)
+);
+
 router.delete(
     '/:id/documents/:docId',
     asyncHandler(productController.deleteDocument)

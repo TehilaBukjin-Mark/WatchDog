@@ -801,6 +801,7 @@ button.highlight-title:hover {
         background: none;
     }
 
+@media (max-width: 640px) {
     .dashboard-table .dashboard-empty-row {
         display: block;
     }
@@ -1434,3 +1435,16 @@ button.highlight-title:hover {
 }
 
 /* End Account Identity */
+
+
+/* Keep long subscription names inside the row */
+
+.dashboard-table tbody tr[data-subscription-id] > td:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-table tbody tr[data-subscription-id] > td:first-child > * {
+    min-width: 0;
+    max-width: 100%;
+}
