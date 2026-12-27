@@ -1,5 +1,6 @@
 import AvatarPickerModal from '../../components/profile/AvatarPickerModal.jsx';
 import React, { useEffect, useState } from 'react';
+import { Camera } from 'lucide-react';
 import useLogoutRedirect from '../../hooks/useLogoutRedirect.js';
 import Button from '../../components/common/Button.jsx';
 import Card from '../../components/common/Card.jsx';
@@ -301,10 +302,19 @@ export default function ProfilePage() {
 
                     <div className="profile-identity">
 
-                        <div className="profile-avatar">
+                        <div className="profile-avatar" data-avatar={user?.avatarId}>
                             <UserAvatar avatarId={user?.avatarId} size={96} />
                         </div>
-                        <button type="button" className="avatar-change-button" onClick={() => setIsAvatarOpen(true)}>Change avatar</button>
+                        <button
+                            type="button"
+                            className="avatar-change-button"
+                            onClick={() => setIsAvatarOpen(true)}
+                        >
+                            <span className="avatar-change-icon">
+                                <Camera aria-hidden="true" />
+                            </span>
+                            Change avatar
+                        </button>
 
                         <h2>
                             {user?.name || 'WatchDog user'}
