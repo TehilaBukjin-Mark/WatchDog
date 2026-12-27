@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
@@ -18,7 +18,7 @@ import {
     SUBSCRIPTION_CURRENCIES,
     SUBSCRIPTION_FREQUENCIES,
     formatCurrency,
-    formatDate,
+    formatDisplayDate,
     getFrequencyLabel,
     isValidPriceInput,
     isValidPrice,
@@ -77,7 +77,8 @@ export default function SubscriptionFormModal({
     const participantsRef = useRef(null);
     const [validationError, setValidationError] = useState('');
 
-    useEffect(() => {
+    // Before the form is shown, so it never appears empty or with old values
+    useLayoutEffect(() => {
         if (!isOpen) {
             return;
         }
@@ -523,7 +524,7 @@ export default function SubscriptionFormModal({
                                     : 'Not entered'}
                         </p>
                         <p>
-                            Offer ends: {formatDate(getOfferEndDate(
+                            Offer ends: {formatDisplayDate(getOfferEndDate(
                                 offerStartDate || originalBillingDate,
                                 offerDurationMode,
                                 offerDurationDays,
@@ -548,7 +549,7 @@ export default function SubscriptionFormModal({
                                             ? Number(installmentsCount)
                                             : 1),
                                         currency
-                                    )} on ${formatDate(getOfferEndDate(
+                                    )} on ${formatDisplayDate(getOfferEndDate(
                                         offerStartDate || originalBillingDate,
                                         offerDurationMode,
                                         offerDurationDays,

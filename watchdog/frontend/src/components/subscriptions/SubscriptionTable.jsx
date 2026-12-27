@@ -1,10 +1,12 @@
+import { CreditCard as EmptySubscriptionIcon } from 'lucide-react';
+import PageEmptyState from '../common/PageEmptyState.jsx';
 import React from 'react';
-import { Users } from 'lucide-react';
 import BrandLogo from './BrandLogo.jsx';
 
 import {
     formatCurrency,
-    formatDate,
+    formatDisplayDate,
+    formatShortDate,
     getNextChargeDate,
     getFrequencyLabel
 } from '../../utils/subscriptions.utils.js';
@@ -12,6 +14,16 @@ import { getNotificationTargetId } from '../../utils/notifications.utils.js';
 import SubscriptionFilters from './SubscriptionFilters.jsx';
 import SubscriptionActionsMenu from './SubscriptionActionsMenu.jsx';
 
+
+const STATUS_LABELS = { Trial: 'Free trial', Introductory: 'Intro price', Canceled: 'Cancelled' };
+
+function getServiceNote(sub) {
+    if (!sub.isShared) return sub.category;
+
+    const others = Math.max(0, (sub.acceptedParticipantsCount || 1) - 1);
+    if (others === 0) return `${sub.category} · shared`;
+    return `${sub.category} · shared with ${others} ${others === 1 ? 'other' : 'others'}`;
+}
 
 export default function SubscriptionTable({
     subscriptions,
@@ -25,6 +37,7 @@ export default function SubscriptionTable({
     sortOrder,
     onSortChange,
     onResetFilters,
+    onAdd,
     children,
     onViewDetails,
     onEdit,
@@ -36,7 +49,7 @@ export default function SubscriptionTable({
 }) {
 
     return (
-        <section className="dashboard-table-card">
+        <section className={`dashboard-table-card${allSubscriptions.length === 0 ? " dashboard-table-card--empty" : ""}`}>
             <div className="dashboard-table-heading">
                 <h2>All subscriptions</h2>
 
@@ -68,7 +81,6 @@ export default function SubscriptionTable({
                         <tr>
                             <th>Subscription</th>
                             <th>Status</th>
-                            <th>Billing</th>
                             <th>Next charge</th>
                             <th>Expected this month</th>
                             <th aria-label="Actions" />
@@ -78,21 +90,28 @@ export default function SubscriptionTable({
                     <tbody>
                         {subscriptions.length === 0 && (
                         <tr>
-                            <td colSpan={6} className="dashboard-empty-row">
-                                <h3>
-                                    {allSubscriptions.length === 0
-                                        ? 'No subscriptions yet'
-                                        : 'No matching subscriptions'}
-                                </h3>
-
-                                {allSubscriptions.length > 0 && (
-                                    <button
-                                        type="button"
-                                        className="dashboard-filter-tab"
-                                        onClick={onResetFilters}
-                                    >
-                                        Reset filters
-                                    </button>
+                            <td colSpan={5} className="dashboard-empty-row">
+                                {allSubscriptions.length === 0 ? (
+                                    <PageEmptyState
+                                        icon={EmptySubscriptionIcon}
+                                        title="No subscriptions yet"
+                                        action={{
+                                            label: 'Add your first subscription',
+                                            disabled: isMutating,
+                                            onClick: onAdd,
+                                        }}
+                                    />
+                                ) : (
+                                    <>
+                                        <h3>No matching subscriptions</h3>
+                                        <button
+                                            type="button"
+                                            className="dashboard-filter-tab"
+                                            onClick={onResetFilters}
+                                        >
+                                            Reset filters
+                                        </button>
+                                    </>
                                 )}
                             </td>
                         </tr>
@@ -137,14 +156,7 @@ export default function SubscriptionTable({
 
                                             <span className="dashboard-service-text">
                                                 <strong>{sub.name}</strong>
-                                                <small>
-                                                    {sub.isShared && (
-                                                        <Users size={11} />
-                                                    )}
-                                                    {sub.isShared
-                                                        ? 'Shared subscription'
-                                                        : sub.category}
-                                                </small>
+                                                <small>{getServiceNote(sub)}</small>
                                             </span>
                                         </button>
                                     </td>
@@ -155,39 +167,32 @@ export default function SubscriptionTable({
                                                 `dashboard-status status-${sub.status.toLowerCase()}`
                                             }
                                         >
-                                            {sub.status}
+                                            {STATUS_LABELS[sub.status] || sub.status}
                                         </span>
                                     </td>
 
                                     <td>
-                                        {getFrequencyLabel(
-                                            sub.offer?.frequency ||
-                                            sub.frequency
+                                        {canceled ? '—' : (
+                                            <span title={formatDisplayDate(getNextChargeDate(sub))}>
+                                                {formatShortDate(getNextChargeDate(sub))}
+                                            </span>
                                         )}
-                                        {sub.frequency === 'yearly' &&
-                                            sub.installmentsCount > 1 && (
-                                                <small className="dashboard-cell-note">
-                                                    {sub.installmentsCount} installments
-                                                </small>
-                                            )}
-                                    </td>
 
-                                    <td>
-                                        {canceled
-                                            ? '—'
-                                            : formatDate(getNextChargeDate(sub))}
+                                        <small className="dashboard-cell-note">
+                                            {getFrequencyLabel(
+                                                sub.offer?.frequency ||
+                                                sub.frequency
+                                            )}
+                                            {sub.frequency === 'yearly' &&
+                                                sub.installmentsCount > 1 &&
+                                                ` · ${sub.installmentsCount} installments`}
+                                        </small>
                                     </td>
 
                                     <td className="dashboard-table-price">
                                         {formatCurrency(
                                             canceled ? 0 : sub.currentMonthExpectedILS,
                                             'ILS'
-                                        )}
-
-                                        {sub.isShared && (
-                                            <small className="dashboard-cell-note">
-                                                Your share
-                                            </small>
                                         )}
                                     </td>
 

@@ -1,11 +1,13 @@
 import React from 'react';
-import { Mail, Trash2, ArrowRight } from 'lucide-react';
+import { Mail, MailOpen, Trash2, ArrowRight } from 'lucide-react';
 import Card from '../common/Card';
 import Button from '../common/Button';
 import IconButton from '../common/IconButton';
-import StatusBadge from '../common/StatusBadge';
 import { formatRelativeNotificationTime } from '../../utils/products.utils';
-import { getNotificationCardStateClass } from '../../utils/notifications.utils';
+import {
+    formatNotificationMessage,
+    getNotificationCardStateClass,
+} from '../../utils/notifications.utils';
 
 export default function NotificationCard({
     notification,
@@ -15,9 +17,10 @@ export default function NotificationCard({
     onNavigate,
     onDelete,
     actionsDisabled = false,
-    unreadDisabled = false,
+    readToggleDisabled = false,
 }) {
     const Icon = meta.icon;
+    const isRead = notification.isRead === true;
 
     return (
         <Card
@@ -27,46 +30,38 @@ export default function NotificationCard({
                 if (!notification.isRead) onRead();
             }}
         >
-            <div className="wd-notification-main">
-                <div className={`wd-notification-icon ${meta.iconBg}`}>
-                    <Icon aria-hidden="true" />
-                </div>
+            <div className="wd-notification-icon">
+                <Icon aria-hidden="true" />
+            </div>
 
-                <div className="wd-notification-info">
-                    <div className="wd-notification-title">
-                        <h3>{notification.title}</h3>
-                        <StatusBadge variant={meta.badgeVariant}>
-                            {meta.badgeLabel}
-                        </StatusBadge>
-                    </div>
-
-                    <p className="wd-notification-message">
-                        {notification.message}
-                    </p>
-
-                    <div className="wd-notification-meta">
-                        <span className="wd-notification-time">
-                            {formatRelativeNotificationTime(notification.createdAt)}
-                        </span>
-
+            <div className="wd-notification-info">
+                <div className="wd-notification-title">
+                    <h3>{notification.title}</h3>
+                    <span
+                        className="wd-notification-time"
+                        title={notification.emailSent
+                            ? 'This notification was also sent to your email'
+                            : undefined}
+                    >
+                        {formatRelativeNotificationTime(notification.createdAt)}
                         {notification.emailSent && (
-                            <span
-                                className="wd-notification-email"
-                                title="This notification was also sent to your email"
-                            >
-                                <Mail aria-hidden="true" />
-                                Sent by Email
+                            <span className="wd-notification-hidden-text">
+                                {' '}Sent by Email
                             </span>
                         )}
-                    </div>
+                    </span>
                 </div>
+
+                <p className="wd-notification-message">
+                    {formatNotificationMessage(notification.message)}
+                </p>
             </div>
 
             <div className="wd-notification-actions">
                 {notification.canNavigate === true && (
                     <Button
                         variant="secondary"
-                        size="sm"
+                        className="wd-notification-view"
                         onClick={(event) => {
                             event.stopPropagation();
                             onNavigate();
@@ -74,29 +69,28 @@ export default function NotificationCard({
                     >
                         <span>
                             {meta.category === 'Product'
-                                ? 'View Product'
+                                ? 'View product'
                                 : notification.relatedEntityId
-                                    ? 'View Subscription'
-                                    : 'View Subscriptions'}
+                                    ? 'View subscription'
+                                    : 'View subscriptions'}
                         </span>
                         <ArrowRight aria-hidden="true" />
                     </Button>
                 )}
 
-                {notification.isRead === true && (
-                    <IconButton
-                        label="Mark as unread"
-                        className="wd-notification-unread"
-                        indicator
-                        disabled={unreadDisabled}
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            onUnread();
-                        }}
-                    >
-                        <Mail />
-                    </IconButton>
-                )}
+                <IconButton
+                    label={isRead ? 'Mark as unread' : 'Mark as read'}
+                    className="wd-notification-read-toggle"
+                    indicator={isRead}
+                    disabled={readToggleDisabled}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        if (isRead) onUnread();
+                        else onRead();
+                    }}
+                >
+                    {isRead ? <Mail /> : <MailOpen />}
+                </IconButton>
 
                 <IconButton
                     label={`Delete Notification: ${notification.title}`}

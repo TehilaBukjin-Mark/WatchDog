@@ -1,3 +1,4 @@
+import PageEmptyState from '../components/common/PageEmptyState.jsx';
 import {
     getApiErrorMessage,
     shouldRefreshAfterMutationError,
@@ -39,6 +40,7 @@ import {
     updateProduct,
     addProductDocuments,
     deleteProductDocument,
+    renameProductDocument,
     deleteProduct,
 } from '../api/products.api.js';
 
@@ -48,6 +50,7 @@ import {
 } from '../utils/products.utils.js';
 
 import { getNotificationTargetId } from '../utils/notifications.utils.js';
+import usePageData, { toProductsData } from '../context/PageDataContext.jsx';
 import useNotificationHighlight from '../hooks/useNotificationHighlight.js';
 
 import '../styles/products-redesign.css';
@@ -59,8 +62,10 @@ export default function ProductsPage() {
     const mutationLockRef = useRef(false);
     const [isMutating, setIsMutating] = useState(false);
 
-    const [products, setProducts] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const { read: readPageData, write: savePageData, isFirstPage } = usePageData();
+    const [savedProducts] = useState(() => readPageData('products'));
+    const [products, setProducts] = useState(savedProducts ?? []);
+    const [loading, setLoading] = useState(!savedProducts);
     const [error, setError] = useState('');
 
     // Local filter & sort controls
@@ -99,7 +104,9 @@ export default function ProductsPage() {
             const response = await listProducts();
 
             if (requestId === productsRequestRef.current) {
-                setProducts(response?.data?.products || []);
+                const items = toProductsData(response);
+                savePageData('products', items);
+                setProducts(items);
             }
         } catch (err) {
             if (requestId === productsRequestRef.current) {
@@ -110,15 +117,15 @@ export default function ProductsPage() {
                 setLoading(false);
             }
         }
-    }, []);
+    }, [savePageData]);
 
     useEffect(() => {
-        fetchProducts();
+        fetchProducts({ silent: Boolean(savedProducts) });
 
         return () => {
             productsRequestRef.current += 1;
         };
-    }, [fetchProducts]);
+    }, [fetchProducts, savedProducts]);
 
     const closeProductDetails = useCallback(() => {
         if (mutationLockRef.current) return;
@@ -211,10 +218,37 @@ export default function ProductsPage() {
         }
     }, [searchParams, setSearchParams, isMutating]);
 
-    const handleOpenEdit = (product) => {
+    const handleOpenEdit = async (product) => {
         if (mutationLockRef.current) return;
-        setEditingProduct(product);
-        setIsFormOpen(true);
+
+        mutationLockRef.current = true;
+        setIsMutating(true);
+        const requestId = ++detailRequestRef.current;
+        setLoadingDetail(false);
+        setSelectedProduct(null);
+
+        try {
+            const response = await getProductById(product._id);
+            if (requestId !== detailRequestRef.current) return;
+
+            const fullProduct = response?.data?.product;
+            if (!fullProduct) throw new Error('Product not found');
+
+            setEditingProduct(fullProduct);
+            setIsFormOpen(true);
+        } catch (err) {
+            if (requestId === detailRequestRef.current) {
+                showToast(
+                    getApiErrorMessage(err, 'Failed to load product details'),
+                    'error'
+                );
+            }
+        } finally {
+            mutationLockRef.current = false;
+            if (requestId === detailRequestRef.current) {
+                setIsMutating(false);
+            }
+        }
     };
 
     const requestDeleteProduct = (product) => {
@@ -306,6 +340,41 @@ export default function ProductsPage() {
         }
     };
 
+
+    const handleRenameDocument = async (productId, docId, fileName) => {
+        if (mutationLockRef.current) return false;
+
+        mutationLockRef.current = true;
+        setIsMutating(true);
+
+        try {
+            const response = await renameProductDocument(
+                productId, docId, fileName
+            );
+
+            const updated = response?.data?.product;
+            if (!updated) throw new Error('Product not found');
+
+            setSelectedProduct(updated);
+            await fetchProducts({ silent: true });
+            showToast('Document renamed successfully');
+
+            return true;
+        } catch (err) {
+            showToast(
+                getApiErrorMessage(err, 'Failed to rename document'),
+                'error'
+            );
+
+            await recoverAfterMutationError(err, productId);
+
+            return false;
+        } finally {
+            mutationLockRef.current = false;
+            setIsMutating(false);
+        }
+    };
+
     const handleDeleteDocument = async (productId, docId) => {
         if (mutationLockRef.current) return;
 
@@ -375,7 +444,7 @@ export default function ProductsPage() {
                     onSortOrderChange={setSortOrder}
                 />
 
-                {loading ? (
+                {loading ? isFirstPage && (
                     <div
                         className="wd-products-grid"
                         aria-busy="true"
@@ -412,28 +481,19 @@ export default function ProductsPage() {
                         </Button>
                     </Card>
                 ) : products.length === 0 ? (
-                    <Card className="wd-card wd-products-state">
-                        <ShieldCheck size={36} />
-
-                        <h3>No products yet</h3>
-
-                        <p>
-                            Keep your receipts, warranty certificates
-                            and expiration dates in one place.
-                        </p>
-
-                        <Button
-                            disabled={isMutating}
-                            onClick={() => {
+                    <PageEmptyState
+                        icon={ShieldCheck}
+                        title="No products yet"
+                        action={{
+                            label: 'Add your first product',
+                            disabled: isMutating,
+                            onClick: () => {
                                 if (mutationLockRef.current) return;
-
                                 setEditingProduct(null);
                                 setIsFormOpen(true);
-                            }}
-                        >
-                            Add your first product
-                        </Button>
-                    </Card>
+                            },
+                        }}
+                    />
                 ) : visibleProducts.length === 0 ? (
                     <Card className="wd-card wd-products-state">
                         <SearchX size={36} />
@@ -465,6 +525,7 @@ export default function ProductsPage() {
                                 highlighted={highlightedId !== null && highlightedId === getNotificationTargetId(product)}
                                 disabled={isMutating}
                                 onOpen={openProductDetails}
+                                onEdit={handleOpenEdit}
                                 onDelete={requestDeleteProduct}
                             />
                         ))}
@@ -491,10 +552,9 @@ export default function ProductsPage() {
                 loading={loadingDetail}
                 isMutating={isMutating}
                 onClose={closeProductDetails}
-                onEdit={(prod) => handleOpenEdit(prod)}
-                onDeleteProduct={requestDeleteProduct}
                 onUploadDocuments={handleUploadDocuments}
                 onDeleteDocument={handleDeleteDocument}
+                onRenameDocument={handleRenameDocument}
                 onNotify={showToast}
             />
 

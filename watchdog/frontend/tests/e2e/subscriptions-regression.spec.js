@@ -1,3 +1,4 @@
+import { assertResponsiveActions } from './helpers/dialog-layout.js';
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
@@ -453,6 +454,7 @@ test.describe('WatchDog UI regression', () => {
         await action(page, 'Cancel Test', 'Cancel subscription');
 
         let dialog = page.getByRole('dialog', { name: 'Cancel Subscription' });
+        await assertResponsiveActions(page, dialog.locator('.form-dialog-actions'), { dialog, minButtons: 2 });
 
         await dialog.getByRole('button', { name: 'Keep Active' }).click();
         await expect(dialog).toBeHidden();
@@ -467,10 +469,10 @@ test.describe('WatchDog UI regression', () => {
         await dialog.getByRole('button', { name: 'Confirm Cancellation' }).click();
 
         await expect(dialog).toBeHidden();
-        await expect(row(page, 'Cancel Test')).toContainText('Canceled');
+        await expect(row(page, 'Cancel Test')).toContainText('Cancelled');
 
         await page.reload();
-        await expect(row(page, 'Cancel Test')).toContainText('Canceled');
+        await expect(row(page, 'Cancel Test')).toContainText('Cancelled');
 
         await action(page, 'Cancel Test', 'Delete');
 
@@ -589,6 +591,12 @@ test.describe('WatchDog UI regression', () => {
             await createSubscription(page, 'Shared Plan', '12');
 
             let dialog = await details(page, 'Shared Plan');
+            await assertResponsiveActions(page,
+                dialog.locator('.sub-form-actions').filter({
+                    has: page.getByRole('button', { name: 'Send Invitation' })
+                }),
+                { dialog }
+            );
 
             await dialog.locator('#participant-email').fill('not-an-email');
 
@@ -687,6 +695,65 @@ test.describe('WatchDog UI regression', () => {
         }
     });
 
+    test('The dog walks along the timeline and an upcoming charge opens its details', async ({ page }) => {
+        const dialog = await openAdd(page);
+        await fillForm(page, dialog, 'Timeline Plan');
+        await dialog.locator('#sub-billing-date').fill(await localDate(page, -3));
+        await submitCreate(page, dialog, 'Timeline Plan');
+
+        const timeline = page.getByRole('region', { name: 'Coming up' });
+        const dot = timeline.getByRole('button', { name: /: Timeline Plan$/ });
+        const charge = timeline.getByRole('button', { name: /^Timeline Plan/ });
+        const dog = timeline.locator('.coming-up-dog');
+        const dogPosition = () => dog.evaluate(element => element.offsetLeft);
+
+        await expect(timeline.getByText('Nothing due')).toBeVisible();
+        await expect(charge).toHaveCount(0);
+
+        await dot.click();
+        await expect(charge).toBeVisible();
+        await expect(timeline.getByText('Nothing due')).toHaveCount(0);
+        await expect.poll(dogPosition).toBeGreaterThan(20);
+
+        await dot.click();
+        await expect(charge).toHaveCount(0);
+        await expect.poll(dogPosition).toBe(0);
+        await expect(dog).not.toHaveClass(/is-walking/);
+
+        await timeline.getByRole('button', { name: 'Next date' }).click();
+        await charge.click();
+        await expect(page.getByRole('dialog', { name: 'Timeline Plan', exact: true })).toBeVisible();
+    });
+
+    test('Category menu filters with the mouse and the keyboard', async ({ page }) => {
+        await createSubscription(page, 'Menu Plan');
+        await page.getByText('More filters').click();
+
+        const category = page.getByRole('combobox', { name: 'Filter by category' });
+        const menu = page.getByRole('listbox');
+
+        await category.click();
+        await menu.getByRole('option', { name: 'Music' }).click();
+        await expect(menu).toBeHidden();
+        await expect(category).toHaveText('Music');
+        await expect(row(page, 'Menu Plan')).toHaveCount(0);
+
+        await category.press('ArrowDown');
+        await category.press('Home');
+        await category.press('Enter');
+        await expect(category).toHaveText('All categories');
+        await expect(row(page, 'Menu Plan')).toBeVisible();
+
+        await category.click();
+        await expect(menu).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+
+        await category.click();
+        await page.getByRole('heading', { name: 'Subscriptions', exact: true }).click();
+        await expect(menu).toBeHidden();
+    });
+
     test('Compact desktop dialog without unnecessary scrolling', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 720 });
 
@@ -710,6 +777,11 @@ test.describe('WatchDog UI regression', () => {
         await page.setViewportSize({ width: 390, height: 844 });
 
         const dialog = await openAdd(page);
+
+        await assertResponsiveActions(page,
+            dialog.locator('.form-dialog-actions'),
+            { dialog, minButtons: 2 }
+        );
 
         const bounds = await dialog.boundingBox();
 
@@ -768,7 +840,7 @@ async function openTestInvitation(page, name) {
         .filter({ hasText: name })
         .filter({
             has: page.getByRole('button', {
-                name: 'View Subscription',
+                name: 'View subscription',
                 exact: true
             })
         });
@@ -776,7 +848,7 @@ async function openTestInvitation(page, name) {
     await expect(invitation).toHaveCount(1);
 
     await invitation.getByRole('button', {
-        name: 'View Subscription',
+        name: 'View subscription',
         exact: true
     }).click();
 
@@ -883,7 +955,7 @@ test.describe('Final shared subscription regression', () => {
             }).click();
 
             await expect(cancelDialog).toBeHidden();
-            await expect(row(page, name)).toContainText('Canceled');
+            await expect(row(page, name)).toContainText('Cancelled');
 
             await memberPage.reload();
 
@@ -895,7 +967,7 @@ test.describe('Final shared subscription regression', () => {
                 exact: true
             }).click();
 
-            await expect(row(memberPage, name)).toContainText('Canceled');
+            await expect(row(memberPage, name)).toContainText('Cancelled');
         });
     });
 

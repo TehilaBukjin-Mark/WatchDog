@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 let server;
 let SubscriptionTable;
 let DashboardHighlights;
+let ComingUpTimeline;
 
 const noop = () => {};
 const ILS = '\u20AA';
@@ -125,6 +126,12 @@ describe('Subscription component rendering (Issue 5.4)', () => {
                 '/src/components/subscriptions/DashboardHighlights.jsx'
             )
         ).default;
+
+        ComingUpTimeline = (
+            await server.ssrLoadModule(
+                '/src/components/subscriptions/ComingUpTimeline.jsx'
+            )
+        ).default;
     });
 
     after(async () => {
@@ -222,6 +229,13 @@ describe('Subscription component rendering (Issue 5.4)', () => {
     }
 
     it('renders installment date instead of annual renewal', () => {
+        const displayDate = value => new Intl.DateTimeFormat('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            timeZone: 'UTC',
+        }).format(new Date(value));
+
         const sub = makeSubscription({
             frequency: 'yearly',
             installmentsCount: 12,
@@ -232,11 +246,11 @@ describe('Subscription component rendering (Issue 5.4)', () => {
         const row = getRow(renderTable([sub], 10), sub.name);
 
         assert.ok(row.includes(
-            formattedDate(sub.nextInstallmentDate)
+            displayDate(sub.nextInstallmentDate)
         ));
 
         assert.ok(!row.includes(
-            formattedDate(sub.nextBillingDate)
+            displayDate(sub.nextBillingDate)
         ));
     });
 
@@ -245,6 +259,34 @@ describe('Subscription component rendering (Issue 5.4)', () => {
 
         assert.ok(html.includes('Expected this month'));
         assert.ok(html.includes(`${ILS}609.68`));
+    });
+
+    it('shows the monthly total and the time left until the next charge', () => {
+        const card = getChargeCard(renderToStaticMarkup(
+            React.createElement(DashboardHighlights, {
+                subscriptions: [makeSubscription({ nextBillingDate: futureDate(7) })],
+                summary: { totalExpectedILS: 201.11 },
+                onViewDetails: noop,
+                onCategorySelect: noop
+            })
+        ));
+
+        assert.ok(card.replace(/<[^>]*>/g, '').includes(`${ILS}201.11`));
+        assert.ok(card.includes('in 7 days'));
+    });
+
+    it('renders upcoming subscriptions on the timeline', () => {
+        const renderTimeline = (subscriptions) => renderToStaticMarkup(
+            React.createElement(ComingUpTimeline, { subscriptions, onViewDetails: noop })
+        );
+        const html = renderTimeline([makeSubscription({ nextBillingDate: futureDate(7) })]);
+
+        // Only today's details are open; the other days are dots.
+        assert.ok(html.includes('Nothing due'));
+        assert.ok(html.includes(': Test subscription"'));
+        assert.ok(!html.includes('coming-up-event'));
+        assert.equal(html.match(/class="coming-up-marker/g).length, 2);
+        assert.equal(renderTimeline([]).match(/class="coming-up-marker/g).length, 1);
     });
 
     it('selects the nearest installment and displays one payment', () => {

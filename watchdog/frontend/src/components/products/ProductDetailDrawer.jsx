@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
     X,
     Pencil,
+    Check,
     Trash2,
     Download,
     Eye,
@@ -21,7 +22,7 @@ import {
     DOCUMENT_TYPE_LABELS,
 } from '../../constants/product.constants';
 import {
-    formatDate,
+    formatShortMonthDate,
     getWarrantyDisplayMeta,
     validateSingleDocumentFile,
 } from '../../utils/products.utils';
@@ -36,10 +37,9 @@ export default function ProductDetailDrawer({
     loading = false,
     isMutating = false,
     onClose,
-    onEdit,
-    onDeleteProduct,
     onUploadDocuments,
     onDeleteDocument,
+    onRenameDocument,
     onNotify,
 }) {
     const fileInputRef = useRef(null);
@@ -49,6 +49,10 @@ export default function ProductDetailDrawer({
     const [uploadingDocs, setUploadingDocs] = useState(false);
     const [deletingDocId, setDeletingDocId] = useState(null);
     const [uploadError, setUploadError] = useState('');
+    const [renameDocId, setRenameDocId] = useState(null);
+    const [renameValue, setRenameValue] = useState('');
+    const [renameError, setRenameError] = useState('');
+
 
     // Document preview modal state
     const [previewDoc, setPreviewDoc] = useState(null);
@@ -56,6 +60,9 @@ export default function ProductDetailDrawer({
     const [loadingPreview, setLoadingPreview] = useState(false);
 
     useEffect(() => {
+        setRenameDocId(null);
+        setRenameValue('');
+        setRenameError('');
         setUploadError('');
         setSelectedUploadType('Receipt');
         setIsChoosingType(false);
@@ -80,6 +87,9 @@ export default function ProductDetailDrawer({
 
     const warrantyMeta = product ? getWarrantyDisplayMeta(product) : null;
     const documents = product?.documents || [];
+    const productPhotos = documents.filter(
+        doc => doc.type === 'ProductImage'
+    );
     const remainingSlots = MAX_PRODUCT_DOCUMENTS - documents.length;
 
     const closePreview = () => {
@@ -173,6 +183,58 @@ export default function ProductDetailDrawer({
         }
     };
 
+
+    const getNameParts = (name) => {
+        const dot = name.lastIndexOf('.');
+        return dot > 0 && dot < name.length - 1
+            ? { base: name.slice(0, dot), extension: name.slice(dot) }
+            : { base: name, extension: '' };
+    };
+
+    const cancelRename = () => {
+        setRenameDocId(null);
+        setRenameValue('');
+        setRenameError('');
+    };
+
+    const startRename = (doc) => {
+        setRenameDocId(doc._id);
+        setRenameValue(getNameParts(doc.fileName).base);
+        setRenameError('');
+    };
+
+    const saveRename = async (doc) => {
+        if (isMutating || !product?._id || !onRenameDocument) return;
+
+        const base = renameValue.trim();
+        const extension = getNameParts(doc.fileName).extension;
+        const fileName = base + extension;
+
+        if (
+            !base ||
+            base === '.' ||
+            base === '..' ||
+            fileName.length > 255 ||
+            /[<>:"\/\\|?*\u0000-\u001F\u007F]/.test(base)
+        ) {
+            setRenameError('Enter a valid file name.');
+            return;
+        }
+
+        if (fileName === doc.fileName) {
+            cancelRename();
+            return;
+        }
+
+        const saved = await onRenameDocument(
+            product._id,
+            doc._id,
+            fileName
+        );
+
+        if (saved) cancelRename();
+    };
+
     const handleRemoveDocument = async (docId) => {
         if (isMutating) return;
         if (!product?._id) return;
@@ -194,7 +256,7 @@ export default function ProductDetailDrawer({
                     aria-label="Product Details & Documents"
                 >
                     <div className="modal-header">
-                        <FormDialogTitle action="Product" subject="details" />
+                        <FormDialogTitle action="Receipts &amp;" subject="details" />
 
                         <button
                             type="button"
@@ -217,7 +279,7 @@ export default function ProductDetailDrawer({
                         ) : (
                             <>
                                 <div className={`product-details-summary is-${warrantyMeta.key}`}>
-                                    <ProductThumbnail product={product} size="lg" />
+
 
                                     <div className="product-details-info">
                                         <div className="product-details-name">
@@ -246,17 +308,42 @@ export default function ProductDetailDrawer({
                                     </div>
                                 </div>
 
+                                {productPhotos.length > 0 && (
+                                    <section className="wd-product-photo-gallery">
+                                        <h4 className="dialog-field-label">Product photos</h4>
+
+                                        <div className="wd-product-photo-grid">
+                                            {productPhotos.map(doc => (
+                                                <button
+                                                    key={doc._id}
+                                                    type="button"
+                                                    className="wd-product-photo-button"
+                                                    disabled={loadingPreview}
+                                                    onClick={() => handlePreviewDocument(doc)}
+                                                    aria-label={`View product photo ${doc.fileName}`}
+                                                >
+                                                    <ProductThumbnail
+                                                        product={product}
+                                                        documentId={doc._id}
+                                                        iconFallback
+                                                    />
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </section>
+                                )}
+
                                 <dl className="product-details-facts">
                                     <div>
                                         <dt className="dialog-field-label">Purchase date</dt>
-                                        <dd>{formatDate(product.purchaseDate)}</dd>
+                                        <dd>{formatShortMonthDate(product.purchaseDate)}</dd>
                                     </div>
 
                                     <div className={`product-details-end is-${warrantyMeta.key}`}>
                                         <dt className="dialog-field-label">
                                             {warrantyMeta.key === 'expired' ? 'Warranty ended' : 'Warranty ends'}
                                         </dt>
-                                        <dd>{formatDate(product.warrantyEndDate)}</dd>
+                                        <dd>{formatShortMonthDate(product.warrantyEndDate)}</dd>
                                     </div>
 
                                     {product.notes && (
@@ -266,6 +353,8 @@ export default function ProductDetailDrawer({
                                         </div>
                                     )}
                                 </dl>
+
+
 
                                 <section className="product-details-documents" aria-label="Documents">
                                     <div className="product-details-documents-header">
@@ -290,15 +379,74 @@ export default function ProductDetailDrawer({
                                                     </span>
 
                                                     <div className="wd-document-info">
+{renameDocId === doc._id ? (
+    <form
+        className="wd-document-rename"
+        onSubmit={event => {
+            event.preventDefault();
+            saveRename(doc);
+        }}
+    >
+        <div className="wd-document-rename-line">
+            <input
+                autoFocus
+                value={renameValue}
+                disabled={isMutating}
+                maxLength={255 - getNameParts(doc.fileName).extension.length}
+                aria-label="New file name"
+                onChange={event => {
+                    setRenameValue(event.target.value);
+                    setRenameError('');
+                }}
+                onKeyDown={event => {
+                    if (event.key === 'Escape' && !isMutating) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        cancelRename();
+                    }
+                }}
+            />
+            <span className="wd-document-rename-extension">
+                {getNameParts(doc.fileName).extension}
+            </span>
+            <div className="wd-document-actions">
+                <button type="submit" disabled={isMutating} aria-label="Save file name" title="Save">
+                    <Check size={15} />
+                </button>
+                <button type="button" disabled={isMutating} onClick={cancelRename} aria-label="Cancel rename" title="Cancel">
+                    <X size={15} />
+                </button>
+            </div>
+        </div>
+        {renameError && (
+            <p className="dialog-field-error" role="alert">{renameError}</p>
+        )}
+    </form>
+) : (
+    <>
+
                                                         <p title={doc.fileName}>
                                                             <bdi>{doc.fileName}</bdi>
                                                         </p>
                                                         <small>
-                                                            {getDocumentTypeLabel(doc.type)} · {formatDate(doc.uploadedAt)}
+                                                            {getDocumentTypeLabel(doc.type)} · {formatShortMonthDate(doc.uploadedAt)}
                                                         </small>
-                                                    </div>
 
-                                                    <div className="wd-document-actions">
+    </>
+)}
+</div>
+
+                                                    {renameDocId !== doc._id && (
+<div className="wd-document-actions">
+        <button
+            type="button"
+            disabled={isMutating}
+            onClick={() => startRename(doc)}
+            aria-label={`Rename ${doc.fileName}`}
+            title="Rename"
+        >
+            <Pencil size={15} />
+        </button>
                                                         <button
                                                             type="button"
                                                             onClick={() => handlePreviewDocument(doc)}
@@ -327,6 +475,7 @@ export default function ProductDetailDrawer({
                                                             <Trash2 size={15} />
                                                         </button>
                                                     </div>
+)}
                                                 </li>
                                             ))}
                                         </ul>
@@ -386,28 +535,6 @@ export default function ProductDetailDrawer({
                                         </>
                                     )}
                                 </section>
-
-                                <div className="form-dialog-actions">
-                                    <Button
-                                        variant="secondary"
-                                        className="product-details-delete"
-                                        onClick={() => onDeleteProduct(product)}
-                                        disabled={isMutating}
-                                        aria-label="Delete product"
-                                    >
-                                        <Trash2 size={14} aria-hidden="true" />
-                                        Delete
-                                    </Button>
-
-                                    <Button
-                                        className="form-dialog-submit"
-                                        onClick={() => onEdit(product)}
-                                        disabled={isMutating}
-                                    >
-                                        <Pencil size={14} aria-hidden="true" />
-                                        Edit details
-                                    </Button>
-                                </div>
                             </>
                         )}
                     </div>

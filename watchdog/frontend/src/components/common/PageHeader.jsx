@@ -8,11 +8,13 @@ export default function PageHeader({
     illustration,
     illustrationAlt = '',
     className = '',
+    as: Container = 'div',
+    headingAs: Heading = 'h2',
 }) {
     return (
-        <div className={`page-header ${illustration ? 'page-header--illustrated' : ''} ${className}`.trim()}>
+        <Container className={`page-header ${illustration ? 'page-header--illustrated' : ''} ${className}`.trim()}>
             <div className="page-header-text">
-                {title && <h2 className="page-header-title">{title}</h2>}
+                {title && <Heading className="page-header-title">{title}</Heading>}
                 {subtitle && <p className="page-header-subtitle">{subtitle}</p>}
             </div>
 
@@ -29,6 +31,6 @@ export default function PageHeader({
                     {actions || children}
                 </div>
             )}
-        </div>
+        </Container>
     );
 }

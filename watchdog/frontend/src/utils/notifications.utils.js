@@ -10,6 +10,23 @@ export function countUnreadNotifications(notifications = []) {
     return unreadCount;
 }
 
+const CURRENCY_SYMBOLS = { ILS: '\u20AA', USD: '$' };
+
+export function formatNotificationMessage(message = '') {
+    return message.replace(
+        /\b(ILS|USD) (?=\d)/g,
+        (match, currency) => CURRENCY_SYMBOLS[currency]
+    );
+}
+
+export function getNotificationsSummary(notifications = []) {
+    const total = notifications.length;
+    const unread = countUnreadNotifications(notifications);
+    const summary = `${total} ${total === 1 ? 'notification' : 'notifications'}`;
+
+    return unread > 0 ? `${summary}, ${unread} unread` : summary;
+}
+
 export function getNotificationCardStateClass(notification) {
     return notification.isRead === true
         ? 'wd-notification-card--read'
@@ -58,7 +75,7 @@ export function scrollNotificationTargetIntoView(
             element.getClientRects().length === 0) continue;
 
         element.scrollIntoView({
-            behavior: 'smooth',
+            behavior: 'auto',
             block: 'center',
         });
         return true;

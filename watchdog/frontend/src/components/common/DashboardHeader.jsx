@@ -41,6 +41,8 @@ export default function DashboardHeader({ user, onLogout }) {
     }, []);
 
 
+    const initial = Array.from(user?.name?.trim() || 'U')[0].toUpperCase();
+
     return (
         <header className="dashboard-header">
             <Link to="/subscriptions" className="dashboard-brand">
@@ -58,7 +60,7 @@ export default function DashboardHeader({ user, onLogout }) {
                         className="dashboard-avatar"
                         aria-label="Account menu"
                     >
-                        <UserAvatar avatarId={user?.avatarId} size={32} />
+                        {initial}
                     </summary>
 
                     <div className="dashboard-account-menu">

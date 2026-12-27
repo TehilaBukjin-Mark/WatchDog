@@ -7,6 +7,7 @@ import FloatingNavigation from '../common/FloatingNavigation';
 import '../../styles/dashboard.css';
 import '../../styles/page-shell.css';
 import { useAuth } from '../../context/AuthContext';
+import usePageData from '../../context/PageDataContext.jsx';
 import { listNotifications } from '../../api/notifications.api';
 import { countUnreadNotifications } from '../../utils/notifications.utils.js';
 
@@ -15,6 +16,7 @@ export default function AppLayout({ children }) {
     const handleLogout = useLogoutRedirect();
     const location = useLocation();
     const navigate = useNavigate();
+    const { write: savePageData } = usePageData();
     const [notificationsUnreadCount, setNotificationsUnreadCount] = useState(0);
 
     useEffect(() => {
@@ -32,6 +34,7 @@ export default function AppLayout({ children }) {
                     const unreadCount = res?.meta?.unreadCount ??
                         countUnreadNotifications(notifications);
 
+                    savePageData('notifications', notifications);
                     setNotificationsUnreadCount(unreadCount);
                 }
             } catch {
@@ -62,7 +65,7 @@ export default function AppLayout({ children }) {
                 handleCountUpdate
             );
         };
-    }, [location.pathname]);
+    }, [location.pathname, savePageData]);
 
     return (
         <div className="app-layout dashboard-shell">

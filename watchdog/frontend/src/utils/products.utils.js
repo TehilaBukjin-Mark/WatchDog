@@ -1,3 +1,4 @@
+import { formatDisplayDate } from './date.utils.js';
 import {
     MAX_FILE_SIZE_BYTES,
     MAX_FILE_SIZE_MB,
@@ -36,15 +37,7 @@ export function formatDate(isoValue) {
 }
 
 export function formatShortMonthDate(isoValue) {
-    if (!isoValue) return '—';
-    const date = new Date(isoValue);
-    if (Number.isNaN(date.getTime())) return '—';
-    return new Intl.DateTimeFormat('en-US', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC',
-    }).format(date);
+    return formatDisplayDate(isoValue);
 }
 
 export function formatRelativeNotificationTime(isoValue) {

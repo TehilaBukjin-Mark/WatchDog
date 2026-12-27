@@ -134,8 +134,9 @@
 
 .wd-form-actions {
     display: flex;
-    justify-content: flex-end;
-    gap: var(--wd-space-sm);
+    justify-content: var(--wd-dialog-action-align);
+    gap: var(--wd-dialog-action-gap);
+    flex-wrap: wrap;
 }
 
 .wd-form-hint {
@@ -222,7 +223,7 @@
 }
 
 .wd-ui .modal-header h2 {
-    font-size: var(--wd-font-lg);
+    font-size: var(--wd-dialog-title-size);
     font-weight: var(--wd-weight-bold);
 }
 
@@ -350,23 +351,36 @@
 
 /* Illustrated page header */
 
+/* Shared illustrated page header */
 .page-header.page-header--illustrated {
+    --wd-page-illustration-width: 160px;
+    --wd-page-illustration-height: 122px;
+
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--wd-space-sm);
+    grid-template-columns: minmax(0, 1fr) var(--wd-page-illustration-width);
+    align-items: start;
+    gap: 12px;
+    min-height: var(--wd-page-illustration-height);
+    margin: 0;
+    padding: 0;
 }
 
 .page-header--illustrated .page-header-text {
+    min-width: 0;
     align-self: start;
+    padding: 12px 0 0;
 }
 
 .page-header-illustration {
     display: block;
-    width: auto;
-    height: 122px;
-    margin-top: -34px;
+    width: var(--wd-page-illustration-width);
+    height: var(--wd-page-illustration-height);
+    margin: 0;
+    justify-self: end;
+    align-self: start;
     object-fit: contain;
+    object-position: center;
+    pointer-events: none;
 }
 
 .page-header--illustrated .page-header-actions {
@@ -375,8 +389,90 @@
 }
 
 @media (max-width: 600px) {
-    .page-header-illustration {
-        height: 80px;
-        margin-top: -12px;
+    .page-header.page-header--illustrated {
+        --wd-page-illustration-width: 88px;
+        --wd-page-illustration-height: 80px;
+        gap: 10px;
+    }
+
+    .page-header--illustrated .page-header-text {
+        padding-top: 0;
+    }
+}
+
+/* Shared page status tabs */
+:is(.wd-product-tabs, .dashboard-filter-tabs, .wd-notification-tabs) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 15px;
+    min-width: 0;
+    max-width: 100%;
+    margin-bottom: 1px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+:is(.wd-product-tabs, .dashboard-filter-tabs, .wd-notification-tabs)::-webkit-scrollbar {
+    display: none;
+}
+
+:is(.wd-product-tabs, .dashboard-filter-tabs, .wd-notification-tabs) button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 5px 3px 7px;
+    border: none;
+    border-bottom: 1.5px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--wd-products-muted);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    white-space: nowrap;
+    cursor: pointer;
+    font-family: var(--wd-app-font-family);
+    box-sizing: border-box;
+}
+
+:is(.wd-product-tabs, .dashboard-filter-tabs, .wd-notification-tabs)
+button:is(.active, .is-active, .selected, .wd-notification-tab--active, [aria-pressed="true"], [aria-selected="true"]) {
+    background: transparent;
+    color: var(--wd-products-text);
+    border-bottom-color: var(--wd-products-green);
+}
+
+:is(.wd-product-tabs, .dashboard-filter-tabs, .wd-notification-tabs)
+button:hover:not(:disabled) {
+    color: var(--wd-products-text);
+}
+
+:is(.wd-product-tabs, .dashboard-filter-tabs, .wd-notification-tabs)
+button:focus-visible {
+    outline: 2px solid var(--wd-brand-forest);
+    outline-offset: -2px;
+}
+
+.dashboard-filter-tabs .dashboard-filter-tab span {
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.75;
+}
+
+@media (max-width: 600px) {
+    :is(.wd-product-tabs, .dashboard-filter-tabs, .wd-notification-tabs) {
+        gap: 12px;
+    }
+}
+
+@media (pointer: coarse) {
+    :is(.wd-product-tabs, .dashboard-filter-tabs, .wd-notification-tabs) button {
+        min-height: 44px;
+        font-family: var(--wd-app-font-family);
+        box-sizing: border-box;
     }
 }
