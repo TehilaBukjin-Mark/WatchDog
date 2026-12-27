@@ -4,6 +4,9 @@ export const AVATAR_IDS = Object.freeze([
     DEFAULT_AVATAR_ID,
     'blue',
     'scarf',
+    'corgi',
+    'shepherd',
+    'poodle',
 ]);
 
 export const isValidAvatarId = (id) =>
