@@ -2,6 +2,7 @@ const nodemailer = require('nodemailer');
 const env = require('../config/env');
 
 let transporter;
+let gmailService;
 
 function getTransporter() {
     if (!env.smtpHost) {
@@ -28,6 +29,21 @@ function getTransporter() {
 }
 
 async function sendEmail({ to, subject, text }) {
+    const provider = env.emailProvider || 'nodemailer';
+
+    if (provider === 'gmail-api') {
+        if (!gmailService) {
+            const { createGmailEmailService } = require('./gmail-email.service');
+            gmailService = createGmailEmailService(env);
+        }
+
+        return gmailService.sendEmail({ to, subject, text });
+    }
+
+    if (provider !== 'nodemailer') {
+        throw new Error('Unsupported email provider');
+    }
+
     const mailTransporter = getTransporter();
 
     const result = await mailTransporter.sendMail({
