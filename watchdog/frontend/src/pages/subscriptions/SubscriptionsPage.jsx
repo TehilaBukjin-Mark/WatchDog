@@ -22,6 +22,8 @@ import {
 import { getNotificationTargetId } from '../../utils/notifications.utils.js';
 import usePageData, { toSubscriptionsData } from '../../context/PageDataContext.jsx';
 import useNotificationHighlight from '../../hooks/useNotificationHighlight.js';
+import usePagination from '../../hooks/usePagination.js';
+import Pagination from '../../components/common/Pagination.jsx';
 import DropdownSelect from '../../components/common/DropdownSelect.jsx';
 import WatchDogPageHeader from '../../components/common/WatchDogPageHeader.jsx';
 import ComingUpTimeline from '../../components/subscriptions/ComingUpTimeline.jsx';
@@ -213,6 +215,24 @@ export default function SubscriptionsPage() {
             sortOrder,
             i18n.resolvedLanguage
         ]
+    );
+
+    const subscriptionPagination = usePagination(
+        filteredSubscriptions,
+        JSON.stringify([
+            searchQuery,
+            statusFilter,
+            categoryFilter,
+            ownershipFilter,
+            sortBy,
+            sortOrder,
+            i18n.resolvedLanguage
+        ]),
+        highlightedId === null
+            ? -1
+            : filteredSubscriptions.findIndex(
+                sub => getNotificationTargetId(sub) === highlightedId
+            )
     );
 
     const hasActiveFilters =
@@ -442,7 +462,7 @@ export default function SubscriptionsPage() {
                             }}
                             searchQuery={searchQuery}
                             onSearchChange={setSearchQuery}
-                            subscriptions={filteredSubscriptions}
+                            subscriptions={subscriptionPagination.paginatedItems}
                             allSubscriptions={subscriptions}
                             summary={summary}
                             statusFilter={statusFilter}
@@ -503,6 +523,12 @@ export default function SubscriptionsPage() {
                                 </div>
                             </details>
                         </SubscriptionTable>
+
+                        <Pagination
+                            currentPage={subscriptionPagination.currentPage}
+                            totalPages={subscriptionPagination.totalPages}
+                            onPageChange={subscriptionPagination.goToPage}
+                        />
 
 
                     </>
