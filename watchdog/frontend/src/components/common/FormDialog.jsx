@@ -2,6 +2,7 @@ import { localizeMessage } from '../../i18n/messages.js';
 import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { formatShortMonthDate } from '../../utils/products.utils.js';
+import DropdownSelect from './DropdownSelect.jsx';
 import '../../styles/form-dialog.css';
 
 // Shared building blocks for the add / edit dialogs.
@@ -27,16 +28,10 @@ export function Field({ id, label, className = '', error = '', children }) {
     );
 }
 
-export function SelectField({ id, label, options, className, ...props }) {
+export function SelectField({ id, label, className, ...props }) {
     return (
         <Field id={id} label={label} className={className}>
-            <select id={id} {...props}>
-                {options.map((option) => (
-                    <option key={option.value} value={option.value}>
-                        {option.label}
-                    </option>
-                ))}
-            </select>
+            <DropdownSelect id={id} label={label} className="wd-select--field" {...props} />
         </Field>
     );
 }

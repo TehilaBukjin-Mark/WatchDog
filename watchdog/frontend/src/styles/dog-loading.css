@@ -7,7 +7,7 @@
     gap: 22px;
     padding: 48px 20px;
     color: var(--wd-products-muted);
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--wd-app-font-family);
 }
 
 .dog-loading p {

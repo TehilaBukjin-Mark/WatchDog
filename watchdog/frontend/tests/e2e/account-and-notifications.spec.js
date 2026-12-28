@@ -1,4 +1,5 @@
 import { assertResponsiveActions } from './helpers/dialog-layout.js';
+import { chooseOption } from './helpers/dropdown.js';
 import { test, expect } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -375,10 +376,17 @@ test.describe('Notifications', () => {
         const { userId } = await open(page, request);
 
         await card(page, 'Old news').getByRole('button', { name: /^Delete Notification/ }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toContainText('Old news');
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(cards(page)).toHaveCount(3);
+
+        await card(page, 'Old news').getByRole('button', { name: /^Delete Notification/ }).click();
+        await dialog.getByRole('button', { name: 'Yes, Delete' }).click();
         await expect(cards(page)).toHaveCount(2);
 
         await page.getByRole('button', { name: 'Clear all', exact: true }).click();
-        const dialog = page.getByRole('dialog');
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         await expect(cards(page)).toHaveCount(2);
 
@@ -744,8 +752,8 @@ test.describe('Avatar personalization', () => {
         await signIn(page, user);
         await page.goto('/profile');
 
-        const switcher = page.locator('.wd-language-switcher select');
-        await switcher.selectOption('he');
+        const switcher = page.locator('.wd-language-switcher button');
+        await chooseOption(switcher, 'he');
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         await page.getByRole('button', { name: 'החלפת אווטאר', exact: true }).click();
         await expect(picker(page).getByRole('button', { name: 'הכלב הכחול' })).toBeVisible();
@@ -760,7 +768,7 @@ test.describe('Avatar personalization', () => {
         await page.reload();
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         await expect(profileImage(page)).toHaveAttribute('src', /blue_dog_1/);
-        await switcher.selectOption('en');
+        await chooseOption(switcher, 'en');
         await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
         const englishProfile = await profile(request, user);
         expect(englishProfile.avatarId).toBe('blue');
@@ -771,7 +779,7 @@ test.describe('Avatar personalization', () => {
         const user = await createUser(request);
         await signIn(page, user);
         await page.goto('/profile');
-        const switcher = page.locator('.wd-language-switcher select');
+        const switcher = page.locator('.wd-language-switcher button');
         const avatars = [
             { id: 'corgi', en: 'The Corgi', he: 'הקורגי', image: /corgi-pink-bow/ },
             { id: 'shepherd', en: 'The Guardian', he: 'השומר', image: /german-shepherd/ },
@@ -783,7 +791,7 @@ test.describe('Avatar personalization', () => {
             await expect(picker(page).getByRole('button', { name: avatar.en, exact: true })).toBeVisible();
         }
         await picker(page).getByRole('button', { name: 'Cancel', exact: true }).click();
-        await switcher.selectOption('he');
+        await chooseOption(switcher, 'he');
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         for (const avatar of avatars) {
             await page.getByRole('button', { name: 'החלפת אווטאר', exact: true }).click();
@@ -801,7 +809,7 @@ test.describe('Avatar personalization', () => {
         await page.reload();
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         await expect(profileImage(page)).toHaveAttribute('src', /poodle-dog/);
-        await switcher.selectOption('en');
+        await chooseOption(switcher, 'en');
         await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
         await expect(profileImage(page)).toHaveAttribute('alt', 'The Scholar');
         const saved = await profile(request, user);

@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { chooseOption } from './helpers/dropdown.js';
 import { randomUUID } from 'node:crypto';
 
 // Match the existing real-backend E2E suite. Its Playwright config creates
 // an isolated temporary MongoDB database and cleans it up afterward.
 const API = 'http://localhost:5002/api/v1';
 const password = 'WatchDogTest!2026';
-const languageSwitcher = page => page.locator('.wd-language-switcher select');
+const languageSwitcher = page => page.locator('.wd-language-switcher button');
 
 const waitForApi = (page, method, endpoint, language) =>
     page.waitForResponse(response =>
@@ -18,7 +19,7 @@ const waitForApi = (page, method, endpoint, language) =>
 async function expectLanguage(page, language) {
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await expect(page.locator('html')).toHaveAttribute('dir', language === 'he' ? 'rtl' : 'ltr');
-    await expect(languageSwitcher(page)).toHaveValue(language);
+    await expect(languageSwitcher(page)).toHaveAttribute('value', language);
 }
 
 test('account language persists, notifications reload, and failed changes leave the old language', async ({ page }) => {
@@ -39,7 +40,7 @@ test('account language persists, notifications reload, and failed changes leave 
     });
 
     await page.goto('/register');
-    await languageSwitcher(page).selectOption('he');
+    await chooseOption(languageSwitcher(page), 'he');
     await expectLanguage(page, 'he');
     await page.locator('#register-name').fill('Locale Test');
     await page.locator('#register-email').fill(email);
@@ -86,7 +87,7 @@ test('account language persists, notifications reload, and failed changes leave 
 
     const patchResponse = waitForApi(page, 'PATCH', '/users/me');
     const englishResponse = waitForApi(page, 'GET', '/notifications', 'en');
-    await languageSwitcher(page).selectOption('en');
+    await chooseOption(languageSwitcher(page), 'en');
     const patch = await patchResponse;
     expect(patch.ok()).toBeTruthy();
     expect(patch.request().postDataJSON()).toEqual({ preferredLanguage: 'en' });
@@ -106,14 +107,14 @@ test('account language persists, notifications reload, and failed changes leave 
         await route.fallback();
     };
     await page.route(pattern, failPatch);
-    await languageSwitcher(page).selectOption('he');
+    await chooseOption(languageSwitcher(page), 'he');
     await expect(page.getByText('Could not save your language preference. Please try again.')).toBeVisible();
     await expectLanguage(page, 'en');
     await expect(languageSwitcher(page)).toBeEnabled();
     await page.unroute(pattern, failPatch);
 
     const savedHebrew = waitForApi(page, 'PATCH', '/users/me');
-    await languageSwitcher(page).selectOption('he');
+    await chooseOption(languageSwitcher(page), 'he');
     expect((await savedHebrew).ok()).toBeTruthy();
     await expectLanguage(page, 'he');
     await expect(card).toContainText('הזמנה למנוי משותף');
@@ -127,7 +128,7 @@ test('account language persists, notifications reload, and failed changes leave 
     await page.locator('.dashboard-avatar').click();
     await page.locator('.dashboard-account-menu button').click();
     await expect(page).toHaveURL(/\/login$/);
-    await languageSwitcher(page).selectOption('en');
+    await chooseOption(languageSwitcher(page), 'en');
     await expectLanguage(page, 'en');
     await page.locator('#login-email').fill(email);
     await page.locator('#login-password').fill(password);

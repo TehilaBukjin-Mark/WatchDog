@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { chooseOption } from './helpers/dropdown.js';
 
 test('language switch updates direction, labels and survives navigation and reload', async ({ page }) => {
     await page.goto('/login');
-    const switcher = page.locator('.wd-language-switcher select');
-    await switcher.selectOption('he');
+    const switcher = page.locator('.wd-language-switcher button');
+    await chooseOption(switcher, 'he');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'he');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -14,9 +15,9 @@ test('language switch updates direction, labels and survives navigation and relo
     await expect(page.getByRole('heading', { name: 'שכחת סיסמה' })).toBeVisible();
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(switcher).toHaveValue('he');
+    await expect(switcher).toHaveAttribute('value', 'he');
 
-    await switcher.selectOption('en');
+    await chooseOption(switcher, 'en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('heading', { name: 'Forgot Password' })).toBeVisible();

@@ -1,28 +1,35 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import '../../styles/dropdown-select.css';
 
 // Space kept free for the navigation at the bottom of the screen
 const BOTTOM_SPACE = 104;
+const EDGE = 12;
+const GAP = 8;
 
 /*
  * A select with a menu in the app's own design.
- * options: [{ value, label }]
+ * options: [{ value, label, disabled, lang }]
+ * The menu is drawn above the page, so a scrolling dialog never cuts it.
  */
 export default function DropdownSelect({
+    id: triggerId,
     label,
     value,
     options,
     onChange,
     icon: Icon,
     className = '',
+    disabled = false,
+    busy = false,
 }) {
     const id = useId();
     const rootRef = useRef(null);
     const menuRef = useRef(null);
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(0);
-    const [placement, setPlacement] = useState('');
+    const [position, setPosition] = useState(null);
 
     const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
 
@@ -32,32 +39,69 @@ export default function DropdownSelect({
     };
 
     const choose = (option) => {
+        if (option.disabled) return;
         setIsOpen(false);
         if (option.value !== value) onChange(option.value);
     };
 
+    const place = useCallback(() => {
+        const menuElement = menuRef.current;
+        if (!menuElement) return;
+
+        const anchor = rootRef.current.getBoundingClientRect();
+        const isInDialog = Boolean(rootRef.current.closest('[role="dialog"]'));
+        const height = menuElement.scrollHeight + 2;
+        const width = Math.max(menuElement.offsetWidth, anchor.width);
+        const spaceBelow = window.innerHeight - anchor.bottom - GAP
+            - (isInDialog ? EDGE : BOTTOM_SPACE);
+        const spaceAbove = anchor.top - GAP - EDGE;
+        const opensUp = spaceBelow < height && spaceAbove > spaceBelow;
+
+        const isRTL = document.documentElement.dir === 'rtl';
+        const left = isRTL ? anchor.right - width : anchor.left;
+        setPosition({
+            ...(opensUp
+                ? { top: 'auto', bottom: window.innerHeight - anchor.top + GAP }
+                : { top: anchor.bottom + GAP }),
+            left: Math.max(EDGE, Math.min(left, window.innerWidth - width - EDGE)),
+            minWidth: anchor.width,
+            maxHeight: Math.max(120, opensUp ? spaceAbove : spaceBelow),
+        });
+    }, []);
+
     useLayoutEffect(() => {
         if (!isOpen) return;
 
-        const anchor = rootRef.current.getBoundingClientRect();
-        const menu = menuRef.current.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - BOTTOM_SPACE - anchor.bottom;
+        place();
+        const followPage = (event) => {
+            if (event.target !== menuRef.current) place();
+        };
+        window.addEventListener('scroll', followPage, true);
+        window.addEventListener('resize', place);
+        return () => {
+            window.removeEventListener('scroll', followPage, true);
+            window.removeEventListener('resize', place);
+        };
+    }, [isOpen, place]);
 
-        const isRTL = document.documentElement.dir === 'rtl';
-        const overflowsRight = anchor.left + menu.width > window.innerWidth;
-        const overflowsLeft = anchor.right - menu.width < 0;
-        const alignRight = isRTL ? !overflowsLeft || overflowsRight : overflowsRight && !overflowsLeft;
-        setPlacement([
-            spaceBelow < menu.height && anchor.top > menu.height ? 'opens-up' : '',
-            alignRight ? 'opens-left' : '',
-        ].filter(Boolean).join(' '));
-    }, [isOpen]);
+    // Keeps the marked option in view inside a long menu
+    useLayoutEffect(() => {
+        const menu = menuRef.current;
+        const option = menu?.children[activeIndex];
+        if (!isOpen || !option) return;
+        if (option.offsetTop < menu.scrollTop) {
+            menu.scrollTop = option.offsetTop;
+        } else if (option.offsetTop + option.offsetHeight > menu.scrollTop + menu.clientHeight) {
+            menu.scrollTop = option.offsetTop + option.offsetHeight - menu.clientHeight;
+        }
+    }, [isOpen, activeIndex, position?.maxHeight]);
 
     useEffect(() => {
         if (!isOpen) return;
 
         const closeOutside = (event) => {
-            if (!rootRef.current?.contains(event.target)) setIsOpen(false);
+            if (!rootRef.current?.contains(event.target) &&
+                !menuRef.current?.contains(event.target)) setIsOpen(false);
         };
         document.addEventListener('pointerdown', closeOutside, true);
         return () => document.removeEventListener('pointerdown', closeOutside, true);
@@ -79,12 +123,12 @@ export default function DropdownSelect({
             return;
         }
 
-        const lastIndex = options.length - 1;
+        const enabled = options.flatMap((option, index) => (option.disabled ? [] : [index]));
         const nextIndex = {
-            ArrowDown: Math.min(lastIndex, activeIndex + 1),
-            ArrowUp: Math.max(0, activeIndex - 1),
-            Home: 0,
-            End: lastIndex,
+            ArrowDown: enabled.find((index) => index > activeIndex) ?? activeIndex,
+            ArrowUp: enabled.findLast((index) => index < activeIndex) ?? activeIndex,
+            Home: enabled[0],
+            End: enabled.at(-1),
         }[key];
 
         if (nextIndex !== undefined) {
@@ -103,30 +147,40 @@ export default function DropdownSelect({
     return (
         <div ref={rootRef} className={`wd-select ${className}`.trim()}>
             <button
+                id={triggerId}
                 type="button"
                 role="combobox"
+                value={value}
+                disabled={disabled}
+                aria-busy={busy || undefined}
                 className="wd-select-trigger"
                 aria-label={label}
                 aria-haspopup="listbox"
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? `${id}-menu` : undefined}
                 aria-activedescendant={isOpen ? `${id}-${activeIndex}` : undefined}
-                onClick={() => (isOpen ? setIsOpen(false) : open())}
+                onClick={(event) => {
+                    // Safari does not focus a clicked button, and the keyboard needs it
+                    event.currentTarget.focus({ preventScroll: true });
+                    if (isOpen) setIsOpen(false);
+                    else open();
+                }}
                 onKeyDown={handleKeyDown}
                 onBlur={() => setIsOpen(false)}
             >
                 {Icon && <Icon size={15} aria-hidden="true" />}
-                <span>{options[selectedIndex].label}</span>
+                <span lang={options[selectedIndex].lang}>{options[selectedIndex].label}</span>
                 <ChevronDown className="wd-select-arrow" size={14} aria-hidden="true" />
             </button>
 
-            {isOpen && (
+            {isOpen && createPortal(
                 <ul
                     ref={menuRef}
                     id={`${id}-menu`}
                     role="listbox"
                     aria-label={label}
-                    className={`wd-select-menu ${placement}`.trim()}
+                    className="wd-select-menu"
+                    style={position ?? undefined}
                     // Keeps the focus on the button, so its keyboard handling continues
                     onMouseDown={(event) => event.preventDefault()}
                 >
@@ -135,12 +189,17 @@ export default function DropdownSelect({
                             key={option.value}
                             id={`${id}-${index}`}
                             role="option"
+                            data-value={option.value}
+                            lang={option.lang}
                             aria-selected={index === selectedIndex}
+                            aria-disabled={option.disabled || undefined}
                             className={index === activeIndex ? 'is-active' : undefined}
                             // Not onMouseEnter: a menu that opens under a resting mouse
                             // would override the keyboard.
                             onMouseMove={(event) => {
-                                if (event.movementX || event.movementY) setActiveIndex(index);
+                                if (!option.disabled && (event.movementX || event.movementY)) {
+                                    setActiveIndex(index);
+                                }
                             }}
                             onClick={() => choose(option)}
                         >
@@ -148,7 +207,8 @@ export default function DropdownSelect({
                             {index === selectedIndex && <Check size={15} aria-hidden="true" />}
                         </li>
                     ))}
-                </ul>
+                </ul>,
+                document.body
             )}
         </div>
     );

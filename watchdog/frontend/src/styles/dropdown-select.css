@@ -34,6 +34,11 @@
     outline-offset: 2px;
 }
 
+.wd-select-trigger:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 .wd-select-trigger svg {
     flex-shrink: 0;
 }
@@ -48,29 +53,22 @@
 }
 
 .wd-select-menu {
-    position: absolute;
-    z-index: 30;
-    top: calc(100% + 8px);
+    position: fixed;
+    z-index: 1200; /* above dialogs, below toasts */
+    top: 0;
     left: 0;
     box-sizing: border-box;
-    min-width: max(100%, 180px);
+    max-width: calc(100vw - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     margin: 0;
     padding: 6px;
     border: 1px solid var(--wd-products-border);
     border-radius: 18px;
     background: var(--wd-products-card);
     box-shadow: 0 16px 34px -8px rgba(52, 45, 33, 0.28);
+    font-family: var(--wd-app-font-family);
     list-style: none;
-}
-
-.wd-select-menu.opens-up {
-    top: auto;
-    bottom: calc(100% + 8px);
-}
-
-.wd-select-menu.opens-left {
-    right: 0;
-    left: auto;
 }
 
 .wd-select-menu li {
@@ -88,6 +86,11 @@
     cursor: pointer;
 }
 
+.wd-select-menu li[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .wd-select-menu li.is-active {
     background: #e8efe0;
 }
@@ -95,6 +98,57 @@
 .wd-select-menu li[aria-selected='true'] {
     color: var(--wd-products-forest);
     font-weight: var(--wd-weight-strong);
+}
+
+/* A full-width field in a dialog */
+
+.wd-select--field {
+    flex: 1;
+    min-width: 0;
+}
+
+.dialog-field-box .wd-select--field .wd-select-trigger {
+    width: 100%;
+    height: 37px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: var(--wd-dialog-input-size);
+    font-weight: var(--wd-weight-medium);
+}
+
+.wd-select--field .wd-select-trigger > span {
+    flex: 1;
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
+}
+
+/* A small one, beside a value */
+
+.wd-select--inline {
+    flex: none;
+}
+
+.form-dialog .wd-select--inline .wd-select-trigger {
+    display: inline-flex;
+    width: auto;
+    height: 27px;
+    padding-inline: 11px 8px;
+    gap: 5px;
+    border: 1px solid var(--dialog-line);
+    border-radius: var(--wd-radius-pill);
+    background: transparent;
+    color: var(--wd-products-muted);
+    font-size: var(--wd-font-xs);
+    font-weight: var(--wd-weight-strong);
+}
+
+.form-dialog .wd-select--inline .wd-select-trigger:hover,
+.form-dialog .wd-select--inline .wd-select-trigger[aria-expanded='true'] {
+    border-color: var(--wd-products-forest);
+    color: var(--wd-products-text);
 }
 
 @media (prefers-reduced-motion: reduce) {

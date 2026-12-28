@@ -1,4 +1,5 @@
 import { assertResponsiveActions } from './helpers/dialog-layout.js';
+import { chooseOption } from './helpers/dropdown.js';
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
@@ -111,8 +112,8 @@ async function openAdd(page) {
 async function fillForm(page, dialog, name, price = '12', frequency = 'weekly') {
     await dialog.locator('#sub-name').fill(name);
     await dialog.locator('#sub-price').fill(price);
-    await dialog.locator('#sub-currency').selectOption('USD');
-    await dialog.locator('#sub-frequency').selectOption(frequency);
+    await chooseOption(dialog.locator('#sub-currency'), 'USD');
+    await chooseOption(dialog.locator('#sub-frequency'), frequency);
     await dialog.locator('#sub-billing-date').fill(await localDate(page));
 }
 
@@ -297,7 +298,7 @@ test.describe('WatchDog UI regression', () => {
 
         await dialog.locator('#sub-name').fill('Updated Plan');
         await dialog.locator('#sub-price').fill('9.50');
-        await dialog.locator('#sub-frequency').selectOption('monthly');
+        await chooseOption(dialog.locator('#sub-frequency'), 'monthly');
 
         await dialog.getByRole('button', { name: 'Save Changes' }).click();
 
@@ -331,7 +332,7 @@ test.describe('WatchDog UI regression', () => {
         await expect(dialog.locator('#sub-price')).not.toHaveValue('-5');
 
         await dialog.locator('#sub-price').fill('0');
-        await dialog.locator('#sub-currency').selectOption('USD');
+        await chooseOption(dialog.locator('#sub-currency'), 'USD');
 
         await submitCreate(page, dialog, 'Zero Price Plan');
 
@@ -436,10 +437,10 @@ test.describe('WatchDog UI regression', () => {
             /12 monthly installments of approximately/
         )).toBeVisible();
 
-        await dialog.locator('#sub-frequency').selectOption('monthly');
+        await chooseOption(dialog.locator('#sub-frequency'), 'monthly');
         await expect(installments).toHaveCount(0);
 
-        await dialog.locator('#sub-frequency').selectOption('yearly');
+        await chooseOption(dialog.locator('#sub-frequency'), 'yearly');
         await expect(installments).toHaveValue('1');
 
         await installments.fill('12');
@@ -1137,9 +1138,9 @@ test.describe('Shared subscription error localization', () => {
 
             await createSubscription(page, name, '12');
 
-            const switcher = page.locator('.wd-language-switcher select');
+            const switcher = page.locator('.wd-language-switcher button');
 
-            await switcher.selectOption(data.language);
+            await chooseOption(switcher, data.language);
 
             await expect(page.locator('html'))
                 .toHaveAttribute('lang', data.language);
@@ -1214,8 +1215,8 @@ test('redesigned dashboard and timeline follow the saved language without changi
     await dialog.locator('#sub-billing-date').fill(await localDate(page, -3));
     await submitCreate(page, dialog, name);
 
-    const switcher = page.locator('.wd-language-switcher select');
-    await switcher.selectOption('he');
+    const switcher = page.locator('.wd-language-switcher button');
+    await chooseOption(switcher, 'he');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { name: 'מנויים', exact: true })).toBeVisible();
     await expect(row(page, name)).toBeVisible();
@@ -1230,7 +1231,7 @@ test('redesigned dashboard and timeline follow the saved language without changi
     await page.getByRole('option', { name: 'שם: סדר עולה' }).click();
     await expect(sort).toHaveText('שם: סדר עולה');
 
-    await switcher.selectOption('en');
+    await chooseOption(switcher, 'en');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('region', { name: 'Coming up' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Sort subscriptions' })).toHaveText('Name: A–Z');

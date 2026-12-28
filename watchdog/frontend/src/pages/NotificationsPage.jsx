@@ -81,6 +81,7 @@ export default function NotificationsPage() {
     const [readFilter, setReadFilter] = useState('ALL'); // 'ALL' | 'UNREAD' | 'READ'
 
     const [confirmClearAll, setConfirmClearAll] = useState(false);
+    const [notificationToDelete, setNotificationToDelete] = useState(null);
     const [toast, setToast] = useState(null);
 
     const showToast = useCallback((message, type = 'success') => {
@@ -272,8 +273,10 @@ export default function NotificationsPage() {
         setReadFilter('ALL');
     };
 
-    const handleDeleteOne = async (notificationId) => {
-        if (!isMountedRef.current || mutationLockRef.current) return;
+    const handleDeleteOne = async () => {
+        if (!notificationToDelete || !isMountedRef.current || mutationLockRef.current) return;
+
+        const notificationId = getNotificationId(notificationToDelete);
 
         mutationLockRef.current = true;
         setIsMutating(true);
@@ -286,6 +289,7 @@ export default function NotificationsPage() {
                 );
                 return;
             }
+            setNotificationToDelete(null);
             updateNotifications((current) =>
                 current.filter((notification) => getNotificationId(notification) !== notificationId)
             );
@@ -302,6 +306,7 @@ export default function NotificationsPage() {
             showToast(getApiErrorMessage(err, 'Failed to delete notification'), 'error');
 
             if (shouldRefreshAfterMutationError(err)) {
+                setNotificationToDelete(null);
                 await fetchNotifications({ silent: true });
             }
         } finally {
@@ -534,7 +539,7 @@ export default function NotificationsPage() {
                                                     onRead={() => void changeReadState(notification, true)}
                                                     onUnread={() => void changeReadState(notification, false)}
                                                     onNavigate={() => handleNavigateToEntity(notification)}
-                                                    onDelete={() => handleDeleteOne(notificationId)}
+                                                    onDelete={() => setNotificationToDelete(notification)}
                                                     actionsDisabled={isMutating || confirmClearAll}
                                                     readToggleDisabled={
                                                         isMutating ||
@@ -550,6 +555,28 @@ export default function NotificationsPage() {
                     </div>
                 )}
             </div>
+
+            {/* Delete One Confirmation Modal */}
+            <ConfirmationModal
+                isOpen={Boolean(notificationToDelete)}
+                onClose={() => {
+                    if (!mutationLockRef.current) {
+                        setNotificationToDelete(null);
+                    }
+                }}
+                onConfirm={handleDeleteOne}
+                title={t("notifications.delete")}
+                confirmLabel={t("notifications.deleteConfirm")}
+                pendingLabel={t("notifications.deleting")}
+                confirmVariant="danger"
+                isPending={isMutating}
+            >
+                <p>
+                    {t("notifications.deleteQuestion", {
+                        title: localizeMessage(notificationToDelete?.title ?? '', t),
+                    })}
+                </p>
+            </ConfirmationModal>
 
             {/* Clear All Confirmation Modal */}
             <ConfirmationModal

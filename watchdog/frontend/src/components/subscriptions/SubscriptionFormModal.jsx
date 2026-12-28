@@ -11,6 +11,7 @@ import {
     FormDialogTitle,
     SelectField
 } from '../common/FormDialog.jsx';
+import DropdownSelect from '../common/DropdownSelect.jsx';
 import BrandAutocomplete from './BrandAutocomplete.jsx';
 import { createBrandIcon } from '../../api/brandfetch.api.js';
 import { isValidEmail } from '../../utils/auth.utils.js';
@@ -323,7 +324,7 @@ export default function SubscriptionFormModal({
                     id="sub-category"
                     label={t("subscriptions.category")}
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                    onChange={setCategory}
                     options={CATEGORY_OPTIONS.map(option => ({ ...option, label: t(`categories.${option.value}`, { defaultValue: option.label }) }))}
                     disabled={isSubmitting}
                 />
@@ -341,27 +342,22 @@ export default function SubscriptionFormModal({
                         disabled={isSubmitting}
                         required
                     />
-                    <select
+                    <DropdownSelect
                         id="sub-currency"
-                        className="dialog-inline-select"
-                        aria-label={t("subscriptions.currency")}
+                        className="wd-select--inline"
+                        label={t("subscriptions.currency")}
                         value={currency}
-                        onChange={(e) => setCurrency(e.target.value)}
+                        options={SUBSCRIPTION_CURRENCIES.map(({ value }) => ({ value, label: value }))}
+                        onChange={setCurrency}
                         disabled={isSubmitting}
-                    >
-                        {SUBSCRIPTION_CURRENCIES.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.value}
-                            </option>
-                        ))}
-                    </select>
+                    />
                 </Field>
 
                 <SelectField
                     id="sub-frequency"
                     label={t("subscriptionForm.frequency")}
                     value={frequency}
-                    onChange={(e) => handleFrequencyChange(e.target.value)}
+                    onChange={handleFrequencyChange}
                     options={SUBSCRIPTION_FREQUENCIES.map(option => ({ ...option, label: t(`frequencies.${option.value}`, { defaultValue: option.label }) }))}
                     disabled={isSubmitting}
                 />
