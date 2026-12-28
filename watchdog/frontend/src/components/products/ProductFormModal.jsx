@@ -10,6 +10,7 @@ import {
     Field,
     FormDialogTitle,
 } from '../common/FormDialog.jsx';
+import DropdownSelect from '../common/DropdownSelect.jsx';
 import {
     MAX_PRODUCT_DOCUMENTS,
     MAX_FILE_SIZE_MB,
@@ -302,20 +303,16 @@ export default function ProductFormModal({
                                     }
                                     required
                                 />
-                                <select
-                                    className="dialog-inline-select dialog-inline-select--unit"
-                                    aria-label={t("products.unit", { defaultValue: "Warranty length unit" })}
+                                <DropdownSelect
+                                    className="wd-select--inline"
+                                    label={t("products.unit", { defaultValue: "Warranty length unit" })}
                                     value={form.warrantyDurationUnit}
-                                    onChange={(e) =>
-                                        handleChange('warrantyDurationUnit', e.target.value)
-                                    }
-                                >
-                                    {WARRANTY_DURATION_UNITS.map((u) => (
-                                        <option key={u.value} value={u.value}>
-                                            {t(`warrantyUnits.${u.value}`, { defaultValue: u.label })}
-                                        </option>
-                                    ))}
-                                </select>
+                                    options={WARRANTY_DURATION_UNITS.map((u) => ({
+                                        value: u.value,
+                                        label: t(`warrantyUnits.${u.value}`, { defaultValue: u.label }),
+                                    }))}
+                                    onChange={(unit) => handleChange('warrantyDurationUnit', unit)}
+                                />
                             </Field>
                         ) : (
                             <DateField
@@ -398,23 +395,17 @@ export default function ProductFormModal({
                                                 {item.file.name}
                                             </span>
                                             <small>{formatFileSize(item.file.size)}</small>
-                                            <select
+                                            <DropdownSelect
+                                                className="wd-select--inline"
+                                                label={t("products.fileTypeFor", { defaultValue: "File type for {{name}}", name: item.file.name })}
                                                 value={item.type}
-                                                onChange={(e) =>
-                                                    handleAttachmentTypeChange(item.id, e.target.value)
-                                                }
-                                                aria-label={t("products.fileTypeFor", { defaultValue: "File type for {{name}}", name: item.file.name })}
-                                            >
-                                                {DOCUMENT_TYPE_OPTIONS.map((opt) => (
-                                                    <option
-                                                        key={opt.value}
-                                                        value={opt.value}
-                                                        disabled={opt.value === 'ProductImage' && !isImage}
-                                                    >
-                                                        {t(`documentTypes.${opt.value}`, { defaultValue: opt.label })}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                options={DOCUMENT_TYPE_OPTIONS.map((opt) => ({
+                                                    value: opt.value,
+                                                    label: t(`documentTypes.${opt.value}`, { defaultValue: opt.label }),
+                                                    disabled: opt.value === 'ProductImage' && !isImage,
+                                                }))}
+                                                onChange={(type) => handleAttachmentTypeChange(item.id, type)}
+                                            />
                                             <button
                                                 type="button"
                                                 onClick={() => handleRemoveAttachment(item.id)}

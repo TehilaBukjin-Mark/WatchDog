@@ -20,7 +20,7 @@
     align-items: center;
     gap: 12px;
     color: var(--wd-brand-ink);
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--wd-app-font-family);
     font-size: 25px;
     font-weight: var(--wd-weight-heavy);
     letter-spacing: -1.2px;

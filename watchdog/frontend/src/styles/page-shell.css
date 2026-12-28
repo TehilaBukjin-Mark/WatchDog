@@ -23,8 +23,8 @@
     --shell-header-gutter: clamp(20px, 2.5%, 40px);
     /* The content is a centered column of up to 900px */
     --shell-gutter: max(20px, 5%, calc(50% - 450px));
-    --wd-font: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
-    --wd-ui-font: 'WatchDog Shekel', 'Plus Jakarta Sans', sans-serif;
+    --wd-font: var(--wd-app-font-family);
+    --wd-ui-font: var(--wd-app-font-family);
 
     background: var(--wd-page-background);
     color: var(--wd-products-text);
@@ -132,7 +132,7 @@
 }
 
 .dashboard-shell .floating-nav-link.active {
-    background: #f6ebde;
+    background: var(--wd-brand-peach);
     color: var(--wd-products-text);
 }
 

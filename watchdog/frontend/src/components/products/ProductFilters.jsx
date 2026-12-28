@@ -71,7 +71,7 @@ export function ProductFiltersView({
                         type="search"
                         value={search}
                         onChange={(event) => onSearchChange(event.target.value)}
-                        placeholder={t("products.search", { defaultValue: "Search products" })}
+                        placeholder={t("products.searchPlaceholder")}
                         aria-label={t("products.search", { defaultValue: "Search products" })}
                     />
                 </div>

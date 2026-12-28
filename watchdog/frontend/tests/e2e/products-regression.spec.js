@@ -1,4 +1,5 @@
 import { assertResponsiveActions } from './helpers/dialog-layout.js';
+import { chooseOption } from './helpers/dropdown.js';
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -195,7 +196,7 @@ test.describe('Product form - create', () => {
 
         await expect(dialog.locator('#product-purchase-date')).toHaveValue(utcDate());
         await expect(dialog.locator('#product-warranty-duration')).toHaveValue('12');
-        await expect(dialog.getByLabel('Warranty length unit')).toHaveValue('months');
+        await expect(dialog.getByLabel('Warranty length unit')).toHaveAttribute('value', 'months');
         await expect(dialog.locator('input[value="duration"]')).toBeChecked();
         await expect(dialog.getByText(/^Warranty · until /)).toBeVisible();
     });
@@ -207,7 +208,7 @@ test.describe('Product form - create', () => {
         await dialog.locator('#product-store').fill('Electra');
         await dialog.locator('#product-purchase-date').fill('2026-01-15');
         await dialog.locator('#product-warranty-duration').fill('3');
-        await dialog.getByLabel('Warranty length unit').selectOption('years');
+        await chooseOption(dialog.getByLabel('Warranty length unit'), 'years');
         await dialog.locator('#product-notes').fill('SN-12345\nImporter warranty');
 
         await expect(dialog.getByText('Warranty · until Jan 15, 2029')).toBeVisible();
@@ -344,12 +345,14 @@ test.describe('Product form - receipts', () => {
         await expect(dialog.getByText('3 of 5 added')).toBeVisible();
 
         // A PDF cannot be used as a product image.
-        await expect(
-            dialog.getByLabel('File type for receipt.pdf').locator('option[value="ProductImage"]')
-        ).toBeDisabled();
+        await dialog.getByLabel('File type for receipt.pdf').click();
+        await expect(page.locator('[role="option"][data-value="ProductImage"]')).toBeDisabled();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('listbox')).toBeHidden();
+        await expect(dialog).toBeVisible();
 
-        await dialog.getByLabel('File type for receipt.pdf').selectOption('WarrantyCertificate');
-        await dialog.getByLabel('File type for photo.png').selectOption('ProductImage');
+        await chooseOption(dialog.getByLabel('File type for receipt.pdf'), 'WarrantyCertificate');
+        await chooseOption(dialog.getByLabel('File type for photo.png'), 'ProductImage');
         await dialog.getByRole('button', { name: 'Remove extra.pdf' }).click();
         await expect(dialog.getByText('2 of 5 added')).toBeVisible();
 
@@ -550,7 +553,7 @@ test.describe('Products - edit, documents and delete', () => {
         await dialog.locator('#product-notes').fill('Updated note');
         await dialog.locator('input[value="duration"]').check();
         await dialog.locator('#product-warranty-duration').fill('2');
-        await dialog.getByLabel('Warranty length unit').selectOption('years');
+        await chooseOption(dialog.getByLabel('Warranty length unit'), 'years');
         await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
 
         await expect(dialog).toBeHidden();
@@ -862,7 +865,7 @@ test.describe('UI polish regression', () => {
 
     test('Rename file in Hebrew keeps the filename and localized feedback', async ({ page }) => {
         await createProduct(page, 'Rename Hebrew', { files: [pdf('original.pdf')] });
-        await page.locator('.wd-language-switcher select').selectOption('he');
+        await chooseOption(page.locator('.wd-language-switcher button'), 'he');
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         await card(page, 'Rename Hebrew').getByRole('button', { name: /^קבלות ופרטים עבור/ }).click();
         const drawer = page.getByRole('dialog', { name: 'פרטי מוצר ומסמכים', exact: true });
@@ -984,7 +987,7 @@ test.describe('UI polish regression', () => {
         await fileInput(dialog).setInputFiles(filenames.map(n => png(n)));
 
         for (const fileName of filenames) {
-            await dialog.getByLabel('File type for ' + fileName).selectOption('ProductImage');
+            await chooseOption(dialog.getByLabel('File type for ' + fileName), 'ProductImage');
         }
 
         await submitCreate(page, dialog, name);

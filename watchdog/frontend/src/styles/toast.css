@@ -20,7 +20,7 @@
     background: var(--wd-products-card);
     color: var(--wd-products-text);
     box-shadow: 0 14px 36px rgba(27, 43, 36, 0.22);
-    font-family: 'Plus Jakarta Sans', var(--wd-ui-font);
+    font-family: var(--wd-app-font-family);
     font-size: var(--wd-font-md);
     font-weight: var(--wd-weight-semibold);
     letter-spacing: -0.01em;

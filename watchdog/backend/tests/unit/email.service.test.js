@@ -226,3 +226,63 @@ test('sendEmail sets secure=true when smtpPort is 465', async (t) => {
         true
     );
 });
+
+test('routes email to Gmail API and reuses the provider', async (t) => {
+    const gmailPath = require.resolve(
+        '../../src/services-shared/gmail-email.service'
+    );
+    const originalCache = require.cache[gmailPath];
+
+    const response = {
+        messageId: 'gmail-test',
+        accepted: [EMAIL_DATA.to],
+        rejected: []
+    };
+
+    const sendEmail = t.mock.fn(async () => response);
+    const createGmailEmailService = t.mock.fn(() => ({ sendEmail }));
+
+    mockEnv.emailProvider = 'gmail-api';
+    mockNodemailer.createTransport = t.mock.fn();
+
+    require.cache[gmailPath] = {
+        id: gmailPath,
+        filename: gmailPath,
+        loaded: true,
+        exports: { createGmailEmailService }
+    };
+
+    try {
+        assert.deepEqual(await emailService.sendEmail(EMAIL_DATA), response);
+        assert.deepEqual(await emailService.sendEmail(EMAIL_DATA), response);
+
+        assert.equal(createGmailEmailService.mock.callCount(), 1);
+        assert.equal(sendEmail.mock.callCount(), 2);
+        assert.deepEqual(sendEmail.mock.calls[0].arguments, [EMAIL_DATA]);
+        assert.equal(mockNodemailer.createTransport.mock.callCount(), 0);
+    } finally {
+        delete mockEnv.emailProvider;
+
+        if (originalCache) {
+            require.cache[gmailPath] = originalCache;
+        } else {
+            delete require.cache[gmailPath];
+        }
+    }
+});
+
+test('rejects unsupported email providers', async (t) => {
+    mockEnv.emailProvider = 'invalid-provider';
+    mockNodemailer.createTransport = t.mock.fn();
+
+    try {
+        await assert.rejects(
+            () => emailService.sendEmail(EMAIL_DATA),
+            /Unsupported email provider/
+        );
+
+        assert.equal(mockNodemailer.createTransport.mock.callCount(), 0);
+    } finally {
+        delete mockEnv.emailProvider;
+    }
+});
