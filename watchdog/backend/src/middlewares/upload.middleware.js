@@ -44,7 +44,7 @@ const upload = multer({
 
     limits: {
         files: MAX_PRODUCT_DOCUMENTS,
-        fileSize: MAX_FILE_SIZE + 1,
+        fileSize: MAX_FILE_SIZE,
     },
 
     fileFilter: (req, file, cb) => {
