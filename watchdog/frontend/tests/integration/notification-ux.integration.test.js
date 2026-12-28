@@ -727,6 +727,11 @@ it('deletes a single unread card without marking it read and clears the badge', 
 
     assert.ok(document.querySelector('.floating-notification-dot'));
     await act(async () => click(document.querySelector(`button[aria-label="Delete Notification: ${unread.title}"]`)));
+    assert.ok(document.querySelector('[role="dialog"]').textContent.includes(unread.title));
+    assert.ok(requests.every((request) => !request.startsWith('delete')));
+
+    await act(async () => click(buttonByText('Yes, Delete')));
+    assert.equal(document.querySelector('[role="dialog"]'), null);
 
     assert.ok(requests.every((request) => !request.startsWith('patch')));
     assert.deepEqual(
@@ -751,6 +756,7 @@ it('keeps the card and the badge when deleting a notification fails', async () =
     });
 
     await act(async () => click(document.querySelector('button[aria-label^="Delete Notification"]')));
+    await act(async () => click(buttonByText('Yes, Delete')));
 
     assert.ok(document.querySelector('.wd-notification-card--unread'));
     assert.ok(document.querySelector('.floating-notification-dot'));

@@ -33,7 +33,7 @@
 
     /* Typography */
 
-    --wd-font: 'Plus Jakarta Sans Variable', sans-serif;
+    --wd-font: 'Plus Jakarta Sans Variable', var(--wd-hebrew-font), sans-serif;
 
     /* Shared UI - Dashboard inspired */
 
@@ -66,8 +66,8 @@
     --wd-brand-ink: #192c25;
     --wd-brand-honey: #f7b83e;
     --wd-brand-sage: #dbe5d6;
-    --wd-brand-peach: #fce8d9;
-    --wd-brand-cream: #faf1e9;
+    --wd-brand-peach: #f7eddb;
+    --wd-brand-cream: #fbf6eb;
 
     /* Surfaces */
 
@@ -129,7 +129,8 @@
 
     /* Typography */
 
-    --wd-ui-font: 'Libre Franklin', sans-serif;
+    --wd-base-font: 'Libre Franklin', var(--wd-hebrew-font), sans-serif;
+    --wd-ui-font: var(--wd-base-font);
     --wd-font-xs: 11px;
     --wd-font-sm: 12px;
     --wd-font-body-sm: 13px;
@@ -180,7 +181,7 @@
 /* Products & Warranties palette */
 
 :root {
-    --wd-products-background: #fcf0e9;
+    --wd-products-background: #fbf6eb;
     --wd-products-text: #1b2b24;
     --wd-products-muted: #5e655f;
     --wd-products-green: #1e3b2f;
@@ -207,15 +208,22 @@
 
     /* The background of every page and of the opening screen */
     --wd-page-background:
-        radial-gradient(ellipse 75% 85% at 18% 4%, #ffe1cb, transparent),
+        radial-gradient(ellipse 75% 85% at 18% 4%, #f7eddb, transparent),
         radial-gradient(ellipse 75% 90% at 100% 82%, #dfebda, transparent),
         var(--wd-products-background);
 
     /* The item that a notification points to */
     --wd-highlight-background: #e1ecd9;
     --wd-highlight-border: #4f8562;
+
+    /* A notification that was already read */
+    --wd-read-background: rgba(98, 108, 100, 0.09);
+    --wd-read-border: var(--wd-products-control);
 }
 
 :root {
-    --wd-app-font-family: "WatchDog Shekel", "Plus Jakarta Sans", sans-serif;
+    /* The other fonts have no Hebrew letters, so this one draws them */
+    --wd-hebrew-font: "Google Sans";
+
+    --wd-app-font-family: "WatchDog Shekel", "Plus Jakarta Sans", var(--wd-hebrew-font), sans-serif;
 }

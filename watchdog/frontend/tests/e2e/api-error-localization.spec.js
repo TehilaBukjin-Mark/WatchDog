@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { chooseOption } from './helpers/dropdown.js';
 import { randomUUID } from 'node:crypto';
 
 const API = 'http://localhost:5002/api/v1';
@@ -7,8 +8,7 @@ const LOGIN = `${API}/auth/login`;
 async function prepareLogin(page, language) {
     await page.goto('/login');
 
-    await page.locator('.wd-language-switcher select')
-        .selectOption(language);
+    await chooseOption(page.locator('.wd-language-switcher button'), language);
 
     await expect(page.locator('html'))
         .toHaveAttribute('lang', language);

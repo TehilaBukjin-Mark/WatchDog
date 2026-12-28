@@ -2,7 +2,13 @@ import React, { useContext, useState } from 'react';
 import { Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '../../context/AuthContext.jsx';
+import DropdownSelect from './DropdownSelect.jsx';
 import Toast from './Toast.jsx';
+
+const LANGUAGES = [
+    { value: 'en', label: 'English', lang: 'en' },
+    { value: 'he', label: 'עברית', lang: 'he' },
+];
 
 export default function LanguageSwitcher() {
     const { t, i18n } = useTranslation();
@@ -12,8 +18,7 @@ export default function LanguageSwitcher() {
     const language = i18n.resolvedLanguage === 'he' ? 'he' : 'en';
     const busy = Boolean(auth?.isInitializing || auth?.isSavingLanguage);
 
-    const handleChange = async (event) => {
-        const next = event.target.value;
+    const handleChange = async (next) => {
         setSaveFailed(false);
         try {
             if (auth?.changePreferredLanguage) {
@@ -28,20 +33,16 @@ export default function LanguageSwitcher() {
 
     return (
         <>
-            <div className="wd-language-switcher">
-                <Globe size={17} aria-hidden="true" />
-
-                <select
-                    aria-label={t('language.label')}
-                    value={language}
-                    disabled={busy}
-                    aria-busy={Boolean(auth?.isSavingLanguage)}
-                    onChange={handleChange}
-                >
-                    <option value="en" lang="en">English</option>
-                    <option value="he" lang="he">עברית</option>
-                </select>
-            </div>
+            <DropdownSelect
+                className="wd-language-switcher"
+                label={t('language.label')}
+                value={language}
+                options={LANGUAGES}
+                icon={Globe}
+                disabled={busy}
+                busy={Boolean(auth?.isSavingLanguage)}
+                onChange={handleChange}
+            />
             {saveFailed && (
                 <Toast
                     message={t('language.saveFailed')}

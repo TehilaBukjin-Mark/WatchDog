@@ -100,7 +100,7 @@
     height: 11px;
     border: 1px solid var(--wd-ui-disabled);
     border-radius: 4px;
-    background: var(--wd-products-card);
+    background: var(--wd-read-background);
 }
 
 .wd-notification-read-filter .wd-notification-read-filter--unread::before {
@@ -172,8 +172,7 @@
 }
 
 /*
- * Notification cards: the actions sit under the text, and move beside it
- * when the card is wide enough.
+ * Notification cards: the actions sit in a row at the bottom.
  */
 
 .wd-notifications-page .wd-notification-card {
@@ -272,9 +271,22 @@
     background: var(--wd-products-green);
 }
 
+/* Read cards fade into the page; the text stays readable */
+
+.wd-notifications-page .wd-notification-card--read {
+    border-color: var(--wd-read-border);
+    background: var(--wd-read-background);
+    box-shadow: none;
+}
+
+.wd-notifications-page .wd-notification-card--read .wd-notification-title h3 {
+    color: var(--wd-products-muted);
+    font-weight: var(--wd-weight-semibold);
+}
+
 .wd-notification-card--read .wd-notification-icon {
-    background: var(--wd-highlight-background);
-    color: var(--wd-products-forest);
+    background: var(--wd-ui-glass);
+    color: var(--wd-products-muted);
 }
 
 /* Card actions */
@@ -340,86 +352,6 @@
 @container (max-width: 320px) {
     .wd-notification-actions {
         grid-column: 1 / -1;
-    }
-}
-
-/* The title takes the whole row, and the actions sit beside the message */
-@container (min-width: 420px) {
-    .wd-notifications-page .wd-notification-card {
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 2px 14px;
-        padding: var(--wd-space-md);
-    }
-
-    .wd-notification-icon {
-        grid-row: span 2;
-    }
-
-    .wd-notification-info {
-        display: contents;
-    }
-
-    .wd-notification-title {
-        grid-column: 2 / -1;
-    }
-
-    .wd-notification-message {
-        align-self: start;
-        margin: 0;
-    }
-
-    .wd-notification-actions {
-        grid-column: 3;
-        gap: 0;
-    }
-
-    .wd-notifications-page .wd-notification-view {
-        height: 32px;
-        margin-inline-end: var(--wd-space-xs);
-        padding: 0 12px;
-        gap: 6px;
-        font-size: var(--wd-font-sm);
-    }
-
-    .wd-notification-actions .wd-icon-button {
-        width: 28px;
-        height: 32px;
-    }
-
-    .wd-notification-actions .wd-notification-delete {
-        margin-inline-end: -6px;
-    }
-}
-
-/* Two cards side by side: save room for the message */
-@container (min-width: 420px) and (max-width: 539px) {
-    .wd-notifications-page .wd-notification-card {
-        column-gap: 10px;
-    }
-
-    .wd-notification-icon {
-        width: 36px;
-        height: 36px;
-    }
-
-    .wd-notification-message {
-        font-size: var(--wd-font-body-sm);
-    }
-
-    .wd-notification-actions {
-        display: grid;
-        grid-template-columns: auto auto;
-    }
-
-    .wd-notifications-page .wd-notification-view {
-        grid-row: span 2;
-        margin-inline-end: 0;
-        padding: 0 10px;
-    }
-
-    .wd-notification-actions .wd-icon-button {
-        height: 28px;
     }
 }
 

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { chooseOption } from './helpers/dropdown.js';
 import { randomUUID } from 'node:crypto';
 
 const PASSWORD = 'WatchDogTest123!';
@@ -137,9 +138,9 @@ test.describe('Google Authentication UI', () => {
         await installGoogle(page, payload);
         await page.goto('/register');
 
-        let language = page.locator('.wd-language-switcher select');
+        let language = page.locator('.wd-language-switcher button');
         const hebrewButton = page.getByRole('button', { name: 'המשך עם Google', exact: true });
-        await language.selectOption('he');
+        await chooseOption(language, 'he');
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         await expect(hebrewButton).toBeVisible();
         await expect(page.getByText('או המשך באמצעות דוא״ל', { exact: true })).toBeVisible();
@@ -163,9 +164,9 @@ test.describe('Google Authentication UI', () => {
         page = await page.context().newPage();
         await installGoogle(page, payload);
         await page.goto('/login');
-        language = page.locator('.wd-language-switcher select');
+        language = page.locator('.wd-language-switcher button');
         // The signed-out UI can change without overwriting the account preference.
-        await language.selectOption('en');
+        await chooseOption(language, 'en');
         await expect(googleButton(page)).toBeVisible();
         const nextResponse = page.waitForResponse(isGoogleResponse);
         await googleButton(page).click();
@@ -181,18 +182,18 @@ test.describe('Google Authentication UI', () => {
             new URL(response.url()).pathname.endsWith('/users/me') &&
             response.request().method() === 'PATCH'
         );
-        await language.selectOption('en');
+        await chooseOption(language, 'en');
         expect((await updated).ok()).toBeTruthy();
         await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
         await page.reload();
         await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-        await expect(language).toHaveValue('en');
+        await expect(language).toHaveAttribute('value', 'en');
     });
 
     test('Google credential failures are visible in Hebrew', async ({ page }) => {
         await installGoogle(page, identity(), { invalid: true });
         await page.goto('/login');
-        await page.locator('.wd-language-switcher select').selectOption('he');
+        await chooseOption(page.locator('.wd-language-switcher button'), 'he');
         await page.getByRole('button', { name: 'המשך עם Google', exact: true }).click();
         await expect(page.getByText('ההתחברות באמצעות Google נכשלה. יש לנסות שוב.')).toBeVisible();
         await expect(page).toHaveURL(/\/login$/);

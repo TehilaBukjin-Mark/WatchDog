@@ -46,7 +46,7 @@ describe('SubscriptionFormModal', () => {
 
         assert.match(html, /role="dialog"[^>]*aria-label="Add New Subscription"/);
         assert.match(html, /aria-label="Create Subscription"/);
-        assert.match(html, /<select[^>]*id="sub-currency"[^>]*aria-label="Currency"/);
+        assert.match(html, /<button[^>]*id="sub-currency"[^>]*aria-label="Currency"/);
 
         for (const id of [
             'sub-name',

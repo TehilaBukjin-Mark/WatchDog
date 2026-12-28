@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@800&family=Libre+Franklin:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@800&family=Google+Sans:wght@400..700&family=Libre+Franklin:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400..800&display=swap');
 
 :root {
     --color-background: #f3efe6;
@@ -20,7 +20,7 @@
 
 body {
     margin: 0;
-    font-family: 'Libre Franklin', sans-serif;
+    font-family: var(--wd-base-font);
     font-weight: 400;
     letter-spacing: 0;
     background-color: var(--color-background);
@@ -42,7 +42,7 @@ textarea {
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     font-size: var(--wd-font-md);
-    font-family: 'Libre Franklin', sans-serif;
+    font-family: var(--wd-base-font);
     font-weight: var(--wd-weight-medium);
     letter-spacing: 0;
     cursor: pointer;
@@ -157,7 +157,7 @@ textarea {
 }
 
 .navigation a {
-    font-family: 'Libre Franklin', sans-serif;
+    font-family: var(--wd-base-font);
     font-size: 16px;
     font-weight: var(--wd-weight-semibold);
     letter-spacing: 0;
@@ -425,7 +425,7 @@ textarea {
     border: none;
     background: transparent;
     cursor: pointer;
-    font-family: 'Libre Franklin', sans-serif;
+    font-family: var(--wd-base-font);
     font-size: var(--wd-font-body);
     font-weight: var(--wd-weight-semibold);
     letter-spacing: 0.2px;
@@ -717,30 +717,13 @@ textarea {
 /* Internationalization - language selector */
 
 .wd-language-switcher {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 10px;
-    border: 1px solid var(--wd-ui-border);
-    border-radius: var(--wd-radius-pill);
-    background: var(--wd-ui-surface);
-    color: var(--wd-brand-forest);
     flex-shrink: 0;
 }
 
-.wd-language-switcher select {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
+.wd-language-switcher .wd-select-trigger {
+    background: var(--wd-ui-surface);
+    color: var(--wd-brand-forest);
     font-size: var(--wd-font-body-sm);
-    font-weight: var(--wd-weight-semibold);
-    cursor: pointer;
-}
-
-.wd-language-switcher select:focus-visible {
-    outline: 2px solid var(--wd-ui-focus);
-    outline-offset: 3px;
 }
 
 .wd-auth-topbar {
@@ -765,9 +748,23 @@ html[dir="rtl"] input[type="email"] {
 }
 html[dir="rtl"] input[type="password"] { direction: ltr; text-align: left; }
 
+/*
+ * Hebrew titles, on every page. !important because each page sets its own
+ * title font, weight and tight letter spacing, which suit English only.
+ */
+html[lang="he"] :is(h1, h2, .breakdown-header h3) {
+    font-family: var(--wd-app-font-family) !important;
+    letter-spacing: -0.01em !important;
+}
+
+/* The dialog title mixes two weights on purpose */
+html[lang="he"] :is(h1, h2, .breakdown-header h3):not(.form-dialog-title) {
+    font-weight: var(--wd-weight-semibold) !important;
+}
+
 /* Shared dialog typography */
 :root {
-    --wd-dialog-font: 'Plus Jakarta Sans', var(--wd-ui-font, sans-serif);
+    --wd-dialog-font: var(--wd-app-font-family);
     --wd-dialog-title-size: 24px;
     --wd-dialog-label-size: 11px;
     --wd-dialog-input-size: 15px;
