@@ -43,6 +43,7 @@
     "saveFailed": "לא ניתן היה לשמור את העדפת השפה. יש לנסות שוב."
   },
   "dashboard": {
+    "subscriptionPrice": "מחיר",
     "whereMonthGoes": "ההוצאות בחודש {{month}}",
     "yourShareOf": "החלק שלך מתוך {{amount}}",
     "sharedWith": "משותף עם {{count}} משתתפים נוספים",

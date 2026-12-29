@@ -43,6 +43,7 @@
     "saveFailed": "Could not save your language preference. Please try again."
   },
   "dashboard": {
+    "subscriptionPrice": "Price",
     "whereMonthGoes": "Where {{month}} goes",
     "yourShareOf": "Your share of {{amount}}",
     "sharedWith": "Shared with {{count}} other(s)",
