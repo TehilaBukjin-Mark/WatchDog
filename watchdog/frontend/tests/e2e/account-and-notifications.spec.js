@@ -475,7 +475,7 @@ test.describe('Profile and account', () => {
         await page.getByRole('button', { name: 'Change password' }).click();
         const dialog = page.getByRole('dialog', { name: 'Change password' });
         await assertResponsiveActions(page,
-            dialog.locator('.password-dialog-actions'),
+            dialog.locator('.form-dialog-actions'),
             { dialog, minButtons: 2 }
         );
 
@@ -939,7 +939,7 @@ test.describe('Avatar personalization', () => {
             expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
             expect(bounds.y + bounds.height).toBeLessThanOrEqual(845);
 
-            const actions = picker(page).locator('.wd-form-actions');
+            const actions = picker(page).locator('.form-dialog-actions');
 
             await expect(actions).toHaveCSS(
                 'justify-content',

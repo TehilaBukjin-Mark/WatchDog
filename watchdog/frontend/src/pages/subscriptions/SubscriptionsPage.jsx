@@ -8,6 +8,7 @@ import Loading from '../../components/common/Loading.jsx';
 import Error from '../../components/common/Error.jsx';
 import Toast from '../../components/common/Toast.jsx';
 import Modal from '../../components/common/Modal.jsx';
+import FormDialogHeading from '../../components/common/FormDialogHeading.jsx';
 import SubscriptionTable from '../../components/subscriptions/SubscriptionTable.jsx';
 import ConfirmationModal from '../../components/common/ConfirmationModal.jsx';
 import SubscriptionDetailsModal from '../../components/subscriptions/SubscriptionDetailsModal.jsx';
@@ -555,7 +556,10 @@ export default function SubscriptionsPage() {
                     <Modal
                         isOpen
                         onClose={requestClose}
+                        className="form-dialog"
+                        size="lg"
                         title={t("subscriptionActions.detailsTitle", { defaultValue: "Subscription Details" })}
+                        header={<FormDialogHeading title={t("subscriptionActions.detailsTitle", { defaultValue: "Subscription Details" })} showDog={false} />}
                     >
                         {detailsError ? (
                             <Error

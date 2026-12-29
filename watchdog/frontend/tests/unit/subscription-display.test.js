@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
     getNextChargeDate,
     getNextChargeAmount,
+    getSubscriptionDisplayPrice,
     filterAndSortSubscriptions
 } from '../../src/utils/subscriptions.utils.js';
 
@@ -167,6 +168,88 @@ describe('Subscription display regression (Issue 5.4)', () => {
                 search: '2027-12-21'
             }),
             [yearly]
+        );
+    });
+});
+
+describe('Subscription price display', () => {
+    const plan = {
+        status: 'Active',
+        price: 120,
+        totalActivePrice: 120,
+        currency: 'ILS',
+        personalShare: 40
+    };
+
+    it('keeps the original currency and full yearly price', () => {
+        assert.deepEqual(
+            getSubscriptionDisplayPrice({
+                ...plan,
+                currency: 'USD',
+                frequency: 'yearly',
+                installmentsCount: 12
+            }),
+            { amount: 120, currency: 'USD' }
+        );
+    });
+
+    it('uses the full price for the owner and personal share for a member', () => {
+        assert.deepEqual(
+            getSubscriptionDisplayPrice({
+                ...plan, isShared: true, isOwner: true
+            }),
+            { amount: 120, currency: 'ILS' }
+        );
+
+        assert.deepEqual(
+            getSubscriptionDisplayPrice({
+                ...plan, isShared: true, isOwner: false
+            }),
+            { amount: 40, currency: 'ILS' }
+        );
+    });
+
+    it('shows zero during a free trial', () => {
+        assert.deepEqual(
+            getSubscriptionDisplayPrice({ ...plan, status: 'Trial' }),
+            { amount: 0, currency: 'ILS' }
+        );
+    });
+
+    it('uses the active introductory price and currency', () => {
+        assert.deepEqual(
+            getSubscriptionDisplayPrice({
+                ...plan,
+                status: 'Introductory',
+                totalActivePrice: 15,
+                offer: { currency: 'USD', price: 15 }
+            }),
+            { amount: 15, currency: 'USD' }
+        );
+    });
+
+    it('does not display a charge for canceled subscriptions', () => {
+        assert.equal(
+            getSubscriptionDisplayPrice({ ...plan, status: 'Canceled' }),
+            null
+        );
+    });
+
+    it('falls back to the base price when the active price is missing', () => {
+        assert.deepEqual(
+            getSubscriptionDisplayPrice({
+                ...plan, totalActivePrice: undefined
+            }),
+            { amount: 120, currency: 'ILS' }
+        );
+    });
+
+    it('preserves a valid zero active price', () => {
+        assert.deepEqual(
+            getSubscriptionDisplayPrice({
+                ...plan, totalActivePrice: 0
+            }),
+            { amount: 0, currency: 'ILS' }
         );
     });
 });

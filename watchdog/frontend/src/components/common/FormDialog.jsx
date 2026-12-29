@@ -7,11 +7,11 @@ import '../../styles/form-dialog.css';
 
 // Shared building blocks for the add / edit dialogs.
 
-export function FormDialogTitle({ action, subject }) {
+export function FormDialogTitle({ action, subject, as: Heading = 'h2', id }) {
     return (
-        <h2 className="form-dialog-title">
-            {action} <strong>{subject}</strong>
-        </h2>
+        <Heading id={id} className="form-dialog-title">
+            {action}{action && subject ? ' ' : null}<strong>{subject}</strong>
+        </Heading>
     );
 }
 

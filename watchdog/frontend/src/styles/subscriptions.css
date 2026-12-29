@@ -400,16 +400,6 @@
     max-width: 440px;
 }
 
-/* Modal Form Layout */
-
-.sub-form-actions {
-    display: flex;
-    justify-content: var(--wd-dialog-action-align);
-    gap: var(--wd-dialog-action-gap);
-    margin-top: 20px;
-    flex-wrap: wrap;
-}
-
 /* Sticky Summary Bar */
 
 .sticky-summary-bar {
@@ -752,13 +742,6 @@
     border-color: var(--ui-border);
 }
 
-.sub-form-actions {
-    margin-top: 12px;
-    gap: var(--wd-dialog-action-gap);
-    flex-wrap: wrap;
-    justify-content: var(--wd-dialog-action-align);
-}
-
 @media (max-width: 480px) {
     .sub-details-price {
         padding: 12px;
@@ -767,13 +750,6 @@
 
 /* End Compact Subscription Modals */
 
-/* Compact Subscription Notes */
-
-.modal .sub-form-actions {
-    margin-top: 8px;
-}
-
-/* End Compact Subscription Notes */
 /* Personal Subscription Details */
 
 .sub-details-summary--personal {

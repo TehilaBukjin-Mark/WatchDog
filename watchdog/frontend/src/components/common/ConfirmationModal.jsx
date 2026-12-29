@@ -2,8 +2,7 @@ import { useTranslation } from 'react-i18next';
 import React from 'react';
 import Modal from './Modal.jsx';
 import Button from './Button.jsx';
-import DogFace from './DogFace.jsx';
-import { FormDialogTitle } from './FormDialog.jsx';
+import FormDialogHeading from './FormDialogHeading.jsx';
 import '../../styles/confirm-dialog.css';
 
 export default function ConfirmationModal({
@@ -25,20 +24,19 @@ export default function ConfirmationModal({
         }
     };
 
-    const [firstWord, ...otherWords] = (title ?? '').split(' ');
-
     return (
         <Modal
             size="sm"
             className="form-dialog confirm-dialog"
             header={(
-                <div className="confirm-dialog-heading">
-                    <DogFace tone={confirmVariant === 'danger' ? 'danger' : 'success'} />
-                    <FormDialogTitle action={firstWord} subject={otherWords.join(' ')} />
-                </div>
+                <FormDialogHeading
+                    title={title}
+                    tone={confirmVariant === 'danger' ? 'danger' : 'success'}
+                />
             )}
             isOpen={isOpen}
             onClose={handleClose}
+            closeDisabled={isPending}
             title={title}
         >
             <div className="confirm-dialog-text">{children}</div>

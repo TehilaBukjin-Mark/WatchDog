@@ -10,7 +10,9 @@ import CardHeading from '../../components/common/CardHeading.jsx';
 import PageHeader from '../../components/common/PageHeader.jsx';
 import { Input } from '../../components/common/FormControls.jsx';
 import Toggle from '../../components/common/Toggle.jsx';
-import Modal from '../../components/common/Modal.jsx';
+import AccountActionModal from '../../components/auth/AccountActionModal.jsx';
+import { Field } from '../../components/common/FormDialog.jsx';
+import DialogPasswordField from '../../components/common/DialogPasswordField.jsx';
 import Error from '../../components/common/Error.jsx';
 import ChangePasswordModal from '../../components/profile/ChangePasswordModal.jsx';
 import useAuth from '../../hooks/useAuth.js';
@@ -564,76 +566,37 @@ export default function ProfilePage() {
 
             {/* Email modal */}
 
-            <Modal
+            <AccountActionModal
                 isOpen={!isGoogleAccount && isEmailOpen}
                 onClose={closeEmailModal}
+                onSubmit={handleEmailChangeSubmit}
                 title={t("profile.changeEmail", { defaultValue: "Change email address" })}
+                description={t("profile.emailVerifyHint", { defaultValue: "Your new email address must be verified." })}
+                error={emailError}
+                isPending={emailLoading}
+                confirmLabel={t("profile.requestEmail", { defaultValue: "Request email change" })}
+                pendingLabel={t("profile.sending", { defaultValue: "Sending..." })}
             >
-
-                <form
-                    className="wd-form"
-                    onSubmit={handleEmailChangeSubmit}
-                    noValidate
-                >
-
-                    <p className="wd-form-hint">
-                        {t("profile.emailVerifyHint", { defaultValue: "Your new email address must be verified." })}
-                    </p>
-
-                    {emailError && (
-                        <Error message={emailError} />
-                    )}
-
-                    <Input
+                <Field id="new-email" label={t("profile.newEmail", { defaultValue: "New email address" })}>
+                    <input
                         id="new-email"
-                        label={t("profile.newEmail", { defaultValue: "New email address" })}
                         type="email"
                         value={newEmail}
-                        onChange={e =>
-                            setNewEmail(e.target.value)
-                        }
+                        onChange={e => setNewEmail(e.target.value)}
                         autoComplete="email"
                         disabled={emailLoading}
                         required
                     />
-
-                    <Input
-                        id="email-change-password"
-                        label={t("profile.currentPassword", { defaultValue: "Current password" })}
-                        type="password"
-                        value={emailChangePassword}
-                        onChange={e =>
-                            setEmailChangePassword(e.target.value)
-                        }
-                        autoComplete="current-password"
-                        disabled={emailLoading}
-                        required
-                    />
-
-                    <div className="wd-form-actions">
-
-                        <Button
-                            variant="outline"
-                            onClick={closeEmailModal}
-                            disabled={emailLoading}
-                        >
-                            {t("profile.cancel", { defaultValue: "Cancel" })}
-                        </Button>
-
-                        <Button
-                            type="submit"
-                            disabled={emailLoading}
-                        >
-                            {emailLoading
-                                ? t("profile.sending", { defaultValue: "Sending..." })
-                                : t("profile.requestEmail", { defaultValue: "Request email change" })}
-                        </Button>
-
-                    </div>
-
-                </form>
-
-            </Modal>
+                </Field>
+                <DialogPasswordField
+                    id="email-change-password"
+                    label={t("profile.currentPassword", { defaultValue: "Current password" })}
+                    value={emailChangePassword}
+                    onChange={setEmailChangePassword}
+                    autoComplete="current-password"
+                    disabled={emailLoading}
+                />
+            </AccountActionModal>
 
         </section>
     );

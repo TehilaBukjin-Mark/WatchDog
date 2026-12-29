@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
+import IconButton from '../common/IconButton.jsx';
 
 export default function SubscriptionActionsMenu({
     name,
@@ -160,17 +161,18 @@ export default function SubscriptionActionsMenu({
 
     return (
         <div className="dashboard-row-actions">
-            <button
+            <IconButton
                 ref={triggerRef}
-                type="button"
                 className="dashboard-row-trigger"
-                aria-label={t("subscriptions.actionsFor", { name })}
+                variant="muted"
+                size="compact"
+                label={t("subscriptions.actionsFor", { name })}
                 aria-expanded={open}
                 disabled={disabled}
                 onClick={() => setOpen(value => !value)}
             >
-                <MoreHorizontal size={19} />
-            </button>
+                <MoreHorizontal />
+            </IconButton>
 
             {open && createPortal(
                 <div

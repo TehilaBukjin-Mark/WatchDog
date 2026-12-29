@@ -529,7 +529,12 @@ test.describe('WatchDog UI regression', () => {
             await clickOutside(page);
             await expect(dialog).toBeVisible();
 
-            await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+            const close = dialog.getByRole('button', {
+                name: 'Close', exact: true
+            });
+
+            await expect(close).toBeDisabled();
+            await close.click({ force: true });
             await expect(dialog).toBeVisible();
 
             release();
@@ -593,7 +598,7 @@ test.describe('WatchDog UI regression', () => {
 
             let dialog = await details(page, 'Shared Plan');
             await assertResponsiveActions(page,
-                dialog.locator('.sub-form-actions').filter({
+                dialog.locator('.form-dialog-actions').filter({
                     has: page.getByRole('button', { name: 'Send Invitation' })
                 }),
                 { dialog }

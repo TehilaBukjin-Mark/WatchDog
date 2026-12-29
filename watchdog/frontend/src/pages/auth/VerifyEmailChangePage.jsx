@@ -1,6 +1,5 @@
 import { localizeMessage } from '../../i18n/messages.js';
-import LanguageSwitcher from '../../components/common/LanguageSwitcher.jsx';
-import ThemeToggle from '../../components/common/ThemeToggle.jsx';
+import AuthRecoveryLayout from '../../components/auth/AuthRecoveryLayout.jsx';
 import { useTranslation } from 'react-i18next';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -60,36 +59,31 @@ export default function VerifyEmailChangePage() {
     }, [token, refreshUser]);
 
     return (
-        <main className="auth-page">
-            <section className="auth-card">
-                <div className="auth-language-row"><ThemeToggle /><LanguageSwitcher /></div>
-                <h1>{t("auth.verification", { defaultValue: "Email Verification" })}</h1>
+        <AuthRecoveryLayout
+            title={t("auth.verification", { defaultValue: "Email Verification" })}
+            tone={status === 'error' ? 'danger' : status === 'success' ? 'success' : 'neutral'}
+            links={isAuthenticated ? (
+                <Link to="/profile">{t("auth.backProfile", { defaultValue: "Back to Profile" })}</Link>
+            ) : (
+                <Link to="/login">{t("auth.goSignIn", { defaultValue: "Go to Sign In" })}</Link>
+            )}
+        >
+            {status === 'loading' && (
+                <Loading message="Verifying your new email address..." />
+            )}
 
-                {status === 'loading' && (
-                    <Loading message="Verifying your new email address..." />
-                )}
+            {status === 'error' && <Error message={message} />}
 
-                {status === 'error' && <Error message={message} />}
-
-                {status === 'success' && (
-                    <div className="status-banner status-banner--success" role="status">
-                        <p>{localizeMessage(message, t)}</p>
-                        {verifiedEmail && (
-                            <p>
-                                {t("auth.emailNow", { defaultValue: "Your email is now" })}{' '}<strong><bdi>{verifiedEmail}</bdi></strong>.
-                            </p>
-                        )}
-                    </div>
-                )}
-
-                <div className="auth-links">
-                    {isAuthenticated ? (
-                        <Link to="/profile">{t("auth.backProfile", { defaultValue: "Back to Profile" })}</Link>
-                    ) : (
-                        <Link to="/login">{t("auth.goSignIn", { defaultValue: "Go to Sign In" })}</Link>
+            {status === 'success' && (
+                <div className="status-banner status-banner--success" role="status">
+                    <p>{localizeMessage(message, t)}</p>
+                    {verifiedEmail && (
+                        <p>
+                            {t("auth.emailNow", { defaultValue: "Your email is now" })}{' '}<strong><bdi>{verifiedEmail}</bdi></strong>.
+                        </p>
                     )}
                 </div>
-            </section>
-        </main>
+            )}
+        </AuthRecoveryLayout>
     );
 }

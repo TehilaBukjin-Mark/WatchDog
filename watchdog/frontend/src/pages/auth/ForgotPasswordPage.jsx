@@ -1,11 +1,10 @@
 import { localizeMessage } from '../../i18n/messages.js';
-import LanguageSwitcher from '../../components/common/LanguageSwitcher.jsx';
-import ThemeToggle from '../../components/common/ThemeToggle.jsx';
+import AuthRecoveryLayout from '../../components/auth/AuthRecoveryLayout.jsx';
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '../../components/common/Button.jsx';
-import { Input } from '../../components/common/FormControls.jsx';
+import { Field } from '../../components/common/FormDialog.jsx';
 import Error from '../../components/common/Error.jsx';
 import Loading from '../../components/common/Loading.jsx';
 import * as authApi from '../../api/auth.api.js';
@@ -45,26 +44,24 @@ export default function ForgotPasswordPage() {
     };
 
     return (
-        <main className="auth-page">
-            <section className="auth-card">
-                <div className="auth-language-row"><ThemeToggle /><LanguageSwitcher /></div>
-                <h1>{t("auth.forgotTitle", { defaultValue: "Forgot Password" })}</h1>
-                <p className="auth-subtitle">
-                    {t("auth.forgotIntro", { defaultValue: "Enter your email address and we will send you a link to reset your password." })}
-                </p>
+        <AuthRecoveryLayout
+            title={t("auth.forgotTitle", { defaultValue: "Forgot Password" })}
+            subtitle={t("auth.forgotIntro", { defaultValue: "Enter your email address and we will send you a link to reset your password." })}
+            tone={successMessage ? 'success' : errorMessage ? 'danger' : 'neutral'}
+            links={<Link to="/login">{t("auth.backSignIn", { defaultValue: "Back to Sign In" })}</Link>}
+        >
+            {errorMessage && <Error message={errorMessage} />}
+            {successMessage && (
+                <div className="status-banner status-banner--success" role="status">
+                    {localizeMessage(successMessage, t)}
+                </div>
+            )}
+            {isSubmitting && <Loading message="Sending reset link..." />}
 
-                {errorMessage && <Error message={errorMessage} />}
-                {successMessage && (
-                    <div className="status-banner status-banner--success" role="status">
-                        {localizeMessage(successMessage, t)}
-                    </div>
-                )}
-                {isSubmitting && <Loading message="Sending reset link..." />}
-
-                <form className="auth-form" onSubmit={handleSubmit} noValidate>
-                    <Input
+            <form className="form-dialog-form form-dialog-form--single" onSubmit={handleSubmit} noValidate>
+                <Field id="forgot-email" label={t("auth.email", { defaultValue: "Email" })}>
+                    <input
                         id="forgot-email"
-                        label={t("auth.email", { defaultValue: "Email" })}
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -72,16 +69,14 @@ export default function ForgotPasswordPage() {
                         disabled={isSubmitting}
                         required
                     />
+                </Field>
 
-                    <Button type="submit" disabled={isSubmitting}>
+                <div className="form-dialog-actions">
+                    <Button type="submit" className="form-dialog-submit form-dialog-submit--plain" disabled={isSubmitting}>
                         {isSubmitting ? t("auth.sending", { defaultValue: "Sending..." }) : t("auth.sendReset", { defaultValue: "Send Reset Link" })}
                     </Button>
-                </form>
-
-                <div className="auth-links">
-                    <Link to="/login">{t("auth.backSignIn", { defaultValue: "Back to Sign In" })}</Link>
                 </div>
-            </section>
-        </main>
+            </form>
+        </AuthRecoveryLayout>
     );
 }

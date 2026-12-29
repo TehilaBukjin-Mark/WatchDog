@@ -335,20 +335,6 @@
     margin-inline-end: -8px;
 }
 
-.wd-notification-actions .wd-icon-button {
-    width: 34px;
-    height: 34px;
-}
-
-.wd-notification-actions .wd-icon-button-symbol > svg {
-    width: 17px;
-    height: 17px;
-}
-
-.wd-notification-actions .wd-notification-read-toggle {
-    color: var(--wd-products-muted);
-}
-
 @container (max-width: 320px) {
     .wd-notification-actions {
         grid-column: 1 / -1;

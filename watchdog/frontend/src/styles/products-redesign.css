@@ -220,29 +220,6 @@
     color: var(--wd-on-fill);
 }
 
-.wd-product-delete-button {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    margin: 0 -8px 0 auto;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: var(--wd-products-muted);
-    cursor: pointer;
-    transition: color var(--wd-transition);
-}
-
-.wd-product-delete-button:not(:disabled):hover {
-    color: var(--wd-products-danger);
-}
-
-.wd-product-delete-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
 /* Expiring-soon card: same colour as the other valid ones, only the chip and the days stand out */
 
 .wd-product-card--expiring .wd-product-chip {
@@ -474,28 +451,6 @@ html[dir="rtl"] .wd-products-hero > div { padding-inline-end: 90px; }
     gap: 2px;
 }
 
-.wd-product-icon-actions button {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 32px;
-    padding: 0;
-    margin: 0;
-    border: 0;
-    background: transparent;
-    color: var(--wd-products-muted);
-    cursor: pointer;
-}
-
-.wd-product-edit-button:not(:disabled):hover {
-    color: var(--wd-products-green);
-}
-
-.wd-product-icon-actions button:disabled {
-    opacity: .5;
-    cursor: not-allowed;
-}
-
 .wd-product-photo-gallery {
     margin-block: 16px;
 }
@@ -557,10 +512,6 @@ html[dir="rtl"] .wd-products-hero > div { padding-inline-end: 90px; }
 .wd-product-icon-actions {
     flex-shrink: 0;
     gap: 0;
-}
-
-.wd-product-icon-actions button {
-    width: 26px;
 }
 
 .wd-product-main-photo {
@@ -891,12 +842,6 @@ html[dir="rtl"] .wd-products-hero > div { padding-inline-end: 90px; }
 }
 
 @media (pointer: coarse) {
-    .wd-product-icon-actions button,
-    .product-details .wd-document-actions button {
-        min-width: 44px;
-        min-height: 44px;
-    }
-
     .wd-products-page .wd-product-card-footer .button.wd-product-details-button {
         min-height: 44px;
     }
