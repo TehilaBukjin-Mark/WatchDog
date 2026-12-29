@@ -91,13 +91,13 @@ export default function AuthLayout({
             <div className="wd-auth-grid">
                 <section className="wd-auth-intro">
                     <h2>
-                        {isRegister ? t("auth.meetYour", { defaultValue: "Meet your" }) : t("auth.nothing", { defaultValue: "Nothing" })}
+                        {isRegister ? t("auth.meetYour", { defaultValue: "Meet your" }) : t("auth.nothing", { defaultValue: "We bark" })}
                         <span>
-                            {isRegister ? t("auth.watchdog", { defaultValue: "watchdog." }) : t("auth.slipsPast", { defaultValue: "slips past." })}
+                            {isRegister ? t("auth.watchdog", { defaultValue: "watchdog." }) : t("auth.slipsPast", { defaultValue: "before it bills." })}
                         </span>
                     </h2>
                     <p>
-                        {t("auth.intro", { defaultValue: "Every subscription, trial and warranty, watched in one calm place." })}
+                        {t("auth.intro", { defaultValue: "Track subscriptions, catch ending trials, and keep every receipt and warranty in one place." })}
                     </p>
 
                     <div className="wd-auth-preview" aria-hidden="true">
