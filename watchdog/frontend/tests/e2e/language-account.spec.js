@@ -140,3 +140,202 @@ test('account language persists, notifications reload, and failed changes leave 
     await expect(page).toHaveURL(/\/subscriptions$/);
     await expectLanguage(page, 'he');
 });
+
+test('account currency persists and converts prices', async ({ page }) => {
+    test.setTimeout(60000);
+
+    expect(process.env.WATCHDOG_E2E_RUN_DB || '')
+        .toMatch(/^watchdog_e2e_[0-9a-f]{32}$/);
+
+    const email = `currency-${randomUUID()}@example.com`;
+    const currencySwitcher = page =>
+        page.locator('.wd-currency-switcher button');
+
+    const registration = await page.request.post(`${API}/auth/register`, {
+        data: {
+            name: 'Currency Test',
+            email,
+            password,
+            preferredLanguage: 'en'
+        }
+    });
+
+    expect(registration.ok()).toBeTruthy();
+
+    const { data: { token, user } } = await registration.json();
+
+    expect(user.preferredCurrency).toBe('ILS');
+
+    const headers = { Authorization: `Bearer ${token}` };
+
+    const disabled = await page.request.patch(`${API}/users/me`, {
+        headers,
+        data: { emailNotificationsEnabled: false }
+    });
+
+    expect(disabled.ok()).toBeTruthy();
+
+    for (const [name, price, currency] of [
+        ['Currency ILS Test', 100, 'ILS'],
+        ['Currency USD Test', 10, 'USD']
+    ]) {
+        const created = await page.request.post(`${API}/subscriptions`, {
+            headers,
+            data: {
+                name,
+                category: 'Streaming',
+                price,
+                currency,
+                frequency: 'monthly',
+                originalBillingDate: new Date().toISOString().slice(0, 10)
+            }
+        });
+
+        expect(created.ok()).toBeTruthy();
+    }
+
+    const response = await page.request.get(`${API}/subscriptions`, {
+        headers
+    });
+
+    expect(response.ok()).toBeTruthy();
+
+    const { data: { subscriptions }, meta: { summary } } = await response.json();
+    const rate = summary.exchangeRateUsdToIls;
+
+    expect(rate).toBeGreaterThan(0);
+
+    const login = async () => {
+        await page.goto('/login');
+        await chooseOption(languageSwitcher(page), 'en');
+        await page.locator('#login-email').fill(email);
+        await page.locator('#login-password').fill(password);
+
+        const loginResponse = waitForApi(page, 'POST', '/auth/login');
+
+        await page.locator('.auth-form button[type="submit"]').click();
+
+        expect((await loginResponse).ok()).toBeTruthy();
+        await expect(page).toHaveURL(/\/subscriptions$/);
+        await expectLanguage(page, 'en');
+    };
+
+    const price = name => page.locator('tr')
+        .filter({ hasText: name })
+        .locator('.dashboard-table-price');
+
+    const total = page.locator('.highlight-total');
+
+    const expectILS = async () => {
+        await expect(currencySwitcher(page)).toHaveAttribute('value', 'ILS');
+        await expect(price('Currency ILS Test')).toHaveText('\u20AA100.00');
+        await expect(price('Currency USD Test')).toHaveText(
+            '\u20AA' + (10 * rate).toFixed(2)
+        );
+        await expect(total).toHaveText(
+            '\u20AA' + summary.totalExpectedILS.toFixed(2)
+        );
+    };
+
+    const expectUSD = async () => {
+        await expect(currencySwitcher(page)).toHaveAttribute('value', 'USD');
+        await expect(price('Currency ILS Test')).toHaveText(
+            '$' + (100 / rate).toFixed(2)
+        );
+        await expect(price('Currency USD Test')).toHaveText('$10.00');
+        await expect(total).toHaveText(
+            '$' + (summary.totalExpectedILS / rate).toFixed(2)
+        );
+        await expectLanguage(page, 'en');
+    };
+
+    const expectBreakdown = async currency => {
+        const formatILSAmount = amount =>
+            currency === 'USD'
+                ? '$' + (amount / rate).toFixed(2)
+                : '\u20AA' + amount.toFixed(2);
+
+        await expect(page.locator('.monthly-cost-values strong'))
+            .toHaveText([
+                formatILSAmount(summary.paidThroughTodayILS),
+                formatILSAmount(summary.remainingThisMonthILS)
+            ]);
+
+        await page.getByRole('button', {
+            name: 'Cost breakdown'
+        }).click();
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Cost breakdown'
+        });
+
+        await expect(dialog).toBeVisible();
+
+        for (const sub of subscriptions) {
+            const item = dialog.locator('.monthly-breakdown-row')
+                .filter({ hasText: sub.name });
+
+            await expect(item.locator('.monthly-breakdown-amount'))
+                .toHaveText(
+                    formatILSAmount(sub.monthlyBreakdown.totalExpectedILS)
+                );
+
+            const charge = currency === 'USD'
+                ? '$' + (sub.currency === 'USD'
+                    ? sub.price
+                    : sub.price / rate).toFixed(2)
+                : '\u20AA' + (sub.currency === 'ILS'
+                    ? sub.price
+                    : sub.price * rate).toFixed(2);
+
+            await expect(item.locator('.monthly-breakdown-calculation'))
+                .toContainText(charge);
+        }
+
+        await expect(dialog.locator('.monthly-breakdown-total strong').last())
+            .toHaveText(formatILSAmount(summary.totalExpectedILS));
+
+        await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(dialog).toBeHidden();
+    };
+
+    // Initial account preference.
+    await login();
+    await expectILS();
+    await expectBreakdown('ILS');
+
+    // Convert all displayed amounts.
+    const patchResponse = waitForApi(page, 'PATCH', '/users/me');
+    await chooseOption(currencySwitcher(page), 'USD');
+
+    const patch = await patchResponse;
+
+    expect(patch.ok()).toBeTruthy();
+    expect(patch.request().postDataJSON())
+        .toEqual({ preferredCurrency: 'USD' });
+
+    expect((await patch.json()).data.preferredCurrency).toBe('USD');
+
+    await expectUSD();
+    await expectBreakdown('USD');
+
+    // Reload preserves account currency.
+    await page.reload();
+    await expectUSD();
+
+    // Logout and login preserve account currency.
+    await page.locator('.dashboard-avatar').click();
+    await page.locator('.dashboard-account-menu button').click();
+    await expect(page).toHaveURL(/\/login$/);
+
+    await login();
+    await expectUSD();
+
+    // Switching back restores the original ILS display.
+    const restoreResponse = waitForApi(page, 'PATCH', '/users/me');
+    await chooseOption(currencySwitcher(page), 'ILS');
+    expect((await restoreResponse).ok()).toBeTruthy();
+
+    await expectILS();
+    await expectLanguage(page, 'en');
+});

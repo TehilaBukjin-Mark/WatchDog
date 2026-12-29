@@ -1,3 +1,4 @@
+const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currency.constants');
 const mongoose = require('mongoose');
 const {
   DEFAULT_AVATAR_ID,
@@ -50,6 +51,12 @@ const userSchema = new mongoose.Schema(
       enum: ['en', 'he'],
       required: true,
       default: 'en',
+    },
+    preferredCurrency: {
+      type: String,
+      enum: SUPPORTED_CURRENCIES,
+      required: true,
+      default: DEFAULT_CURRENCY,
     },
     resetPasswordToken: {
       type: String,

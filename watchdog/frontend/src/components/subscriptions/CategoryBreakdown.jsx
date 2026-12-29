@@ -1,10 +1,10 @@
+import useLocalizedFormatters from '../../hooks/useLocalizedFormatters.js';
 import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { PieChart } from 'lucide-react';
 
 import {
     buildCategoryChartData,
-    formatCurrency
 } from '../../utils/subscriptions.utils.js';
 
 const categoryColors = [
@@ -23,6 +23,7 @@ export default function CategoryBreakdown({
     onCategorySelect
 }) {
     const { t, i18n } = useTranslation();
+    const { formatDisplayCurrency } = useLocalizedFormatters();
     const data = buildCategoryChartData(subscriptions);
 
     const total = data.reduce(
@@ -130,7 +131,7 @@ export default function CategoryBreakdown({
                                 </span>
 
                                 <span className="breakdown-price">
-                                    {formatCurrency(
+                                    {formatDisplayCurrency(
                                         segment.amountILS,
                                         'ILS'
                                     )}

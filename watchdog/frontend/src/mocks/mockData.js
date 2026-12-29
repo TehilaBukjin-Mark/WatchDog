@@ -1,4 +1,5 @@
 import { calculateMockMonthlyBreakdown } from './mockMonthlyBreakdown.js';
+import { DEFAULT_CURRENCY } from '../i18n/currencyPreference.js';
 export const MOCK_REFERENCE_DATE = '2026-12-15T00:00:00.000Z';
 export const MOCK_EXCHANGE_RATE = 3.65;
 export const MOCK_CURRENT_USER_ID = '674f1a2b3c4d5e6f7a8b9c01';
@@ -382,6 +383,7 @@ export const mockUserResponse = {
             pendingEmail: null,
             emailNotificationsEnabled: true,
             preferredLanguage: 'en',
+            preferredCurrency: DEFAULT_CURRENCY,
             createdAt: '2026-01-10T08:00:00.000Z',
             updatedAt: '2026-12-01T12:00:00.000Z',
         },

@@ -1,10 +1,10 @@
+import useLocalizedFormatters from '../../hooks/useLocalizedFormatters.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
     TIMELINE_DAYS,
     buildTimeline,
-    formatCurrency,
     formatDaysUntil,
     formatShortDate
 } from '../../utils/subscriptions.utils.js';
@@ -25,6 +25,7 @@ function getStopLabel({ day, date, events }, t, language) {
 export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) {
     const greenCapDog = useAvatarImage();
     const { t, i18n } = useTranslation();
+    const { formatDisplayCurrency } = useLocalizedFormatters();
     const language = i18n.resolvedLanguage;
     const isRTL = language === 'he';
     const stops = useMemo(() => buildTimeline(subscriptions, new Date(), language), [subscriptions, language]);
@@ -175,7 +176,7 @@ export default function ComingUpTimeline({ subscriptions = [], onViewDetails }) 
                         {amount > 0 && (
                             <>
                                 {' '}
-                                <span>{formatCurrency(amount, currency)}</span>
+                                <span>{formatDisplayCurrency(amount, currency)}</span>
                             </>
                         )}
                     </button>

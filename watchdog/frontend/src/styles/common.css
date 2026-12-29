@@ -639,11 +639,13 @@ textarea {
 /* End Small Modal Typography */
 /* Internationalization - language selector */
 
-.wd-language-switcher {
+.wd-language-switcher,
+.wd-currency-switcher {
     flex-shrink: 0;
 }
 
-.wd-language-switcher .wd-select-trigger {
+.wd-language-switcher .wd-select-trigger,
+.wd-currency-switcher .wd-select-trigger {
     background: var(--wd-ui-surface);
     color: var(--wd-brand-forest);
     font-size: var(--wd-font-body-sm);
@@ -678,6 +680,12 @@ textarea {
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+.wd-currency-switcher .wd-select-trigger {
+    min-width: 0;
+    padding-inline: 10px;
+    gap: 6px;
 }
 
 .wd-auth-topbar {

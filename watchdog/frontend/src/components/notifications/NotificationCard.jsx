@@ -1,4 +1,5 @@
 import React from 'react';
+import useLocalizedFormatters from '../../hooks/useLocalizedFormatters.js';
 import { useTranslation } from 'react-i18next';
 import { localizeMessage } from '../../i18n/messages.js';
 import { Mail, MailOpen, Trash2, ArrowRight } from 'lucide-react';
@@ -22,6 +23,7 @@ export default function NotificationCard({
     readToggleDisabled = false,
 }) {
     const { t } = useTranslation();
+    const { formatDisplayCurrency } = useLocalizedFormatters();
     const Icon = meta.icon;
     const isRead = notification.isRead === true;
 
@@ -56,7 +58,10 @@ export default function NotificationCard({
                 </div>
 
                 <p className="wd-notification-message" dir="auto">
-                    {formatNotificationMessage(localizeMessage(notification.message, t))}
+                    {formatNotificationMessage(
+                        localizeMessage(notification.message, t),
+                        formatDisplayCurrency
+                    )}
                 </p>
             </div>
 

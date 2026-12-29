@@ -7,6 +7,14 @@ const password = 'WatchDogTest!2026';
 const apiOrigin = 'http://localhost:5002';
 const browserErrors = new WeakMap();
 
+async function selectDisplayCurrency(page, currency) {
+    const selector = page.locator('.wd-currency-switcher button');
+
+    await chooseOption(selector, currency);
+    await expect(selector).toHaveAttribute('value', currency);
+    await expect(selector).toBeEnabled();
+}
+
 function account(name = 'QA Owner') {
     return {
         name,
@@ -256,6 +264,7 @@ test.describe('WatchDog UI regression', () => {
     });
 
     test('Personal subscription: one price, frequency and no empty participants', async ({ page }) => {
+        await selectDisplayCurrency(page, 'USD');
         await createSubscription(page, 'Personal Weekly', '5');
 
         let dialog = await details(page, 'Personal Weekly');
@@ -287,6 +296,7 @@ test.describe('WatchDog UI regression', () => {
     });
 
     test('Edit subscription and persist changes after refresh', async ({ page }) => {
+        await selectDisplayCurrency(page, 'USD');
         await createSubscription(page, 'Original Plan', '5');
 
         await action(page, 'Original Plan', 'Edit');
@@ -314,6 +324,7 @@ test.describe('WatchDog UI regression', () => {
     });
 
     test('Price validation: missing name, missing price, negative price and zero price', async ({ page }) => {
+        await selectDisplayCurrency(page, 'USD');
         const dialog = await openAdd(page);
         const submit = dialog.getByRole('button', { name: 'Create Subscription' });
 
@@ -626,6 +637,8 @@ test.describe('WatchDog UI regression', () => {
 
             await expect(memberRow).toHaveCount(1);
 
+            await selectDisplayCurrency(memberPage, 'USD');
+
             const memberDialog = await openTestInvitation(memberPage, 'Shared Plan');
 
             await memberDialog.getByRole('button', {
@@ -901,6 +914,8 @@ test.describe('Final shared subscription regression', () => {
         await withTestUser(browser, 'QA Member', async (memberPage, member) => {
             const name = 'Shared Update Plan';
 
+            await selectDisplayCurrency(memberPage, 'USD');
+
             await createSubscription(page, name, '12');
 
             const ownerDialog = await details(page, name);
@@ -982,6 +997,8 @@ test.describe('Final shared subscription regression', () => {
 
         await withTestUser(browser, 'QA Declining Member', async (memberPage, member) => {
             const name = 'Decline Invitation Plan';
+
+            await selectDisplayCurrency(page, 'USD');
 
             await createSubscription(page, name, '12');
 

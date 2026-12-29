@@ -1,3 +1,4 @@
+import useLocalizedFormatters from '../../hooks/useLocalizedFormatters.js';
 import { useTranslation } from 'react-i18next';
 import { CreditCard as EmptySubscriptionIcon, Crown, UserRound, Users } from 'lucide-react';
 import PageEmptyState from '../common/PageEmptyState.jsx';
@@ -5,7 +6,6 @@ import React from 'react';
 import BrandLogo from './BrandLogo.jsx';
 
 import {
-    formatCurrency,
     formatDisplayDate,
     formatShortDate,
     getNextChargeDate,
@@ -69,6 +69,7 @@ export default function SubscriptionTable({
     isMutating
 }) {
     const { t } = useTranslation();
+    const { formatDisplayCurrency } = useLocalizedFormatters();
 
     return (
         <section className={`dashboard-table-card${allSubscriptions.length === 0 ? " dashboard-table-card--empty" : ""}`}>
@@ -231,7 +232,7 @@ export default function SubscriptionTable({
                                     <td className="dashboard-table-price">
                                         {displayPrice === null
                                             ? '--'
-                                            : formatCurrency(
+                                            : formatDisplayCurrency(
                                                 displayPrice.amount,
                                                 displayPrice.currency
                                             )}
@@ -303,7 +304,7 @@ export default function SubscriptionTable({
             <footer className="dashboard-table-footer">
                 <span>{t("dashboard.expectedThisMonth")}</span>
                 <strong>
-                    {formatCurrency(summary?.totalExpectedILS, 'ILS')}
+                    {formatDisplayCurrency(summary?.totalExpectedILS, 'ILS')}
                 </strong>
             </footer>
         </section>

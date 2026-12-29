@@ -72,11 +72,19 @@ export function getProfileUser(response) {
 // Do not merge stale, unrelated profile fields into the current user.
 export async function saveAccountLanguage(language, updateProfile) {
     if (!isSupportedLanguage(language)) throw new Error('Unsupported language');
-    const response = await updateProfile({ preferredLanguage: language });
-    if (getProfileUser(response)?.preferredLanguage !== language) {
-        throw new Error('Server did not confirm the preferred language');
+    return saveAccountPreference(
+        'preferredLanguage', language, updateProfile, 'language'
+    );
+}
+
+export async function saveAccountPreference(field, value, updateProfile, label) {
+    const response = await updateProfile({ [field]: value });
+
+    if (getProfileUser(response)?.[field] !== value) {
+        throw new Error('Server did not confirm the preferred ' + label);
     }
-    return language;
+
+    return value;
 }
 
 export function preserveAccountLanguage(partialUser) {

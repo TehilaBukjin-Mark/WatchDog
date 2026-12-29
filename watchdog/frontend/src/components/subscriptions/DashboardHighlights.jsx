@@ -1,7 +1,7 @@
 ﻿import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
-import { formatCurrency } from '../../utils/subscriptions.utils.js';
+import useLocalizedFormatters from '../../hooks/useLocalizedFormatters.js';
 import CategoryBreakdown from './CategoryBreakdown.jsx';
 import MonthlyCostBreakdown from './MonthlyCostBreakdown.jsx';
 
@@ -12,6 +12,7 @@ export default function DashboardHighlights({
     onHighlightSubscription
 }) {
     const { t, i18n } = useTranslation();
+    const { formatDisplayCurrency } = useLocalizedFormatters();
     const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
 
     const total = summary?.totalExpectedILS ?? 0;
@@ -23,7 +24,7 @@ export default function DashboardHighlights({
         ? Math.min(100, Math.max(0, paid / total * 100))
         : 0;
 
-    const formattedTotal = formatCurrency(total, 'ILS');
+    const formattedTotal = formatDisplayCurrency(total, 'ILS');
     const [, whole, cents, suffix] =
         formattedTotal.match(/^(.*)\.(\d{2})(.*)$/u) || [];
 
@@ -94,13 +95,13 @@ export default function DashboardHighlights({
                             <div>
                                 <p>{t('monthlyCost.throughToday')}</p>
                                 <strong dir="ltr">
-                                    {formatCurrency(paid, 'ILS')}
+                                    {formatDisplayCurrency(paid, 'ILS')}
                                 </strong>
                             </div>
                             <div>
                                 <p>{t('monthlyCost.remaining')}</p>
                                 <strong dir="ltr">
-                                    {formatCurrency(remaining, 'ILS')}
+                                    {formatDisplayCurrency(remaining, 'ILS')}
                                 </strong>
                             </div>
                         </div>

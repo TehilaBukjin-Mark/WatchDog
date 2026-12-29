@@ -1,3 +1,8 @@
+import {
+    isSupportedCurrency,
+    normalizeCurrency,
+    saveAccountCurrency
+} from '../i18n/currencyPreference.js';
 import React, { createContext, useCallback, useEffect, useRef, useState, useContext } from 'react';
 import { TOKEN_STORAGE_KEY, AUTH_SESSION_EXPIRED_EVENT } from '../constants/auth.constants.js';
 import * as authApi from '../api/auth.api.js';
@@ -14,6 +19,7 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [isInitializing, setIsInitializing] = useState(true);
     const [isSavingLanguage, setIsSavingLanguage] = useState(false);
+    const [isSavingCurrency, setIsSavingCurrency] = useState(false);
     const languageGuardRef = useRef(null);
     if (languageGuardRef.current === null) {
         languageGuardRef.current = createLanguageSyncGuard();
@@ -23,6 +29,7 @@ export function AuthProvider({ children }) {
     const clearSessionState = useCallback(() => {
         languageGuard.resetSession();
         setIsSavingLanguage(false);
+        setIsSavingCurrency(false);
         setUser(null);
     }, [languageGuard]);
 
@@ -68,7 +75,11 @@ export function AuthProvider({ children }) {
             if (!isCurrentSession()) return null;
 
             if (languageGuard.canHydrate(snapshot)) {
-                const nextUser = { ...fetchedUser, preferredLanguage };
+                const nextUser = {
+                    ...fetchedUser,
+                    preferredLanguage,
+                    preferredCurrency: normalizeCurrency(fetchedUser.preferredCurrency)
+                };
                 setUser(nextUser);
                 return nextUser;
             }
@@ -76,7 +87,8 @@ export function AuthProvider({ children }) {
             // A language save started or completed while GET /me was in flight.
             setUser((prev) => prev ? {
                 ...fetchedUser,
-                preferredLanguage: prev.preferredLanguage
+                preferredLanguage: prev.preferredLanguage,
+                preferredCurrency: prev.preferredCurrency
             } : prev);
             return fetchedUser;
         } catch (err) {
@@ -109,6 +121,7 @@ export function AuthProvider({ children }) {
 
         languageGuard.resetSession();
         setIsSavingLanguage(false);
+        setIsSavingCurrency(false);
         const snapshot = languageGuard.snapshot();
 
         if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
@@ -117,7 +130,11 @@ export function AuthProvider({ children }) {
             await i18n.changeLanguage(preferredLanguage);
             if (languageGuard.sameSession(snapshot) &&
                 localStorage.getItem(TOKEN_STORAGE_KEY) === token) {
-                setUser({ ...account, preferredLanguage });
+                setUser({
+                    ...account,
+                    preferredLanguage,
+                    preferredCurrency: normalizeCurrency(account.preferredCurrency)
+                });
             }
         } else {
             setUser(null);
@@ -149,41 +166,78 @@ export function AuthProvider({ children }) {
         return installSession(response);
     }, [installSession]);
 
-    const changePreferredLanguage = useCallback(async (language) => {
-        if (!isSupportedLanguage(language)) throw new Error('Unsupported language');
-
+    const changeAccountPreference = useCallback(async ({
+        field, value, save, setSaving, apply
+    }) => {
         const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-        if (!user || !token) {
-            await i18n.changeLanguage(language);
-            return;
-        }
+        if (!user || !token) return;
+
         const operation = languageGuard.beginSave();
         if (!operation) return;
 
-        setIsSavingLanguage(true);
-        const isCurrent = () => languageGuard.isCurrentSave(operation) &&
+        setSaving(true);
+
+        const isCurrent = () =>
+            languageGuard.isCurrentSave(operation) &&
             localStorage.getItem(TOKEN_STORAGE_KEY) === token;
 
         try {
-            // Pessimistic update: leave the UI in its previous language on failure.
-            await saveAccountLanguage(language, userApi.updateProfile);
+            await save(value, userApi.updateProfile);
             if (!isCurrent()) return;
 
-            await i18n.changeLanguage(language);
+            if (apply) await apply(value);
+
             if (isCurrent()) {
-                setUser((prev) => prev ? { ...prev, preferredLanguage: language } : prev);
+                setUser(prev => prev
+                    ? { ...prev, [field]: value }
+                    : prev);
             }
         } catch (err) {
             if (isCurrent()) throw err;
         } finally {
-            if (languageGuard.finishSave(operation)) setIsSavingLanguage(false);
+            if (languageGuard.finishSave(operation)) setSaving(false);
         }
     }, [user, languageGuard]);
+
+    const changePreferredLanguage = useCallback(async language => {
+        if (!isSupportedLanguage(language)) {
+            throw new Error('Unsupported language');
+        }
+
+        if (!user || !localStorage.getItem(TOKEN_STORAGE_KEY)) {
+            await i18n.changeLanguage(language);
+            return;
+        }
+
+        return changeAccountPreference({
+            field: 'preferredLanguage',
+            value: language,
+            save: saveAccountLanguage,
+            setSaving: setIsSavingLanguage,
+            apply: value => i18n.changeLanguage(value)
+        });
+    }, [user, changeAccountPreference]);
+
+    const changePreferredCurrency = useCallback(async currency => {
+        if (!isSupportedCurrency(currency)) {
+            throw new Error('Unsupported currency');
+        }
+
+        return changeAccountPreference({
+            field: 'preferredCurrency',
+            value: currency,
+            save: saveAccountCurrency,
+            setSaving: setIsSavingCurrency
+        });
+    }, [changeAccountPreference]);
 
     // Other profile operations may return stale preferredLanguage values.
     // Only hydration and the dedicated language update own this field.
     const updateUserState = useCallback((partialUser) => {
-        const otherFields = preserveAccountLanguage(partialUser);
+        const {
+            preferredCurrency: _ignoredCurrency,
+            ...otherFields
+        } = preserveAccountLanguage(partialUser);
         setUser((prev) => (prev ? { ...prev, ...otherFields } : prev));
     }, []);
 
@@ -192,13 +246,15 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user),
         isInitializing,
         isSavingLanguage,
+        isSavingCurrency,
         login,
         googleLogin,
         register,
         logout,
         refreshUser,
         updateUserState,
-        changePreferredLanguage
+        changePreferredLanguage,
+        changePreferredCurrency
     };
 
     return (

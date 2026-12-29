@@ -1143,7 +1143,11 @@ button.highlight-title:hover {
     }
 
     .dashboard-header-actions {
-        flex: 1;
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
     }
 
     .dashboard-global-search {

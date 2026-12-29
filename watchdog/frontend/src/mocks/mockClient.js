@@ -1,4 +1,5 @@
 import { calculateMockMonthlyBreakdown } from './mockMonthlyBreakdown.js';
+import { DEFAULT_CURRENCY, isSupportedCurrency, normalizeCurrency } from '../i18n/currencyPreference.js';
 import {
     DEFAULT_AVATAR_ID,
     isValidAvatarId,
@@ -68,7 +69,13 @@ function getEffectiveMockUser() {
             const baseUser = parsed.email === MOCK_NOTIFICATION_TESTER_EMAIL
                 ? mockNotificationTesterUser
                 : mockUserResponse.data.user;
-            return withMockAvatar({ ...clone(baseUser), ...parsed });
+            return withMockAvatar({
+                ...clone(baseUser),
+                ...parsed,
+                preferredCurrency: normalizeCurrency(
+                    parsed.preferredCurrency ?? baseUser.preferredCurrency
+                ),
+            });
         }
     } catch {
         // ignore storage errors
@@ -1737,6 +1744,7 @@ const mockClient = {
                 name: body.name || 'New user',
                 email: body.email || 'user@example.com',
                 preferredLanguage: body.preferredLanguage ?? 'en',
+                preferredCurrency: DEFAULT_CURRENCY,
                 pendingEmail: null,
             };
             saveMockUser(user);
@@ -1780,6 +1788,17 @@ const mockClient = {
 
         if (method === 'PATCH' && url === '/users/me') {
             requireAuth();
+
+            if (
+                body.preferredCurrency !== undefined &&
+                !isSupportedCurrency(body.preferredCurrency)
+            ) {
+                throw createApiError(
+                    400,
+                    'VALIDATION_ERROR',
+                    'Preferred currency must be ILS or USD'
+                );
+            }
             if (body.preferredLanguage !== undefined && !['en', 'he'].includes(body.preferredLanguage)) {
                 throw createApiError(400, 'VALIDATION_ERROR', 'Preferred language must be en or he');
             }
@@ -1805,6 +1824,9 @@ const mockClient = {
                 ...(body.name !== undefined ? { name: body.name.trim() } : {}),
                 ...(body.preferredLanguage !== undefined
                     ? { preferredLanguage: body.preferredLanguage }
+                    : {}),
+                ...(body.preferredCurrency !== undefined
+                    ? { preferredCurrency: body.preferredCurrency }
                     : {}),
                 ...(body.emailNotificationsEnabled !== undefined
                     ? { emailNotificationsEnabled: Boolean(body.emailNotificationsEnabled) }

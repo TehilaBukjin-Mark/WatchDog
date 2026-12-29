@@ -1,3 +1,4 @@
+const { normalizeCurrency } = require('../../constants/currency.constants');
 const { DEFAULT_AVATAR_ID } = require('../../constants/avatars.constants.js');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -23,6 +24,7 @@ const sanitizeUser = (user) => ({
   emailNotificationsEnabled: user.emailNotificationsEnabled,
   pendingEmail: user.pendingEmail ?? null,
   preferredLanguage: normalizeLanguage(user.preferredLanguage),
+  preferredCurrency: normalizeCurrency(user.preferredCurrency),
   authProvider: user.googleId ? 'google' : 'local',
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,

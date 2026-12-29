@@ -61,6 +61,8 @@ const hebrew = new Map(Object.entries({
     'The new email address must be different from the current email address': 'כתובת האימייל החדשה חייבת להיות שונה מהכתובת הנוכחית',
     'Email notification preference must be a boolean': 'העדפת קבלת התראות באימייל חייבת להיות ערך בוליאני',
     'Preferred language must be en or he': 'יש לבחור שפה נתמכת: עברית או אנגלית',
+    'Preferred currency must be ILS or USD': 'המטבע חייב להיות ILS או USD',
+    'At least one field must be provided (name, emailNotificationsEnabled, preferredLanguage, preferredCurrency or avatarId)': 'יש לספק לפחות שדה אחד לעדכון הפרופיל',
     'At least one field must be provided (name, emailNotificationsEnabled, preferredLanguage or avatarId)': 'יש לספק לפחות שדה אחד לעדכון הפרופיל',
     'Invalid avatar selection': 'בחירת האווטאר אינה תקינה',
     'Please select a valid avatar': 'יש לבחור אווטאר תקין',
