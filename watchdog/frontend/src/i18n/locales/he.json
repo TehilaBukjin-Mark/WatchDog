@@ -68,6 +68,9 @@
     "Cloud": "שירותי ענן"
   },
   "subscriptions": {
+    "toolbarCategory": "קטגוריה",
+    "toolbarPersonal": "אישי",
+    "toolbarSort": "מיון",
     "sortNextCharge": "מיון: החיוב הבא",
     "count": "{{count}} מנויים",
     "expensesAppearHere": "הוצאות המנויים שלך יופיעו כאן.",

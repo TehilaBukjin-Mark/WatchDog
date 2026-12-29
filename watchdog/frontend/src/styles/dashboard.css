@@ -742,7 +742,6 @@ button.highlight-title:hover {
         padding: 16px;
     }
 
-
 }
 
 /* On phones every row becomes two short lines */
@@ -822,15 +821,6 @@ button.highlight-title:hover {
 
 /* Subscription Filters */
 
-.dashboard-filters {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin: 16px 0 8px;
-}
-
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
     display: inline-flex;
     align-items: center;
@@ -889,133 +879,6 @@ button.highlight-title:hover {
     font-size: 19px;
     font-weight: var(--wd-weight-heavy);
     letter-spacing: -0.6px;
-}
-
-.dashboard-filters {
-    gap: 12px 10px;
-    margin: 18px 0 10px;
-}
-
-.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
-    padding: 9px 12px;
-    background: var(--wd-ui-glass-light);
-    border: 1px solid var(--wd-ui-line);
-    font-size: var(--wd-font-sm);
-}
-
-
-
-/* Secondary filters */
-
-.dashboard-advanced-filters {
-    margin-bottom: 10px;
-}
-
-.dashboard-advanced-filters summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 0;
-    color: var(--wd-products-muted);
-    font-size: 12.5px;
-    font-weight: var(--wd-weight-semibold);
-    list-style: none;
-    cursor: pointer;
-}
-
-.dashboard-advanced-filters summary::-webkit-details-marker {
-    display: none;
-}
-
-.dashboard-advanced-filters summary:hover {
-    color: var(--wd-products-text);
-}
-
-.dashboard-advanced-filters[open] summary svg {
-    transform: rotate(180deg);
-}
-
-.dashboard-advanced-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 0 8px;
-}
-
-/* Subscription Filters */
-
-.dashboard-filters {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin: 16px 0 8px;
-}
-
-.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 9px 15px;
-    border: 1px solid var(--ui-border);
-    border-radius: var(--wd-radius-pill);
-    background: var(--wd-ui-glass);
-    color: var(--wd-brand-ink);
-    font: inherit;
-    font-size: var(--wd-font-sm);
-    font-weight: var(--wd-weight-semibold);
-    white-space: nowrap;
-    cursor: pointer;
-    transition: all 160ms ease;
-}
-
-.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) span {
-    font-size: var(--wd-font-sm);
-    font-weight: 400;
-    opacity: 0.75;
-}
-
-.dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)):not(.active):hover {
-    background: var(--wd-ui-sage-pale);
-    border-color: var(--wd-ui-sage-line);
-}
-
-.dashboard-table-heading {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 0;
-}
-
-@media (max-width: 640px) {
-
-    .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
-        flex-shrink: 0;
-    }
-}
-
-/* Refined table filters */
-
-.dashboard-table-heading {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 0;
-}
-
-.dashboard-table-heading h2 {
-    font-size: 19px;
-    font-weight: var(--wd-weight-heavy);
-    letter-spacing: -0.6px;
-}
-
-.dashboard-filters {
-    gap: 12px 10px;
-    margin: 18px 0 10px;
 }
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)) {
@@ -1029,39 +892,6 @@ button.highlight-title:hover {
     background: var(--wd-brand-deep-fill);
     border-color: var(--wd-brand-deep-fill);
     color: var(--wd-on-fill);
-}
-
-/* Secondary filters */
-
-.dashboard-advanced-filters {
-    margin-bottom: 10px;
-    color: var(--wd-ui-muted);
-    font-size: var(--wd-font-xs);
-}
-
-.dashboard-advanced-filters summary {
-    width: fit-content;
-    cursor: pointer;
-}
-
-.dashboard-advanced-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 12px 0;
-}
-
-.dashboard-advanced-controls input,
-.dashboard-advanced-controls select {
-    min-width: 0;
-    max-width: 100%;
-    padding: 9px 12px;
-    border: 1px solid var(--wd-ui-line);
-    border-radius: var(--wd-radius-input);
-    background: var(--ui-surface);
-    color: var(--wd-brand-ink);
-    font: inherit;
-    font-size: var(--wd-font-sm);
 }
 
 .dashboard-table .dashboard-empty-row {
@@ -1126,8 +956,6 @@ button.highlight-title:hover {
     max-width: 158px;
     overflow: visible;
 }
-
-
 
 /* Chart Legend */
 
@@ -1242,7 +1070,7 @@ button.highlight-title:hover {
     box-sizing: border-box;
     flex: 1 1 190px;
     min-width: 0;
-    max-width: 300px;
+    max-width: 240px;
     height: 36px;
     margin-inline-start: auto;
     padding: 0 13px;
@@ -1412,7 +1240,6 @@ html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:la
     box-shadow: inset 2px 0 0 var(--wd-ui-honey-brown);
 }
 
-
 /* Keep long subscription names inside the row */
 
 .dashboard-table tbody tr[data-subscription-id] > td:first-child {
@@ -1423,4 +1250,58 @@ html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:la
 .dashboard-table tbody tr[data-subscription-id] > td:first-child > * {
     min-width: 0;
     max-width: 100%;
+}
+
+/* Subscription toolbar layout */
+.dashboard-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    margin: 18px 0 10px;
+}
+
+.dashboard-filter-group,
+.dashboard-filter-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+}
+
+.dashboard-filter-tools {
+    flex: 1 1 260px;
+    justify-content: flex-end;
+}
+
+.dashboard-filter-tools .dashboard-global-search {
+    flex: 1;
+    min-width: 100px;
+    max-width: 240px;
+}
+
+.dashboard-filter-group .dashboard-all-filter {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    min-height: 36px;
+    padding-block: 0;
+    padding-inline: 11px;
+    gap: 6px;
+    border-radius: var(--wd-radius-pill);
+    font-size: var(--wd-font-sm);
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .dashboard-filter-group,
+    .dashboard-filter-tools {
+        width: 100%;
+    }
+}
+
+.dashboard-filter-group .wd-select-trigger {
+    padding-inline: 10px;
+    gap: 6px;
 }

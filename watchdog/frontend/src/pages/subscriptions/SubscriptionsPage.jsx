@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
 import Button from '../../components/common/Button.jsx';
 import Loading from '../../components/common/Loading.jsx';
@@ -25,7 +24,6 @@ import usePageData, { toSubscriptionsData } from '../../context/PageDataContext.
 import useNotificationHighlight from '../../hooks/useNotificationHighlight.js';
 import usePagination from '../../hooks/usePagination.js';
 import Pagination from '../../components/common/Pagination.jsx';
-import DropdownSelect from '../../components/common/DropdownSelect.jsx';
 import WatchDogPageHeader from '../../components/common/WatchDogPageHeader.jsx';
 import ComingUpTimeline from '../../components/subscriptions/ComingUpTimeline.jsx';
 import '../../styles/dashboard.css';
@@ -236,19 +234,13 @@ export default function SubscriptionsPage() {
             )
     );
 
-    const hasActiveFilters =
-        searchQuery.trim() !== '' ||
-        statusFilter !== 'ALL' ||
-        categoryFilter !== 'ALL' ||
-        ownershipFilter !== 'ALL';
 
     const resetFilters = () => {
         setSearchQuery('');
         setStatusFilter('ALL');
         setCategoryFilter('ALL');
         setOwnershipFilter('ALL');
-        setSortBy('nextBillingDate');
-        setSortOrder('asc');
+
     };
 
     const currentUserId = user?._id || user?.id;
@@ -468,6 +460,24 @@ export default function SubscriptionsPage() {
                             summary={summary}
                             statusFilter={statusFilter}
                             onStatusChange={setStatusFilter}
+                            categoryFilter={categoryFilter}
+                            categoryOptions={CATEGORY_OPTIONS.map(option => ({
+                                ...option,
+                                label: option.value === 'ALL'
+                                    ? t('subscriptions.allCategories')
+                                    : t(`categories.${option.value}`, { defaultValue: option.label })
+                            }))}
+                            onCategoryChange={setCategoryFilter}
+                            ownershipFilter={ownershipFilter}
+                            ownershipOptions={OWNERSHIP_OPTIONS.map(option => ({
+                                ...option,
+                                label: t('subscriptions.' + ({
+                                    ALL: 'allOwnership',
+                                    PERSONAL: 'personalOnly',
+                                    SHARED: 'sharedOnly'
+                                })[option.value], { defaultValue: option.label })
+                            }))}
+                            onOwnershipChange={setOwnershipFilter}
                             sortBy={sortBy}
                             sortOrder={sortOrder}
                             onSortChange={(field, order) => {
@@ -490,40 +500,7 @@ export default function SubscriptionsPage() {
                             }}
                             highlightedSubscriptionId={highlightedId}
                             isMutating={isMutating}
-                        >
-                            <details className="dashboard-advanced-filters">
-                                <summary>
-                                    {t("subscriptions.moreFilters")}
-                                    <ChevronDown size={14} aria-hidden="true" />
-                                </summary>
-
-                                <div className="dashboard-advanced-controls">
-                                    <DropdownSelect
-                                        label={t("subscriptions.filterCategory")}
-                                        value={categoryFilter}
-                                        options={CATEGORY_OPTIONS.map(option => ({ ...option, label: option.value === "ALL" ? t("subscriptions.allCategories") : t(`categories.${option.value}`, { defaultValue: option.label }) }))}
-                                        onChange={setCategoryFilter}
-                                    />
-
-                                    <DropdownSelect
-                                        label={t("subscriptions.filterOwnership")}
-                                        value={ownershipFilter}
-                                        options={OWNERSHIP_OPTIONS.map(option => ({ ...option, label: t("subscriptions." + ({ ALL: "allOwnership", PERSONAL: "personalOnly", SHARED: "sharedOnly" })[option.value], { defaultValue: option.label }) }))}
-                                        onChange={setOwnershipFilter}
-                                    />
-
-                                    {hasActiveFilters && (
-                                        <button
-                                            type="button"
-                                            className="dashboard-filter-tab"
-                                            onClick={resetFilters}
-                                        >
-                                            {t("subscriptions.reset")}
-                                        </button>
-                                    )}
-                                </div>
-                            </details>
-                        </SubscriptionTable>
+                        />
 
                         <Pagination
                             currentPage={subscriptionPagination.currentPage}

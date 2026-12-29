@@ -4,6 +4,9 @@ import { Check, ChevronDown } from 'lucide-react';
 import '../../styles/dropdown-select.css';
 
 // Space kept free for the navigation at the bottom of the screen
+const useIsomorphicLayoutEffect =
+    typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 const BOTTOM_SPACE = 104;
 const EDGE = 12;
 const GAP = 8;
@@ -16,8 +19,9 @@ const GAP = 8;
 export default function DropdownSelect({
     id: triggerId,
     label,
+    triggerLabel,
     value,
-    options,
+    options = [],
     onChange,
     icon: Icon,
     className = '',
@@ -34,12 +38,13 @@ export default function DropdownSelect({
     const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
 
     const open = () => {
+        if (options.length === 0) return;
         setActiveIndex(selectedIndex);
         setIsOpen(true);
     };
 
     const choose = (option) => {
-        if (option.disabled) return;
+        if (!option || option.disabled) return;
         setIsOpen(false);
         if (option.value !== value) onChange(option.value);
     };
@@ -69,7 +74,7 @@ export default function DropdownSelect({
         });
     }, []);
 
-    useLayoutEffect(() => {
+    useIsomorphicLayoutEffect(() => {
         if (!isOpen) return;
 
         place();
@@ -85,7 +90,7 @@ export default function DropdownSelect({
     }, [isOpen, place]);
 
     // Keeps the marked option in view inside a long menu
-    useLayoutEffect(() => {
+    useIsomorphicLayoutEffect(() => {
         const menu = menuRef.current;
         const option = menu?.children[activeIndex];
         if (!isOpen || !option) return;
@@ -151,7 +156,7 @@ export default function DropdownSelect({
                 type="button"
                 role="combobox"
                 value={value}
-                disabled={disabled}
+                disabled={disabled || options.length === 0}
                 aria-busy={busy || undefined}
                 className="wd-select-trigger"
                 aria-label={label}
@@ -169,7 +174,7 @@ export default function DropdownSelect({
                 onBlur={() => setIsOpen(false)}
             >
                 {Icon && <Icon size={15} aria-hidden="true" />}
-                <span lang={options[selectedIndex].lang}>{options[selectedIndex].label}</span>
+                <span lang={options[selectedIndex]?.lang}>{triggerLabel ?? options[selectedIndex]?.label ?? label}</span>
                 <ChevronDown className="wd-select-arrow" size={14} aria-hidden="true" />
             </button>
 

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { ArrowDownUp, Search, X } from 'lucide-react';
 import DropdownSelect from '../common/DropdownSelect.jsx';
+import Button from '../common/Button.jsx';
 
 const statusOptions = [
     { value: 'ALL', label: 'All' },
@@ -36,40 +37,94 @@ export default function SubscriptionFilters({
     onSearchChange,
     status,
     onStatusChange,
+    category,
+    categoryOptions,
+    onCategoryChange,
+    ownership,
+    ownershipOptions,
+    onOwnershipChange,
+    onResetFilters,
     sortBy,
     sortOrder,
     onSortChange
 }) {
     const { t } = useTranslation();
+
+    const hasFilters =
+        status !== 'ALL' ||
+        category !== 'ALL' ||
+        ownership !== 'ALL' ||
+        searchQuery.trim() !== '';
+
+    const translatedStatuses = statusOptions.map(({ value, label }) => {
+        const name = value === 'Trial'
+            ? t('subscriptions.freeTrial')
+            : value === 'Introductory'
+                ? t('subscriptions.introPrice')
+                : value === 'Canceled'
+                    ? t('subscriptions.cancelledLabel')
+                    : t(`statuses.${value}`, { defaultValue: label });
+
+        const count = value === 'ALL'
+            ? subscriptions.length
+            : subscriptions.filter(sub => sub.status === value).length;
+
+        return {
+            value,
+            label: `${name} ${count}`,
+            triggerLabel: name
+        };
+    });
     return (
         <>
             <div className="dashboard-filters">
-            <div className="dashboard-filter-tabs">
-                {statusOptions.map(({ value, label }) => {
-                    const count = value === 'ALL'
-                        ? subscriptions.length
-                        : subscriptions.filter(
-                            sub => sub.status === value
-                        ).length;
+            <div className="dashboard-filter-group">
+                <Button
+                    variant={hasFilters ? 'secondary' : 'primary'}
+                    className="dashboard-all-filter"
+                    aria-pressed={!hasFilters}
+                    onClick={onResetFilters}
+                >
+                    {t('statuses.ALL', { defaultValue: 'All' })}
+                    <span>{subscriptions.length}</span>
+                </Button>
 
-                    return (
-                        <button
-                            key={value}
-                            type="button"
-                            className={`dashboard-filter-tab ${
-                                status === value ? 'active' : ''
-                            }`}
-                            aria-pressed={status === value}
-                            onClick={() => onStatusChange(value)}
-                        >
-                            {value === "Trial" ? t("subscriptions.freeTrial") : value === "Introductory" ? t("subscriptions.introPrice") : value === "Canceled" ? t("subscriptions.cancelledLabel") : t(`statuses.${value}`, { defaultValue: label })}
-                            <span>{count}</span>
-                        </button>
-                    );
-                })}
+                <DropdownSelect
+                    label={t('subscriptions.status')}
+                    triggerLabel={status === 'ALL'
+                        ? t('subscriptions.status')
+                        : translatedStatuses.find(option => option.value === status)?.triggerLabel}
+                    className={status !== 'ALL' ? 'wd-select--filtered' : ''}
+                    value={status}
+                    options={translatedStatuses}
+                    onChange={onStatusChange}
+                />
+
+                <DropdownSelect
+                    label={t('subscriptions.filterCategory')}
+                    triggerLabel={category === 'ALL'
+                        ? t('subscriptions.toolbarCategory')
+                        : undefined}
+                    className={category !== 'ALL' ? 'wd-select--filtered' : ''}
+                    value={category}
+                    options={categoryOptions}
+                    onChange={onCategoryChange}
+                />
+
+                <DropdownSelect
+                    label={t('subscriptions.filterOwnership')}
+                    triggerLabel={ownership === 'ALL'
+                        ? t('subscriptions.toolbarPersonal')
+                        : undefined}
+                    className={ownership !== 'ALL' ? 'wd-select--filtered' : ''}
+                    value={ownership}
+                    options={ownershipOptions}
+                    onChange={onOwnershipChange}
+                />
             </div>
 
-            <div className="dashboard-global-search">
+            <div className="dashboard-filter-tools">
+<div className="dashboard-global-search">
                 <Search size={16} />
 
                 <input
@@ -93,6 +148,7 @@ export default function SubscriptionFilters({
 
             <DropdownSelect
                 label={t("subscriptions.sortSubscriptions")}
+                triggerLabel={t("subscriptions.toolbarSort")}
                 icon={ArrowDownUp}
                 value={`${sortBy}:${sortOrder}`}
                 options={sortOptions.map(option => ({
@@ -101,6 +157,7 @@ export default function SubscriptionFilters({
                 }))}
                 onChange={value => onSortChange(...value.split(':'))}
             />
+            </div>
             </div>
         </>
     );
