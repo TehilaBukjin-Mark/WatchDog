@@ -70,12 +70,12 @@
 }
 
 .wd-ui .button--primary {
-    background: var(--wd-ui-primary);
-    color: var(--wd-ui-white);
+    background: var(--wd-ui-primary-fill);
+    color: var(--wd-on-fill);
 }
 
 .wd-ui .button--primary:not(:disabled):hover {
-    background: var(--wd-ui-primary-hover);
+    background: var(--wd-ui-primary-hover-fill);
 }
 
 .wd-ui .button--secondary,
@@ -190,12 +190,12 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--wd-ui-white);
+    background: var(--wd-on-fill);
     transition: transform var(--wd-transition);
 }
 
 .wd-toggle input:checked + .wd-toggle-track {
-    background: var(--wd-brand-forest);
+    background: var(--wd-brand-forest-fill);
 }
 
 .wd-toggle input:checked + .wd-toggle-track::after {

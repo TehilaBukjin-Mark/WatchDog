@@ -34,7 +34,7 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: var(--wd-brand-forest);
+    background: var(--wd-brand-forest-fill);
     color: var(--wd-brand-honey);
 }
 
@@ -54,8 +54,8 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: var(--wd-brand-forest);
-    color: white;
+    background: var(--wd-brand-forest-fill);
+    color: var(--wd-on-fill);
     font-size: var(--wd-font-body);
     font-weight: var(--wd-weight-semibold);
     cursor: pointer;
@@ -73,8 +73,8 @@
     gap: 4px;
     padding: 8px;
     min-width: 180px;
-    background: #fffdf8;
-    border: 1px solid rgba(41, 77, 62, 0.08);
+    background: var(--wd-menu-background);
+    border: 1px solid var(--wd-menu-border);
     border-radius: 16px;
     box-shadow: 0 10px 35px rgba(41, 77, 62, 0.12);
 }
@@ -121,7 +121,7 @@
     gap: 6px;
     padding: 7px;
     border-radius: var(--wd-radius-pill);
-    background: var(--wd-brand-forest);
+    background: var(--wd-brand-forest-fill);
     box-shadow: 0 8px 28px rgba(29, 57, 43, 0.20);
 }
 
@@ -213,7 +213,7 @@
     z-index: 1;
     display: grid;
     place-items: center;
-    color: var(--wd-brand-forest);
+    color: var(--wd-on-honey);
 }
 
 .floating-add-button:hover {
@@ -335,7 +335,7 @@
 
 .highlight-charge {
     padding-inline: 26px;
-    background: #243a30;
+    background: var(--wd-charge-background);
     color: #fffdf5;
 }
 
@@ -356,7 +356,7 @@
 
 .highlight-total span {
     margin-left: 2px;
-    color: #a9bfae;
+    color: var(--wd-charge-cents);
     font-size: 0.56em;
     letter-spacing: -0.5px;
 }
@@ -466,7 +466,7 @@ button.highlight-title:hover {
     font-size: var(--wd-font-xs);
     font-weight: var(--wd-weight-medium);
     color: var(--wd-ui-muted);
-    border-bottom: 1px solid #e9e5dd;
+    border-bottom: 1px solid var(--wd-table-line);
 }
 
 .dashboard-table td {
@@ -496,28 +496,28 @@ button.highlight-title:hover {
     border-radius: 11px;
     display: grid;
     place-items: center;
-    background: #e9e6de;
+    background: var(--wd-category-other);
     color: var(--ui-primary);
 }
 
 .category-streaming {
-    background: #f1ded8;
-    color: #a24f46;
+    background: var(--wd-category-streaming);
+    color: var(--wd-category-streaming-text);
 }
 
 .category-music {
-    background: #e0ebd9;
-    color: #47704c;
+    background: var(--wd-category-music);
+    color: var(--wd-category-music-text);
 }
 
 .category-cloud {
-    background: #e0e9f1;
-    color: #527a99;
+    background: var(--wd-category-cloud);
+    color: var(--wd-category-cloud-text);
 }
 
 .category-software {
-    background: #eae2ef;
-    color: #79648b;
+    background: var(--wd-category-software);
+    color: var(--wd-category-software-text);
 }
 
 .dashboard-service-text {
@@ -561,13 +561,13 @@ button.highlight-title:hover {
 }
 
 .dashboard-status.status-introductory {
-    background: #e3ebf4;
-    color: #41607c;
+    background: var(--wd-status-introductory);
+    color: var(--wd-status-introductory-text);
 }
 
 .dashboard-status.status-canceled {
-    background: #ebe8e2;
-    color: #6b645a;
+    background: var(--wd-status-canceled);
+    color: var(--wd-status-canceled-text);
 }
 
 .dashboard-row-canceled .dashboard-service-text {
@@ -701,7 +701,7 @@ button.highlight-title:hover {
 }
 
 .dashboard-row-menu button:hover {
-    background: #e8eddf;
+    background: var(--wd-hover-row);
 }
 
 .dashboard-row-menu .dashboard-delete {
@@ -739,8 +739,7 @@ button.highlight-title:hover {
 
     .dashboard-table tbody tr[data-subscription-id] {
         display: grid;
-        grid-template-areas:
-            'service price menu'
+        grid-template-areas: 'service price menu'
             'status date date';
         grid-template-columns: minmax(0, 1fr) auto 28px;
         align-items: center;
@@ -876,8 +875,8 @@ button.highlight-title:hover {
 }
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)).active {
-    background: var(--wd-brand-deep);
-    border-color: var(--wd-brand-deep);
+    background: var(--wd-brand-deep-fill);
+    border-color: var(--wd-brand-deep-fill);
     color: var(--wd-ui-paper);
 }
 
@@ -1002,8 +1001,8 @@ button.highlight-title:hover {
 }
 
 .dashboard-filter-tab:not(:where(.dashboard-filter-tabs *)).active {
-    background: var(--wd-brand-deep);
-    border-color: var(--wd-brand-deep);
+    background: var(--wd-brand-deep-fill);
+    border-color: var(--wd-brand-deep-fill);
     color: var(--wd-ui-paper);
 }
 
@@ -1054,7 +1053,7 @@ button.highlight-title:hover {
 /* Category Spending Breakdown */
 
 .highlight-breakdown {
-    background: #ecb552;
+    background: var(--wd-breakdown-background);
     color: var(--wd-brand-ink);
     gap: 14px;
 }
@@ -1223,7 +1222,7 @@ button.highlight-title:hover {
     margin-inline-start: auto;
     padding: 0 13px;
 
-    background: rgba(255, 255, 255, 0.65);
+    background: var(--wd-search-background);
     border: 1px solid var(--wd-ui-line);
     border-radius: var(--wd-radius-pill);
 
@@ -1259,8 +1258,8 @@ button.highlight-title:hover {
 }
 
 .dashboard-global-search:focus-within {
-    background: rgba(255, 255, 255, 0.95);
-    border-color: #a8b99a;
+    background: var(--wd-search-background-active);
+    border-color: var(--wd-search-border-active);
     box-shadow: 0 0 0 3px rgba(41, 77, 62, 0.06);
 }
 
@@ -1279,7 +1278,7 @@ button.highlight-title:hover {
 .dashboard-avatar {
     width: 44px;
     height: 44px;
-    background: var(--wd-brand-forest);
+    background: var(--wd-brand-forest-fill);
     font-size: 17px;
     flex-shrink: 0;
 }

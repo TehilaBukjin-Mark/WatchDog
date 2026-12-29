@@ -270,33 +270,33 @@
 }
 
 .sub-badge--category {
-    background-color: #e9eee5;
+    background-color: var(--wd-badge-category);
     color: var(--color-primary);
 }
 
 .sub-badge--status.sub-badge--active {
-    background-color: #e6f4ea;
-    color: #155724;
+    background-color: var(--wd-badge-active);
+    color: var(--wd-badge-active-text);
 }
 
 .sub-badge--status.sub-badge--trial {
-    background-color: #e8f1fc;
-    color: #1e4e8c;
+    background-color: var(--wd-badge-trial);
+    color: var(--wd-badge-trial-text);
 }
 
 .sub-badge--status.sub-badge--introductory {
-    background-color: #fef5e7;
-    color: #8a5300;
+    background-color: var(--wd-badge-introductory);
+    color: var(--wd-badge-introductory-text);
 }
 
 .sub-badge--status.sub-badge--canceled {
-    background-color: #f8d7da;
+    background-color: var(--wd-badge-canceled);
     color: var(--color-danger);
 }
 
 .sub-badge--shared {
-    background-color: #eef2ff;
-    color: #3730a3;
+    background-color: var(--wd-badge-shared);
+    color: var(--wd-badge-shared-text);
 }
 
 .sub-card-name {
@@ -343,9 +343,9 @@
     gap: 8px;
     padding: 8px 12px;
     border-radius: var(--radius-sm);
-    background-color: #fef9ec;
-    border: 1px solid #f3dfb3;
-    color: #7a4b00;
+    background-color: var(--wd-offer-background);
+    border: 1px solid var(--wd-offer-border);
+    color: var(--wd-offer-text);
     font-size: 0.86rem;
 }
 
@@ -416,8 +416,8 @@
     position: sticky;
     bottom: 0;
     z-index: 90;
-    background-color: var(--color-primary);
-    color: var(--wd-ui-white);
+    background-color: var(--color-primary-fill);
+    color: var(--wd-on-fill);
     border-top: 2px solid #133527;
     box-shadow: 0 -6px 20px rgba(28, 73, 55, 0.18);
 }
@@ -535,7 +535,7 @@
 }
 
 .sub-details-price:last-child {
-    background: var(--wd-primary);
+    background: var(--wd-primary-fill);
     color: var(--wd-surface);
 }
 
@@ -661,7 +661,7 @@
 
 .sub-participant-state--accepted,
 .sub-participant-state--paid {
-    background: rgba(155, 168, 138, 0.22);
+    background: var(--wd-accepted-background);
     color: var(--wd-primary);
 }
 
@@ -717,8 +717,8 @@
 }
 
 .sub-details-price:last-child {
-    background: var(--ui-primary);
-    color: white;
+    background: var(--ui-primary-fill);
+    color: var(--wd-on-fill);
 }
 
 .sub-details-price strong {

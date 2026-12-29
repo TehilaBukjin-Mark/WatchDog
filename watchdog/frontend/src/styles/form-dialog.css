@@ -1,8 +1,8 @@
 /* Add / edit dialogs (subscriptions and products) */
 
 .modal-overlay .modal.form-dialog {
-    --dialog-line: #e3dccf;
-    --dialog-label: #747a73;
+    --dialog-line: var(--wd-dialog-line);
+    --dialog-label: var(--wd-dialog-label);
 
     position: relative;
     max-width: 560px;
@@ -290,9 +290,9 @@
 }
 
 .dialog-choice.is-selected {
-    border-color: var(--wd-products-green);
-    background: var(--wd-products-green);
-    color: var(--wd-ui-white);
+    border-color: var(--wd-products-green-fill);
+    background: var(--wd-products-green-fill);
+    color: var(--wd-on-fill);
     font-weight: var(--wd-weight-strong);
 }
 
@@ -481,13 +481,13 @@
 
 .form-dialog .form-dialog-actions .button.form-dialog-submit {
     flex: 0 0 auto;
-    border-color: var(--wd-products-green);
-    background: var(--wd-products-green);
-    color: var(--wd-ui-white);
+    border-color: var(--wd-products-green-fill);
+    background: var(--wd-products-green-fill);
+    color: var(--wd-on-fill);
 }
 
 .form-dialog .form-dialog-actions .button.form-dialog-submit:hover:not(:disabled) {
-    background: var(--wd-products-forest);
+    background: var(--wd-products-forest-fill);
 }
 
 @media (max-width: 600px) {

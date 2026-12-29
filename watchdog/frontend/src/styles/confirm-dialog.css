@@ -73,12 +73,12 @@
 .form-dialog.confirm-dialog .form-dialog-actions .button:last-child {
     flex: 0 0 auto;
     border-color: transparent;
-    background: var(--wd-products-green);
-    color: var(--wd-ui-white);
+    background: var(--wd-products-green-fill);
+    color: var(--wd-on-fill);
 }
 
 .form-dialog.confirm-dialog .form-dialog-actions .button--danger:last-child {
-    background: var(--wd-products-danger);
+    background: var(--wd-products-danger-fill);
 }
 
 .form-dialog.confirm-dialog .form-dialog-actions .button--danger:last-child:hover:not(:disabled) {

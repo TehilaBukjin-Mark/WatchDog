@@ -92,7 +92,7 @@
 }
 
 .wd-select-menu li.is-active {
-    background: #e8efe0;
+    background: var(--wd-hover-option);
 }
 
 .wd-select-menu li[aria-selected='true'] {

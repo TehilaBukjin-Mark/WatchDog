@@ -679,6 +679,10 @@
     "duration": "לפי משך",
     "endDate": "לפי תאריך סיום"
   },
+  "theme": {
+    "useDark": "מעבר למצב כהה",
+    "useLight": "מעבר למצב בהיר"
+  },
   "notifications": {
     "all": "הכול",
     "clearAll": "מחיקת הכול",

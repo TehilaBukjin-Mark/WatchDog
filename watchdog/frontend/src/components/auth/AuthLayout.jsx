@@ -1,6 +1,7 @@
 import { formatLocalizedCurrency } from '../../i18n/formatters.js';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from '../common/LanguageSwitcher.jsx';
+import ThemeToggle from '../common/ThemeToggle.jsx';
 import React from 'react';
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import Button from '../common/Button.jsx';
@@ -81,7 +82,10 @@ export default function AuthLayout({
                 <span>WatchDog</span>
             </div>
 
-            <LanguageSwitcher />
+            <div className="wd-preferences">
+                <ThemeToggle />
+                <LanguageSwitcher />
+            </div>
             </div>
 
             <div className="wd-auth-grid">

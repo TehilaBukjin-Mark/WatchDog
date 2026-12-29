@@ -1,5 +1,6 @@
 import { localizeMessage } from '../../i18n/messages.js';
 import LanguageSwitcher from '../../components/common/LanguageSwitcher.jsx';
+import ThemeToggle from '../../components/common/ThemeToggle.jsx';
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -59,7 +60,7 @@ export default function ResetPasswordPage() {
     return (
         <main className="auth-page">
             <section className="auth-card">
-                <div className="auth-language-row"><LanguageSwitcher /></div>
+                <div className="auth-language-row"><ThemeToggle /><LanguageSwitcher /></div>
                 <h1>{t("auth.resetTitle", { defaultValue: "Reset Password" })}</h1>
                 <p className="auth-subtitle">{t("auth.resetIntro", { defaultValue: "Choose a new password for your WatchDog account." })}</p>
 

@@ -78,7 +78,7 @@
 .profile-identity p {
     margin: 0;
     font-size: var(--wd-font-sm);
-    color: #4f6156;
+    color: var(--wd-profile-text);
     overflow-wrap: anywhere;
 }
 
@@ -118,7 +118,7 @@
 .profile-logout {
     width: 100%;
     padding: 11px 18px;
-    border: 1px solid #b3c1af;
+    border: 1px solid var(--wd-profile-line);
     border-radius: var(--wd-radius-pill);
     background: transparent;
     color: var(--wd-brand-ink);
@@ -204,7 +204,7 @@
     padding: 11px 22px;
     border: none;
     border-radius: var(--wd-radius-pill);
-    background: var(--wd-brand-deep);
+    background: var(--wd-brand-deep-fill);
     color: var(--wd-ui-paper);
     font: inherit;
     font-size: var(--wd-font-sm);
@@ -317,7 +317,7 @@
 
 .profile-switch input:checked +
 .profile-switch-track {
-    background: var(--wd-brand-forest);
+    background: var(--wd-brand-forest-fill);
 }
 
 .profile-switch input:checked +
@@ -410,7 +410,7 @@
     max-height: calc(100dvh - 48px);
     overflow: auto;
     border-radius: 30px;
-    background: #faf7f2;
+    background: var(--wd-password-background);
     box-shadow: 0 24px 60px rgba(40, 45, 38, 0.25);
     color: var(--wd-products-text);
     font-family: var(--wd-dialog-font);
@@ -434,7 +434,7 @@
     justify-content: space-between;
     gap: var(--wd-space-lg);
     padding: 28px;
-    background: linear-gradient(170deg, #e4eedf, #eff0e3 50%, #f4eadc);
+    background: var(--wd-password-aside);
 }
 
 .password-dialog-aside h3 {
@@ -461,7 +461,7 @@
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    background: var(--wd-products-forest);
+    background: var(--wd-products-forest-fill);
     color: var(--wd-products-yellow);
 }
 
@@ -529,7 +529,7 @@
     padding: 0;
     border: none;
     border-radius: 50%;
-    background: rgba(30, 59, 47, 0.07);
+    background: var(--wd-password-close);
     color: inherit;
     cursor: pointer;
 }
@@ -563,7 +563,7 @@
     padding: 9px 16px 8px;
     border: 1px solid var(--wd-products-border);
     border-radius: 18px;
-    background: #fffefc;
+    background: var(--wd-password-field);
 }
 
 .password-field:focus-within {
@@ -635,13 +635,13 @@
     justify-content: center;
     min-height: var(--wd-dialog-action-height);
     padding: 0 var(--wd-dialog-action-padding);
-    background: var(--wd-products-green);
+    background: var(--wd-products-green-fill);
     font-size: var(--wd-dialog-button-size);
     gap: var(--wd-dialog-action-gap);
 }
 
 .password-dialog .button.password-dialog-submit:not(:disabled):hover {
-    background: var(--wd-products-forest);
+    background: var(--wd-products-forest-fill);
 }
 
 .password-dialog-submit span {
@@ -767,8 +767,8 @@ html[dir="rtl"] .profile-switch input:checked + .profile-switch-track::after { t
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: var(--wd-ui-primary);
-    color: var(--wd-ui-surface);
+    background: var(--wd-ui-primary-fill);
+    color: var(--wd-on-fill-soft);
 }
 
 .avatar-change-icon svg {

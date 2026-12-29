@@ -558,14 +558,14 @@ test.describe('Profile and account', () => {
 
         await page.goto('/forgot-password');
         await page.getByRole('textbox').fill('not-an-email');
-        await page.getByRole('main').getByRole('button').click();
+        await page.getByRole('button', { name: 'Send Reset Link' }).click();
         await expect(page.getByText('Please enter a valid email address.')).toBeVisible();
 
         // The same answer whether or not the address exists
         for (const email of [`missing-${randomUUID()}@example.com`, user.email]) {
             await page.goto('/forgot-password');
             await page.getByRole('textbox').fill(email);
-            await page.getByRole('main').getByRole('button').click();
+            await page.getByRole('button', { name: 'Send Reset Link' }).click();
             await expect(page.getByText('If the email exists, a password reset link has been sent')).toBeVisible();
         }
 

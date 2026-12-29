@@ -6,6 +6,16 @@
         <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
         <link rel="preload" as="image" href="/src/assets/watchdog/green-cap-dog.webp" />
         <title>WatchDog</title>
+        <script>
+            // Before the first paint, so a dark page never flashes white. See theme.utils.js
+            try {
+                if (localStorage.getItem('watchdog.theme') === 'dark') {
+                    document.documentElement.dataset.theme = 'dark';
+                }
+            } catch {
+                // Light mode is the default
+            }
+        </script>
     </head>
     <body>
         <div id="root"></div>

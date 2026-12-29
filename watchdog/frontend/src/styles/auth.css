@@ -22,7 +22,7 @@
 
 .auth-subtitle {
     margin: 0 0 20px;
-    color: #6b7280;
+    color: var(--wd-auth-muted);
     font-size: 0.95rem;
 }
 
@@ -39,11 +39,11 @@
     gap: 8px;
     margin-top: 20px;
     font-size: 0.9rem;
-    color: #4b5563;
+    color: var(--wd-auth-text);
 }
 
 .auth-links a {
-    color: #2563eb;
+    color: var(--wd-link);
     text-decoration: none;
 }
 
@@ -59,15 +59,15 @@
 }
 
 .status-banner--success {
-    background-color: #ecfdf5;
-    border: 1px solid #a7f3d0;
-    color: #065f46;
+    background-color: var(--wd-success-background);
+    border: 1px solid var(--wd-success-border);
+    color: var(--wd-success-text);
 }
 
 .status-banner--info {
-    background-color: #eff6ff;
-    border: 1px solid #bfdbfe;
-    color: #1e40af;
+    background-color: var(--wd-info-background);
+    border: 1px solid var(--wd-info-border);
+    color: var(--wd-info-text);
 }
 
 .profile-page {
