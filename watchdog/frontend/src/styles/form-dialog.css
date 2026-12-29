@@ -310,7 +310,7 @@
 .dialog-choice.is-selected {
     border-color: var(--wd-action-primary);
     background: var(--wd-action-primary);
-    color: var(--wd-ui-white);
+    color: var(--wd-on-fill);
     font-weight: var(--wd-weight-strong);
 }
 
@@ -522,7 +522,7 @@
     flex: 0 0 auto;
     border-color: var(--wd-action-primary);
     background: var(--wd-action-primary);
-    color: var(--wd-ui-white);
+    color: var(--wd-on-fill);
 }
 
 .form-dialog .form-dialog-actions .button.form-dialog-submit:hover:not(:disabled) {

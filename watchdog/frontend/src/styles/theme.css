@@ -264,22 +264,22 @@
 }
 /* Shared action and standard field variants. */
 :root {
-    --wd-action-primary: var(--wd-products-green);
-    --wd-action-primary-hover: var(--wd-products-forest);
-    --wd-action-danger: var(--wd-products-danger);
-    --wd-action-danger-hover: #822f24;
+    --wd-action-primary: var(--wd-products-green-fill);
+    --wd-action-primary-hover: var(--wd-products-forest-fill);
+    --wd-action-danger: var(--wd-products-danger-fill);
+    --wd-action-danger-hover: var(--ui-danger-hover-fill);
     --wd-action-height: 40px;
     --wd-action-padding: 10px 22px;
 
     --wd-control-height: 44px;
     --wd-control-padding: 10px 14px;
 
-    --wd-status-success-bg: #ecfdf5;
-    --wd-status-success-border: #a7f3d0;
-    --wd-status-success-text: #065f46;
-    --wd-status-info-bg: #eff6ff;
-    --wd-status-info-border: #bfdbfe;
-    --wd-status-info-text: #1e40af;
+    --wd-status-success-bg: var(--wd-success-background);
+    --wd-status-success-border: var(--wd-success-border);
+    --wd-status-success-text: var(--wd-success-text);
+    --wd-status-info-bg: var(--wd-info-background);
+    --wd-status-info-border: var(--wd-info-border);
+    --wd-status-info-text: var(--wd-info-text);
 
     --wd-icon-action-size: 36px;
     --wd-icon-action-compact-size: 32px;
@@ -292,8 +292,6 @@
     --wd-dialog-compact-width: 440px;
     --wd-dialog-radius: 36px;
     --wd-dialog-compact-radius: 32px;
-    --wd-dialog-line: #e3dccf;
-    --wd-dialog-label: #747a73;
     --wd-dialog-dog-size: 60px;
     --wd-shadow-dialog: 0 30px 70px rgba(27, 43, 36, 0.34);
 }
@@ -309,4 +307,350 @@
         --wd-dialog-action-height: var(--wd-touch-target);
         --wd-action-height: var(--wd-touch-target);
     }
+}
+
+/* Colors that need their own value in dark mode */
+
+:root {
+    color-scheme: light;
+
+    /* Filled buttons and marks, and the text on them */
+    --wd-brand-forest-fill: #295840;
+    --wd-brand-deep-fill: #203e32;
+    --wd-products-green-fill: #1e3b2f;
+    --wd-products-forest-fill: #2e5d45;
+    --wd-ui-primary-fill: #203e32;
+    --wd-ui-primary-hover-fill: #295840;
+    --ui-primary-fill: #294d3e;
+    --ui-primary-hover-fill: #203d31;
+    --color-primary-fill: #624332;
+    --color-primary-hover-fill: #493126;
+    --wd-primary-fill: #34543D;
+    --wd-products-danger-fill: #9a3b2e;
+    --ui-danger-fill: #b54a43;
+    --ui-danger-hover-fill: #963b35;
+    --color-danger-fill: #b33a3a;
+    --wd-on-fill: #ffffff;
+    --wd-on-fill-soft: #fcf9f5;
+    --wd-on-honey: var(--wd-products-text);
+    --wd-nav-active: var(--wd-brand-peach);
+    --wd-nav-active-text: var(--wd-products-text);
+
+    /* Statuses, categories and single parts of a page */
+    --wd-tile-red: #f5d9d5;
+    --wd-success-background: #ecfdf5;
+    --wd-success-border: #a7f3d0;
+    --wd-success-text: #065f46;
+    --wd-info-background: #eff6ff;
+    --wd-info-border: #bfdbfe;
+    --wd-info-text: #1e40af;
+    --wd-auth-muted: #6b7280;
+    --wd-auth-text: #4b5563;
+    --wd-link: #2563eb;
+    --wd-auth-accent: #c47830;
+    --wd-timeline-tick: #d3cebd;
+    --wd-timeline-empty: #b9b39f;
+    --wd-timeline-today: #94620f;
+    --wd-overlay: rgba(36, 51, 43, 0.25);
+    --wd-alert-background: #fbefed;
+    --wd-alert-border: #e5c5c5;
+    --wd-menu-background: #fffdf8;
+    --wd-menu-border: rgba(41, 77, 62, 0.08);
+    --wd-charge-background: #243a30;
+    --wd-charge-cents: #a9bfae;
+    --wd-accepted-background: rgba(155, 168, 138, 0.22);
+    --wd-table-line: #e9e5dd;
+    --wd-category-other: #e9e6de;
+    --wd-category-streaming: #f1ded8;
+    --wd-category-streaming-text: #a24f46;
+    --wd-category-music: #e0ebd9;
+    --wd-category-music-text: #47704c;
+    --wd-category-cloud: #e0e9f1;
+    --wd-category-cloud-text: #527a99;
+    --wd-category-software: #eae2ef;
+    --wd-category-software-text: #79648b;
+    --wd-status-introductory: #e3ebf4;
+    --wd-status-introductory-text: #41607c;
+    --wd-status-canceled: #ebe8e2;
+    --wd-status-canceled-text: #6b645a;
+    --wd-hover-row: #e8eddf;
+    --wd-hover-option: #e8efe0;
+    --wd-breakdown-background: #ecb552;
+    --wd-search-background: rgba(255, 255, 255, 0.65);
+    --wd-search-background-active: rgba(255, 255, 255, 0.95);
+    --wd-search-border-active: #a8b99a;
+    --wd-dialog-line: #e3dccf;
+    --wd-dialog-label: #747a73;
+    --wd-notice-error: #fceeee;
+    --wd-notice-error-text: #b33d3d;
+    --wd-search-border: #e3dacc;
+    --wd-thumbnail-border: #ded7ce;
+    --wd-profile-text: #4f6156;
+    --wd-profile-line: #b3c1af;
+    --wd-password-background: #faf7f2;
+    --wd-password-field: #fffefc;
+    --wd-password-close: rgba(30, 59, 47, 0.07);
+    --wd-badge-category: #e9eee5;
+    --wd-badge-active: #e6f4ea;
+    --wd-badge-active-text: #155724;
+    --wd-badge-trial: #e8f1fc;
+    --wd-badge-trial-text: #1e4e8c;
+    --wd-badge-introductory: #fef5e7;
+    --wd-badge-introductory-text: #8a5300;
+    --wd-badge-canceled: #f8d7da;
+    --wd-badge-shared: #eef2ff;
+    --wd-badge-shared-text: #3730a3;
+    --wd-offer-background: #fef9ec;
+    --wd-offer-border: #f3dfb3;
+    --wd-offer-text: #7a4b00;
+    --wd-badge-success: #dcfce7;
+    --wd-badge-success-text: #166534;
+    --wd-badge-warning: #fef9c3;
+    --wd-badge-warning-text: #854d0e;
+    --wd-badge-danger: #fee2e2;
+    --wd-badge-danger-text: #991b1b;
+    --wd-badge-info: #e0f2fe;
+    --wd-badge-info-text: #075985;
+    --wd-badge-neutral: #f3f4f6;
+    --wd-badge-neutral-text: #374151;
+    --wd-password-aside: linear-gradient(170deg, #e4eedf, #eff0e3 50%, #f4eadc);
+}
+
+/*
+ * Dark mode: a dim, muted look, not black. Only colors change here; every page takes them from these names.
+ * ThemeToggle sets data-theme on the <html> element.
+ */
+
+html[data-theme="dark"] {
+    /* The dim palette: change a shade here and it changes everywhere */
+    --wd-dim-page: #3a3e3d;
+    --wd-dim-card: #464b49;
+    --wd-dim-raised: #4f5553;
+    --wd-dim-line: #5e6562;
+    --wd-dim-line-soft: #585e5b;
+    --wd-dim-text: #f1f2ef;
+    --wd-dim-text-muted: #cbd0cc;
+    --wd-dim-green: #b5d6c3;
+    --wd-dim-green-light: #c8e2d3;
+    --wd-dim-ink: #2c3230;
+    --wd-dim-sage: #4c5953;
+    --wd-dim-hover: #525c57;
+    --wd-dim-fill: #54756a;
+    --wd-dim-fill-hover: #5e8074;
+    --wd-dim-honey: #e0b566;
+
+    color-scheme: dark;
+
+    --wd-forest: var(--wd-dim-green);
+    --wd-sage: #49534e;
+    --wd-mahogany: var(--wd-dim-text);
+    --wd-linen: var(--wd-dim-line);
+    --wd-eggshell: var(--wd-dim-page);
+    --wd-input: var(--wd-dim-raised);
+    --wd-muted: var(--wd-dim-text-muted);
+    --wd-error: #eebeb7;
+    --wd-error-border: #90645d;
+    --wd-error-surface: #5f4541;
+
+    --color-background: var(--wd-dim-page);
+    --color-surface: var(--wd-dim-card);
+    --color-primary: var(--wd-dim-green);
+    --color-primary-hover: var(--wd-dim-green-light);
+    --color-text: var(--wd-dim-text);
+    --color-text-secondary: var(--wd-dim-text-muted);
+    --color-border: var(--wd-dim-line);
+    --color-danger: #eeafa7;
+
+    --ui-primary: var(--wd-dim-green);
+    --ui-primary-hover: var(--wd-dim-green-light);
+    --ui-surface: var(--wd-dim-card);
+    --ui-input: var(--wd-dim-raised);
+    --ui-accent: var(--wd-dim-sage);
+    --ui-text: var(--wd-dim-text);
+    --ui-muted: var(--wd-dim-text-muted);
+    --ui-border: var(--wd-dim-line);
+    --ui-danger: #eeafa7;
+    --ui-danger-hover: #f3c3bd;
+
+    --wd-brand-forest: var(--wd-dim-green);
+    --wd-brand-deep: var(--wd-dim-green-light);
+    --wd-brand-ink: var(--wd-dim-text);
+    --wd-brand-sage: var(--wd-dim-sage);
+    --wd-brand-peach: #40464a;
+    --wd-brand-cream: var(--wd-dim-page);
+
+    --wd-ui-surface: var(--wd-dim-card);
+    --wd-ui-card: rgba(70, 75, 73, 0.85);
+    --wd-ui-white: var(--wd-dim-raised);
+    --wd-ui-muted: var(--wd-dim-text-muted);
+    --wd-ui-border: var(--wd-dim-line);
+    --wd-ui-divider: var(--wd-dim-line-soft);
+    --wd-ui-disabled: #737e77;
+    --wd-ui-focus: #a1bdaa;
+
+    --wd-ui-line: var(--wd-dim-line);
+    --wd-ui-line-soft: var(--wd-dim-line-soft);
+    --wd-ui-line-warm: var(--wd-dim-line-soft);
+    --wd-ui-line-sand: #626e67;
+    --wd-ui-line-cool: var(--wd-dim-line);
+    --wd-ui-sage-soft: var(--wd-dim-hover);
+    --wd-ui-sage-pale: var(--wd-dim-hover);
+    --wd-ui-sage-line: #65776d;
+    --wd-ui-placeholder: #9da6a0;
+    --wd-ui-danger-soft: #5f4541;
+
+    --wd-ui-glass-strong: rgba(255, 255, 255, 0.08);
+    --wd-ui-glass: rgba(255, 255, 255, 0.07);
+    --wd-ui-glass-light: rgba(255, 255, 255, 0.06);
+    --wd-ui-focus-ring: rgba(140, 197, 164, 0.25);
+    --wd-ui-shade: rgba(255, 255, 255, 0.1);
+    --wd-ui-shade-strong: rgba(255, 255, 255, 0.18);
+
+    --wd-shadow-card: 0 10px 24px rgba(24, 30, 26, 0.16);
+    --wd-shadow-raised: 0 12px 24px rgba(24, 30, 26, 0.24);
+    --wd-shadow-panel: 0 11px 18px -8px rgba(24, 30, 26, 0.3);
+    --wd-shadow-soft: 0 2px 8px rgba(24, 30, 26, 0.16);
+
+    --wd-products-background: var(--wd-dim-page);
+    --wd-products-text: var(--wd-dim-text);
+    --wd-products-muted: var(--wd-dim-text-muted);
+    --wd-products-green: var(--wd-dim-green);
+    --wd-products-forest: var(--wd-dim-green);
+    --wd-products-nav: #2f3332;
+    --wd-products-line: var(--wd-dim-line-soft);
+    --wd-products-control: #737a77;
+    --wd-products-card: var(--wd-dim-card);
+    --wd-products-border: #525856;
+    --wd-products-tile: var(--wd-dim-sage);
+    --wd-products-count: var(--wd-dim-sage);
+    --wd-products-count-text: #cfe3da;
+
+    --wd-products-warning: #e9bc7f;
+    --wd-products-warning-card: #5a4f3c;
+    --wd-products-warning-border: #796848;
+    --wd-products-warning-chip: #67583d;
+    --wd-products-warning-chip-text: #edcf96;
+    --wd-products-danger: #eeafa7;
+    --wd-products-danger-chip: #6c4a47;
+
+    --wd-highlight-background: var(--wd-dim-sage);
+    --wd-highlight-border: #93ae9f;
+    --wd-read-background: rgba(255, 255, 255, 0.035);
+
+    --wd-page-background:
+        radial-gradient(ellipse 75% 85% at 18% 4%, #444a4b, transparent),
+        radial-gradient(ellipse 75% 90% at 100% 82%, #434d49, transparent),
+        var(--wd-products-background);
+
+    --wd-brand-forest-fill: var(--wd-dim-fill);
+    --wd-brand-deep-fill: var(--wd-dim-fill);
+    --wd-products-green-fill: var(--wd-dim-fill);
+    --wd-products-forest-fill: #5a7d70;
+    --wd-ui-primary-fill: var(--wd-dim-fill);
+    --wd-ui-primary-hover-fill: var(--wd-dim-fill-hover);
+    --ui-primary-fill: var(--wd-dim-fill);
+    --ui-primary-hover-fill: var(--wd-dim-fill-hover);
+    --color-primary-fill: var(--wd-dim-fill);
+    --color-primary-hover-fill: var(--wd-dim-fill-hover);
+    --wd-primary-fill: var(--wd-dim-fill);
+    --wd-products-danger-fill: #a35a50;
+    --ui-danger-fill: #a35a50;
+    --ui-danger-hover-fill: #ad655a;
+    --color-danger-fill: #a35a50;
+    --wd-on-honey: var(--wd-dim-ink);
+    --wd-nav-active: #e4e0d6;
+    --wd-nav-active-text: var(--wd-dim-ink);
+
+    --wd-tile-red: #6c4a47;
+    --wd-success-background: #355f4d;
+    --wd-success-border: #497d64;
+    --wd-success-text: #b6e2cb;
+    --wd-info-background: #394d64;
+    --wd-info-border: #506b88;
+    --wd-info-text: #c3daf2;
+    --wd-auth-muted: var(--wd-dim-text-muted);
+    --wd-auth-text: #d1d7d2;
+    --wd-link: #aac9f8;
+    --wd-auth-accent: #d9b58f;
+    --wd-timeline-tick: #65736b;
+    --wd-timeline-empty: #7d8a81;
+    --wd-timeline-today: #e8c07b;
+    --wd-overlay: rgba(34, 38, 37, 0.5);
+    --wd-alert-background: #5f4541;
+    --wd-alert-border: #855954;
+    --wd-menu-background: var(--wd-dim-raised);
+    --wd-menu-border: rgba(255, 255, 255, 0.08);
+    --wd-charge-background: #566860;
+    --wd-charge-cents: #cfe0d5;
+    --wd-accepted-background: rgba(155, 168, 138, 0.1);
+    --wd-table-line: var(--wd-dim-line-soft);
+    --wd-category-other: #555f58;
+    --wd-category-streaming: #6b4d49;
+    --wd-category-streaming-text: #eebeb7;
+    --wd-category-music: #4b6250;
+    --wd-category-music-text: #b9d9b9;
+    --wd-category-cloud: #465a6b;
+    --wd-category-cloud-text: #bbd5e9;
+    --wd-category-software: #594f66;
+    --wd-category-software-text: #d9cae7;
+    --wd-status-introductory: #46586b;
+    --wd-status-introductory-text: #c1d6ea;
+    --wd-status-canceled: #595853;
+    --wd-status-canceled-text: #c7c2b9;
+    --wd-hover-row: var(--wd-dim-hover);
+    --wd-hover-option: var(--wd-dim-hover);
+    --wd-breakdown-background: #cdb88f;
+    --wd-search-background: rgba(255, 255, 255, 0.05);
+    --wd-search-background-active: rgba(255, 255, 255, 0.09);
+    --wd-search-border-active: #758a7d;
+    --wd-dialog-line: var(--wd-dim-line);
+    --wd-dialog-label: var(--wd-dim-text-muted);
+    --wd-notice-error: #644442;
+    --wd-notice-error-text: #f0bcb6;
+    --wd-search-border: var(--wd-dim-line);
+    --wd-thumbnail-border: var(--wd-dim-line);
+    --wd-profile-text: var(--wd-dim-text-muted);
+    --wd-profile-line: #6b7e73;
+    --wd-password-background: #424745;
+    --wd-password-field: var(--wd-dim-raised);
+    --wd-password-close: rgba(255, 255, 255, 0.08);
+    --wd-badge-category: #4f5c54;
+    --wd-badge-active: #3d634e;
+    --wd-badge-active-text: #b5dfc3;
+    --wd-badge-trial: #3f546e;
+    --wd-badge-trial-text: #c4dbf4;
+    --wd-badge-introductory: #64543e;
+    --wd-badge-introductory-text: #ebc996;
+    --wd-badge-canceled: #684649;
+    --wd-badge-shared: #494d6b;
+    --wd-badge-shared-text: #d9dcfc;
+    --wd-offer-background: #60543f;
+    --wd-offer-border: #7b6a45;
+    --wd-offer-text: #edd6a7;
+    --wd-badge-success: #3d634e;
+    --wd-badge-success-text: #b5dfc3;
+    --wd-badge-warning: #675a3a;
+    --wd-badge-warning-text: #ebd498;
+    --wd-badge-danger: #684649;
+    --wd-badge-danger-text: #f3c2bf;
+    --wd-badge-info: #3f546e;
+    --wd-badge-info-text: #beddf1;
+    --wd-badge-neutral: #535e58;
+    --wd-badge-neutral-text: #d7dcd8;
+    --wd-password-aside: linear-gradient(170deg, #505b56, #4b514e);
+    --wd-brand-honey: var(--wd-dim-honey);
+    --wd-products-yellow: var(--wd-dim-honey);
+}
+
+html.is-changing-theme,
+html.is-changing-theme *,
+html.is-changing-theme *::before,
+html.is-changing-theme *::after {
+    transition: none !important;
+}
+
+/* The honey card stays bright, so its text stays dark */
+html[data-theme="dark"] .highlight-breakdown {
+    --wd-brand-ink: #192c25;
+    --wd-ui-muted: #55420f;
 }

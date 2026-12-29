@@ -47,7 +47,7 @@
     width: 190px;
     height: 30px;
     padding: 0 11px;
-    border: 1.5px solid #e3dacc;
+    border: 1.5px solid var(--wd-search-border);
     border-radius: var(--wd-radius-pill);
     background: var(--wd-products-card);
     color: var(--wd-products-muted);
@@ -103,8 +103,7 @@
     display: flex;
     flex-direction: column;
     padding: 20px 18px 19px;
-    transition:
-        transform var(--wd-transition),
+    transition: transform var(--wd-transition),
         box-shadow var(--wd-transition);
 }
 
@@ -217,8 +216,8 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--wd-products-green);
-    color: var(--wd-ui-white);
+    background: var(--wd-products-green-fill);
+    color: var(--wd-on-fill);
 }
 
 /* Expiring-soon card: same colour as the other valid ones, only the chip and the days stand out */
@@ -440,8 +439,8 @@ html[dir="rtl"] .wd-products-hero > div { padding-inline-end: 90px; }
     inset-inline-end: -4px;
     padding: 1px 5px;
     border-radius: 10px;
-    background: var(--wd-products-green);
-    color: white;
+    background: var(--wd-products-green-fill);
+    color: var(--wd-on-fill);
     font-size: 10px;
 }
 

@@ -381,8 +381,8 @@
 }
 
 .wd-notification-error {
-    background: #fceeee;
-    color: #b33d3d;
+    background: var(--wd-notice-error);
+    color: var(--wd-notice-error-text);
 }
 
 .wd-notification-empty-icon svg {

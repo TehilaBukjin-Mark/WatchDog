@@ -76,7 +76,7 @@
     flex: 0 0 auto;
     border-color: transparent;
     background: var(--wd-action-primary);
-    color: var(--wd-ui-white);
+    color: var(--wd-on-fill);
 }
 
 .form-dialog.confirm-dialog .form-dialog-actions .button--danger:last-child {

@@ -27,7 +27,7 @@
     width: 46px;
     height: 46px;
     border-radius: 50%;
-    background: var(--wd-brand-forest);
+    background: var(--wd-brand-forest-fill);
     color: var(--wd-brand-honey);
 }
 
@@ -83,7 +83,7 @@
 
 .wd-auth-intro h2 span {
     display: block;
-    color: #c47830;
+    color: var(--wd-auth-accent);
 }
 
 .wd-auth-intro > p {
@@ -142,7 +142,7 @@
 }
 
 .wd-notice-netflix {
-    background: #f5d9d5;
+    background: var(--wd-tile-red);
     color: var(--ui-danger-hover);
 }
 
@@ -245,7 +245,7 @@
     margin-top: 5px;
     border-radius: var(--wd-radius-pill);
     background: var(--wd-action-primary);
-    color: var(--wd-ui-white);
+    color: var(--wd-on-fill);
     font-size: var(--wd-font-md);
     font-weight: var(--wd-weight-strong);
     text-align: start;
@@ -267,7 +267,7 @@
     place-items: center;
     border-radius: 50%;
     background: var(--wd-brand-honey);
-    color: var(--wd-brand-ink);
+    color: var(--wd-on-honey);
     font-size: 21px;
 }
 

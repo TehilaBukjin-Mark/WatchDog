@@ -679,6 +679,10 @@
     "duration": "By length",
     "endDate": "By end date"
   },
+  "theme": {
+    "useDark": "Switch to dark mode",
+    "useLight": "Switch to light mode"
+  },
   "notifications": {
     "all": "All",
     "clearAll": "Clear all",

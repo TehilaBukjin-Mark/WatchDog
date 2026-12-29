@@ -40,7 +40,7 @@ textarea {
 
 .button--primary {
     background: var(--wd-action-primary);
-    color: var(--wd-ui-white);
+    color: var(--wd-on-fill);
 }
 
 .button--primary:hover:not(:disabled) {
@@ -62,7 +62,7 @@ textarea {
 
 .button--danger {
     background: var(--wd-action-danger);
-    color: var(--wd-ui-white);
+    color: var(--wd-on-fill);
 }
 
 .button--danger:hover:not(:disabled) {
@@ -187,7 +187,7 @@ textarea {
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(36, 51, 43, 0.25);
+    background: var(--wd-overlay);
     backdrop-filter: blur(5px);
     display: flex;
     align-items: center;
@@ -401,8 +401,8 @@ textarea {
     gap: 16px;
     padding: 24px;
     margin: 16px 24px;
-    background-color: #fbefed;
-    border: 1px solid #e5c5c5;
+    background-color: var(--wd-alert-background);
+    border: 1px solid var(--wd-alert-border);
     border-radius: var(--radius-md);
     color: var(--color-danger);
 }
@@ -442,7 +442,7 @@ textarea {
     font-size: var(--wd-font-body);
     font-weight: var(--wd-weight-semibold);
     letter-spacing: 0.2px;
-    color: white;
+    color: var(--wd-on-fill);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -649,6 +649,37 @@ textarea {
     font-size: var(--wd-font-body-sm);
 }
 
+.wd-theme-toggle {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--wd-ui-line);
+    border-radius: 50%;
+    background: var(--wd-ui-surface);
+    color: var(--wd-brand-forest);
+    cursor: pointer;
+    transition: border-color var(--wd-transition);
+}
+
+.wd-theme-toggle:hover {
+    border-color: var(--wd-products-forest);
+}
+
+.wd-theme-toggle:focus-visible {
+    outline: 2px solid var(--wd-ui-focus);
+    outline-offset: 2px;
+}
+
+.wd-preferences,
+.auth-language-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .wd-auth-topbar {
     display: flex;
     align-items: center;
@@ -715,9 +746,9 @@ html[lang="he"] :is(h1, h2, .breakdown-header h3):not(.form-dialog-title) {
     min-height: var(--wd-dialog-action-height);
     padding: 6px 14px;
     font-size: var(--wd-dialog-button-size);
-    background: var(--wd-brand-deep);
+    background: var(--wd-brand-deep-fill);
     color: var(--wd-ui-paper);
-    border: 1px solid var(--wd-brand-deep);
+    border: 1px solid var(--wd-brand-deep-fill);
     border-radius: var(--wd-radius-pill);
     padding: 9px 20px;
     font-weight: var(--wd-weight-semibold);
@@ -764,6 +795,6 @@ html[lang="he"] :is(h1, h2, .breakdown-header h3):not(.form-dialog-title) {
 }
 
 .wd-page-empty-state .button.wd-page-empty-action:not(:disabled):hover {
-    background: var(--wd-brand-forest);
-    border-color: var(--wd-brand-forest);
+    background: var(--wd-brand-forest-fill);
+    border-color: var(--wd-brand-forest-fill);
 }

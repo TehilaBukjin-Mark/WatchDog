@@ -87,7 +87,7 @@
 
 .dashboard-shell .dashboard-brand-icon,
 .dashboard-shell .dashboard-avatar {
-    background: var(--wd-products-forest);
+    background: var(--wd-products-forest-fill);
 }
 
 .dashboard-shell .dashboard-brand-icon {
@@ -119,7 +119,7 @@
 }
 
 .dashboard-shell .floating-add-symbol {
-    color: var(--wd-products-text);
+    color: var(--wd-on-honey);
 }
 
 .dashboard-shell .floating-add-symbol svg {
@@ -132,8 +132,8 @@
 }
 
 .dashboard-shell .floating-nav-link.active {
-    background: var(--wd-brand-peach);
-    color: var(--wd-products-text);
+    background: var(--wd-nav-active);
+    color: var(--wd-nav-active-text);
 }
 
 @media (max-width: 640px) {
