@@ -1,5 +1,6 @@
 import { localizeMessage } from '../../i18n/messages.js';
 import LanguageSwitcher from '../../components/common/LanguageSwitcher.jsx';
+import ThemeToggle from '../../components/common/ThemeToggle.jsx';
 import { useTranslation } from 'react-i18next';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -61,7 +62,7 @@ export default function VerifyEmailChangePage() {
     return (
         <main className="auth-page">
             <section className="auth-card">
-                <div className="auth-language-row"><LanguageSwitcher /></div>
+                <div className="auth-language-row"><ThemeToggle /><LanguageSwitcher /></div>
                 <h1>{t("auth.verification", { defaultValue: "Email Verification" })}</h1>
 
                 {status === 'loading' && (

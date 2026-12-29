@@ -41,7 +41,7 @@
     border: 2px solid var(--wd-products-card);
     border-radius: 50%;
     background: var(--dog-accent);
-    color: var(--wd-ui-white);
+    color: var(--wd-on-fill);
 }
 
 .dog-face-status svg {

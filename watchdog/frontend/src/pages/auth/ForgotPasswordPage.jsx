@@ -1,5 +1,6 @@
 import { localizeMessage } from '../../i18n/messages.js';
 import LanguageSwitcher from '../../components/common/LanguageSwitcher.jsx';
+import ThemeToggle from '../../components/common/ThemeToggle.jsx';
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -46,7 +47,7 @@ export default function ForgotPasswordPage() {
     return (
         <main className="auth-page">
             <section className="auth-card">
-                <div className="auth-language-row"><LanguageSwitcher /></div>
+                <div className="auth-language-row"><ThemeToggle /><LanguageSwitcher /></div>
                 <h1>{t("auth.forgotTitle", { defaultValue: "Forgot Password" })}</h1>
                 <p className="auth-subtitle">
                     {t("auth.forgotIntro", { defaultValue: "Enter your email address and we will send you a link to reset your password." })}
