@@ -308,7 +308,7 @@
     }
 
     .wd-auth-intro h2 {
-        font-size: 42px;
+        font-size: min(42px, 12.5vw);
         margin-bottom: 12px;
     }
 
