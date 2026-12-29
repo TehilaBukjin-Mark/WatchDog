@@ -733,7 +733,6 @@ test.describe('WatchDog UI regression', () => {
 
     test('Category menu filters with the mouse and the keyboard', async ({ page }) => {
         await createSubscription(page, 'Menu Plan');
-        await page.getByText('More filters').click();
 
         const category = page.getByRole('combobox', { name: 'Filter by category' });
         const menu = page.getByRole('listbox');
@@ -747,7 +746,8 @@ test.describe('WatchDog UI regression', () => {
         await category.press('ArrowDown');
         await category.press('Home');
         await category.press('Enter');
-        await expect(category).toHaveText('All categories');
+        await expect(category).toHaveText('Category');
+        await expect(category).toHaveAttribute('value', 'ALL');
         await expect(row(page, 'Menu Plan')).toBeVisible();
 
         await category.click();
@@ -1234,12 +1234,14 @@ test('redesigned dashboard and timeline follow the saved language without changi
     const sort = page.getByRole('combobox', { name: 'מיון מנויים' });
     await sort.click();
     await page.getByRole('option', { name: 'שם: סדר עולה' }).click();
-    await expect(sort).toHaveText('שם: סדר עולה');
+    await expect(sort).toHaveText('מיון');
+    await expect(sort).toHaveAttribute('value', 'name:asc');
 
     await chooseOption(switcher, 'en');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('region', { name: 'Coming up' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Sort subscriptions' })).toHaveText('Name: A–Z');
+    await expect(page.getByRole('combobox', { name: 'Sort subscriptions' })).toHaveText('Sort');
+    await expect(page.getByRole('combobox', { name: 'Sort subscriptions' })).toHaveAttribute('value', 'name:asc');
     await expect(row(page, name)).toBeVisible();
     expect(browserErrors.get(page)).toEqual([]);
 });

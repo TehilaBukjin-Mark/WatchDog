@@ -54,7 +54,12 @@ export default function SubscriptionTable({
     onSortChange,
     onResetFilters,
     onAdd,
-    children,
+    categoryFilter,
+    categoryOptions,
+    onCategoryChange,
+    ownershipFilter,
+    ownershipOptions,
+    onOwnershipChange,
     onViewDetails,
     onEdit,
     onRequestCancel,
@@ -83,12 +88,19 @@ export default function SubscriptionTable({
                 subscriptions={allSubscriptions}
                 status={statusFilter}
                 onStatusChange={onStatusChange}
+                category={categoryFilter}
+                categoryOptions={categoryOptions}
+                onCategoryChange={onCategoryChange}
+                ownership={ownershipFilter}
+                ownershipOptions={ownershipOptions}
+                onOwnershipChange={onOwnershipChange}
+                onResetFilters={onResetFilters}
                 sortBy={sortBy}
                 sortOrder={sortOrder}
                 onSortChange={onSortChange}
             />
 
-            {children}
+
 
             <div className="dashboard-table-scroll">
                 <table className="dashboard-table">

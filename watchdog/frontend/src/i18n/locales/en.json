@@ -68,6 +68,9 @@
     "Cloud": "Cloud"
   },
   "subscriptions": {
+    "toolbarCategory": "Category",
+    "toolbarPersonal": "Personal",
+    "toolbarSort": "Sort",
     "sortNextCharge": "Next charge",
     "count": "{{count}} subscriptions",
     "expensesAppearHere": "Your subscription expenses will appear here.",

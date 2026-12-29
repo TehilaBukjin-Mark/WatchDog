@@ -156,3 +156,11 @@
         transition: none;
     }
 }
+
+
+/* Selected filter state */
+.wd-select--filtered .wd-select-trigger {
+    background: var(--wd-hover-option);
+    border-color: var(--wd-products-forest);
+    color: var(--wd-products-forest);
+}
