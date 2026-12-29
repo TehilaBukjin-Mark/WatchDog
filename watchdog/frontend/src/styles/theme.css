@@ -227,3 +227,86 @@
 
     --wd-app-font-family: "WatchDog Shekel", "Plus Jakarta Sans", var(--wd-hebrew-font), sans-serif;
 }
+
+/* Legacy palette aliases are retained for historical page styles. */
+:root {
+    --color-background: #f3efe6;
+    --color-surface: #fcfaf4;
+    --color-primary: #624332;
+    --color-primary-hover: #493126;
+    --color-text: #362b24;
+    --color-text-secondary: #796b60;
+    --color-border: #dcd2c5;
+    --color-danger: #b33a3a;
+
+    --radius-sm: 6px;
+    --radius-md: 12px;
+}
+
+/* Shared dialog typography */
+:root {
+    --wd-dialog-font: var(--wd-app-font-family);
+    --wd-dialog-title-size: 24px;
+    --wd-dialog-label-size: 11px;
+    --wd-dialog-input-size: 15px;
+    --wd-dialog-button-size: 12px;
+    --wd-dialog-action-height: 32px;
+    --wd-dialog-action-padding: 12px;
+    --wd-dialog-action-gap: 8px;
+    --wd-dialog-action-align: flex-start;
+}
+
+@media (max-width: 640px) {
+    :root {
+        --wd-dialog-title-size: 22px;
+        --wd-dialog-input-size: 16px;
+    }
+}
+/* Shared action and standard field variants. */
+:root {
+    --wd-action-primary: var(--wd-products-green);
+    --wd-action-primary-hover: var(--wd-products-forest);
+    --wd-action-danger: var(--wd-products-danger);
+    --wd-action-danger-hover: #822f24;
+    --wd-action-height: 40px;
+    --wd-action-padding: 10px 22px;
+
+    --wd-control-height: 44px;
+    --wd-control-padding: 10px 14px;
+
+    --wd-status-success-bg: #ecfdf5;
+    --wd-status-success-border: #a7f3d0;
+    --wd-status-success-text: #065f46;
+    --wd-status-info-bg: #eff6ff;
+    --wd-status-info-border: #bfdbfe;
+    --wd-status-info-text: #1e40af;
+
+    --wd-icon-action-size: 36px;
+    --wd-icon-action-compact-size: 32px;
+    --wd-icon-action-dense-width: 26px;
+    --wd-icon-symbol-size: 19px;
+    --wd-icon-symbol-compact-size: 16px;
+    --wd-touch-target: 44px;
+
+    --wd-dialog-width: 560px;
+    --wd-dialog-compact-width: 440px;
+    --wd-dialog-radius: 36px;
+    --wd-dialog-compact-radius: 32px;
+    --wd-dialog-line: #e3dccf;
+    --wd-dialog-label: #747a73;
+    --wd-dialog-dog-size: 60px;
+    --wd-shadow-dialog: 0 30px 70px rgba(27, 43, 36, 0.34);
+}
+
+@media (max-width: 600px) {
+    :root {
+        --wd-dialog-dog-size: 52px;
+    }
+}
+
+@media (pointer: coarse) {
+    :root {
+        --wd-dialog-action-height: var(--wd-touch-target);
+        --wd-action-height: var(--wd-touch-target);
+    }
+}

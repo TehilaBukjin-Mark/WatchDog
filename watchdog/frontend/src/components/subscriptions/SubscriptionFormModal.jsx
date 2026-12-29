@@ -297,6 +297,7 @@ export default function SubscriptionFormModal({
             className="form-dialog"
             isOpen={isOpen}
             onClose={onClose}
+            closeDisabled={isSubmitting}
             title={isEditMode ? t("subscriptions.editTitle", { name: subscriptionToEdit.name }) : t("subscriptions.addNew")}
             closeLabel={t("common.close")}
             header={(

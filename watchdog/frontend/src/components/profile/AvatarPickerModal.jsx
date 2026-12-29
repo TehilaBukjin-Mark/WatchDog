@@ -4,6 +4,8 @@ import { getApiErrorMessage } from '../../utils/api-error.utils.js';
 import { localizeMessage } from '../../i18n/messages.js';
 import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
+import FormDialogHeading from '../common/FormDialogHeading.jsx';
+import '../../styles/confirm-dialog.css';
 import UserAvatar from '../common/UserAvatar.jsx';
 import { AVATARS, getAvatar } from '../../constants/avatars.constants.js';
 import useAuth from '../../hooks/useAuth.js';
@@ -55,8 +57,10 @@ export default function AvatarPickerModal({ onClose }) {
             isOpen
             onClose={handleClose}
             title={t("avatar.choose")}
-            showPaw={false}
-            size="sm"
+            closeDisabled={saving}
+            header={<FormDialogHeading title={t("avatar.choose")} showDog={false} />}
+            className="form-dialog confirm-dialog avatar-dialog"
+            size="lg"
         >
             <div className="avatar-picker" aria-busy={saving}>
                 <div className="avatar-picker-grid">
@@ -80,7 +84,7 @@ export default function AvatarPickerModal({ onClose }) {
 
                 {error && <p className="error" role="alert">{localizeMessage(error, t)}</p>}
 
-                <div className="form-dialog-actions wd-form-actions">
+                <div className="form-dialog-actions">
                     <Button
                         type="button"
                         variant="secondary"
@@ -92,7 +96,7 @@ export default function AvatarPickerModal({ onClose }) {
 
                     <Button
                         type="button"
-                        className="form-dialog-submit"
+                        className="form-dialog-submit form-dialog-submit--plain"
                         disabled={saving || selected === currentAvatarId}
                         onClick={handleSave}
                     >

@@ -1,9 +1,10 @@
 /* "Are you sure?" dialogs (built on form-dialog.css) */
 
-.modal-overlay .modal.form-dialog.confirm-dialog {
-    max-width: 440px;
+.modal-overlay .modal.form-dialog.confirm-dialog,
+.auth-recovery-card.form-dialog.confirm-dialog {
+    max-width: var(--wd-dialog-compact-width);
     padding: 30px;
-    border-radius: 32px;
+    border-radius: var(--wd-dialog-compact-radius);
 }
 
 .confirm-dialog-heading {
@@ -13,10 +14,11 @@
 }
 
 .confirm-dialog .dog-face {
-    --dog-size: 60px;
+    --dog-size: var(--wd-dialog-dog-size);
 }
 
-.modal-overlay .confirm-dialog .form-dialog-title {
+.modal-overlay .confirm-dialog .form-dialog-title,
+.auth-recovery-card .form-dialog-title {
     min-width: 0;
     font-size: var(--wd-dialog-title-size);
 }
@@ -73,25 +75,22 @@
 .form-dialog.confirm-dialog .form-dialog-actions .button:last-child {
     flex: 0 0 auto;
     border-color: transparent;
-    background: var(--wd-products-green);
+    background: var(--wd-action-primary);
     color: var(--wd-ui-white);
 }
 
 .form-dialog.confirm-dialog .form-dialog-actions .button--danger:last-child {
-    background: var(--wd-products-danger);
+    background: var(--wd-action-danger);
 }
 
 .form-dialog.confirm-dialog .form-dialog-actions .button--danger:last-child:hover:not(:disabled) {
-    background: #822f24;
+    background: var(--wd-action-danger-hover);
 }
 
 @media (max-width: 600px) {
-    .modal-overlay .modal.form-dialog.confirm-dialog {
+    .modal-overlay .modal.form-dialog.confirm-dialog,
+    .auth-recovery-card.form-dialog.confirm-dialog {
         padding: 24px 20px 20px;
-    }
-
-    .confirm-dialog .dog-face {
-        --dog-size: 52px;
     }
 
     .modal-overlay .confirm-dialog .form-dialog-title {

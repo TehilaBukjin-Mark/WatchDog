@@ -6,6 +6,7 @@ export default function Button({
     variant = 'primary',
     disabled = false,
     className = '',
+    size = 'md',
     ...props
 }) {
     return (
@@ -13,7 +14,7 @@ export default function Button({
             {...props}
             type={type}
             disabled={disabled}
-            className={`button button--${variant} ${className}`.trim()}
+            className={`button button--${variant}${size === 'sm' ? ' button--size-sm' : ''} ${className}`.trim()}
         >
             {children}
         </button>

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { CreditCard as EmptySubscriptionIcon } from 'lucide-react';
+import { CreditCard as EmptySubscriptionIcon, Crown, UserRound, Users } from 'lucide-react';
 import PageEmptyState from '../common/PageEmptyState.jsx';
 import React from 'react';
 import BrandLogo from './BrandLogo.jsx';
@@ -29,7 +29,15 @@ function getServiceNote(sub, t) {
     const shared = others === 0
         ? t('subscriptions.sharedLabel')
         : t('subscriptions.sharedWithOthers', { count: others });
-    return `${category} · ${shared}`;
+    return (
+        <>
+            <span>{category} · </span>
+            <span className="dashboard-shared-note">
+                <Users size={12} aria-hidden="true" />
+                <span>{shared}</span>
+            </span>
+        </>
+    );
 }
 
 export default function SubscriptionTable({
@@ -161,7 +169,21 @@ export default function SubscriptionTable({
                                             </span>
 
                                             <span className="dashboard-service-text">
-                                                <strong dir="auto">{sub.name}</strong>
+                                                <span className="dashboard-service-name">
+                                                    <strong dir="auto">{sub.name}</strong>
+                                                    {sub.isShared && (
+                                                        <span className={[
+                                                            'dashboard-role',
+                                                            sub.isOwner ? 'role-owner' : 'role-member',
+                                                            canceled ? 'role-canceled' : ''
+                                                        ].filter(Boolean).join(' ')}>
+                                                            {sub.isOwner
+                                                                ? <Crown size={12} aria-hidden="true" />
+                                                                : <UserRound size={12} aria-hidden="true" />}
+                                                            {t(sub.isOwner ? 'details.owner' : 'details.member')}
+                                                        </span>
+                                                    )}
+                                                </span>
                                                 <small>{getServiceNote(sub, t)}</small>
                                             </span>
                                         </button>

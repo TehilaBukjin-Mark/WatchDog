@@ -236,31 +236,6 @@
     margin: 0;
 }
 
-.wd-auth-card .form-control {
-    gap: 6px;
-    margin: 0;
-}
-
-.wd-auth-card .form-control label {
-    color: var(--wd-brand-ink);
-    font-size: var(--wd-font-sm);
-    font-weight: var(--wd-weight-semibold);
-}
-
-.wd-auth-card .form-control input {
-    min-height: 44px;
-    padding: 11px 14px;
-    background: var(--wd-ui-surface);
-    border: 1px solid var(--wd-ui-border);
-    border-radius: var(--wd-radius-input);
-    color: var(--wd-brand-ink);
-    font-size: var(--wd-font-body-sm);
-}
-
-.wd-auth-card .form-control input:focus {
-    outline-color: var(--wd-ui-focus);
-}
-
 .wd-auth-card .auth-form .button--primary {
     position: relative;
     min-height: 49px;
@@ -269,14 +244,15 @@
     padding-inline: 20px 56px;
     margin-top: 5px;
     border-radius: var(--wd-radius-pill);
-    background: var(--wd-ui-primary);
-    color: white;
+    background: var(--wd-action-primary);
+    color: var(--wd-ui-white);
+    font-size: var(--wd-font-md);
     font-weight: var(--wd-weight-strong);
     text-align: start;
 }
 
 .wd-auth-card .auth-form .button--primary:hover:not(:disabled) {
-    background: var(--wd-ui-primary-hover);
+    background: var(--wd-action-primary-hover);
 }
 
 .wd-auth-card .auth-form .button--primary::after {
@@ -301,18 +277,6 @@
     align-items: center;
     gap: 10px;
     margin-top: 18px;
-    font-size: var(--wd-font-sm);
-    color: var(--wd-ui-muted);
-}
-
-.wd-auth-card a {
-    color: var(--wd-brand-forest);
-    font-weight: var(--wd-weight-semibold);
-    text-decoration: none;
-}
-
-.wd-auth-card a:hover {
-    text-decoration: underline;
 }
 
 .wd-auth-card .error {

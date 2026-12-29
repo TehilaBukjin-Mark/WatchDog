@@ -4,28 +4,6 @@
     padding: 40px 16px;
 }
 
-.auth-card {
-    width: 100%;
-    max-width: 440px;
-    background: var(--wd-ui-white);
-    border: 1px solid var(--wd-ui-line-cool);
-    border-radius: var(--wd-radius-input);
-    padding: 28px;
-    box-shadow: var(--wd-shadow-soft);
-}
-
-.auth-card h1,
-.profile-header h1 {
-    margin: 0 0 8px;
-    font-size: 1.5rem;
-}
-
-.auth-subtitle {
-    margin: 0 0 20px;
-    color: #6b7280;
-    font-size: 0.95rem;
-}
-
 .auth-form {
     display: flex;
     flex-direction: column;
@@ -38,12 +16,13 @@
     flex-direction: column;
     gap: 8px;
     margin-top: 20px;
-    font-size: 0.9rem;
-    color: #4b5563;
+    font-size: var(--wd-font-body-sm);
+    color: var(--wd-ui-muted);
 }
 
 .auth-links a {
-    color: #2563eb;
+    color: var(--wd-products-forest);
+    font-weight: var(--wd-weight-semibold);
     text-decoration: none;
 }
 
@@ -55,55 +34,19 @@
     padding: 12px 14px;
     border-radius: var(--wd-radius-sm);
     margin-bottom: 16px;
-    font-size: 0.92rem;
+    font-size: var(--wd-font-body-sm);
 }
 
 .status-banner--success {
-    background-color: #ecfdf5;
-    border: 1px solid #a7f3d0;
-    color: #065f46;
+    background-color: var(--wd-status-success-bg);
+    border: 1px solid var(--wd-status-success-border);
+    color: var(--wd-status-success-text);
 }
 
 .status-banner--info {
-    background-color: #eff6ff;
-    border: 1px solid #bfdbfe;
-    color: #1e40af;
+    background-color: var(--wd-status-info-bg);
+    border: 1px solid var(--wd-status-info-border);
+    color: var(--wd-status-info-text);
 }
 
-.profile-page {
-    max-width: 680px;
-    margin: 0 auto;
-    padding: 32px 16px 80px;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-}
-
-.profile-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 16px;
-    flex-wrap: wrap;
-}
-
-.profile-section {
-    background: var(--wd-ui-white);
-    border: 1px solid var(--wd-ui-line-cool);
-    border-radius: var(--wd-radius-input);
-    padding: 24px;
-}
-
-.profile-section h2 {
-    margin: 0 0 12px;
-    font-size: 1.15rem;
-}
-
-.checkbox-control {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 0.95rem;
-    cursor: pointer;
-}
 .auth-language-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }

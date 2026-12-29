@@ -11,11 +11,12 @@ export default function Modal({
     showPaw = false,
     className = '',
     header = null,
-    closeLabel
+    closeLabel,
+    closeDisabled = false
 }) {
     const { t } = useTranslation();
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen || closeDisabled) return;
 
         const handleKeyDown = (event) => {
             if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -28,7 +29,7 @@ export default function Modal({
         return () => {
             document.removeEventListener('keydown', handleKeyDown);
         };
-    }, [isOpen, onClose]);
+    }, [isOpen, onClose, closeDisabled]);
 
     if (!isOpen) return null;
 
@@ -36,7 +37,7 @@ export default function Modal({
         <div
             className="modal-overlay"
             onClick={(event) => {
-                if (event.target === event.currentTarget) {
+                if (!closeDisabled && event.target === event.currentTarget) {
                     onClose?.();
                 }
             }}
@@ -64,6 +65,7 @@ export default function Modal({
                         className="modal-close"
                         aria-label={closeLabel ?? t("feedback.close", { defaultValue: "Close" })}
                         onClick={onClose}
+                        disabled={closeDisabled}
                     >
                         <X size={18} />
                     </button>

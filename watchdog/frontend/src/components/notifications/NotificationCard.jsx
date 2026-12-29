@@ -84,6 +84,8 @@ export default function NotificationCard({
                 <IconButton
                     label={isRead ? t("notifications.markUnread") : t("notifications.markRead")}
                     className="wd-notification-read-toggle"
+                    size="compact"
+                    variant="muted"
                     indicator={isRead}
                     disabled={readToggleDisabled}
                     onClick={(event) => {
@@ -98,6 +100,7 @@ export default function NotificationCard({
                 <IconButton
                     label={t("notifications.deleteNamed", { title: localizeMessage(notification.title, t) })}
                     className="wd-notification-delete"
+                    size="compact"
                     variant="danger"
                     disabled={actionsDisabled}
                     onClick={(event) => {

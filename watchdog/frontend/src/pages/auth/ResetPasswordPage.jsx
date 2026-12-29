@@ -1,10 +1,10 @@
 import { localizeMessage } from '../../i18n/messages.js';
-import LanguageSwitcher from '../../components/common/LanguageSwitcher.jsx';
+import AuthRecoveryLayout from '../../components/auth/AuthRecoveryLayout.jsx';
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Button from '../../components/common/Button.jsx';
-import { Input } from '../../components/common/FormControls.jsx';
+import DialogPasswordField from '../../components/common/DialogPasswordField.jsx';
 import Error from '../../components/common/Error.jsx';
 import Loading from '../../components/common/Loading.jsx';
 import * as authApi from '../../api/auth.api.js';
@@ -57,58 +57,55 @@ export default function ResetPasswordPage() {
     };
 
     return (
-        <main className="auth-page">
-            <section className="auth-card">
-                <div className="auth-language-row"><LanguageSwitcher /></div>
-                <h1>{t("auth.resetTitle", { defaultValue: "Reset Password" })}</h1>
-                <p className="auth-subtitle">{t("auth.resetIntro", { defaultValue: "Choose a new password for your WatchDog account." })}</p>
-
-                {!resetToken && (
-                    <Error message={t("auth.resetInvalid", { defaultValue: "This password reset link is invalid or incomplete. Please request a new reset email." })} />
-                )}
-                {errorMessage && <Error message={errorMessage} />}
-                {successMessage && (
-                    <div className="status-banner status-banner--success" role="status">
-                        {localizeMessage(successMessage, t)}
-                    </div>
-                )}
-                {isSubmitting && <Loading message="Resetting password..." />}
-
-                {!successMessage && resetToken && (
-                    <form className="auth-form" onSubmit={handleSubmit} noValidate>
-                        <Input
-                            id="reset-new-password"
-                            label={t("auth.newPassword", { defaultValue: "New Password" })}
-                            type="password"
-                            value={newPassword}
-                            onChange={(e) => setNewPassword(e.target.value)}
-                            autoComplete="new-password"
-                            disabled={isSubmitting}
-                            required
-                        />
-
-                        <Input
-                            id="reset-confirm-password"
-                            label={t("auth.confirmNewPassword", { defaultValue: "Confirm New Password" })}
-                            type="password"
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            autoComplete="new-password"
-                            disabled={isSubmitting}
-                            required
-                        />
-
-                        <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? t("auth.updating", { defaultValue: "Updating..." }) : t("auth.resetTitle", { defaultValue: "Reset Password" })}
-                        </Button>
-                    </form>
-                )}
-
-                <div className="auth-links">
+        <AuthRecoveryLayout
+            title={t("auth.resetTitle", { defaultValue: "Reset Password" })}
+            subtitle={t("auth.resetIntro", { defaultValue: "Choose a new password for your WatchDog account." })}
+            tone={successMessage ? 'success' : !resetToken || errorMessage ? 'danger' : 'neutral'}
+            links={(
+                <>
                     <Link to="/login">{t("auth.goSignIn", { defaultValue: "Go to Sign In" })}</Link>
                     <Link to="/forgot-password">{t("auth.requestReset", { defaultValue: "Request a new reset link" })}</Link>
+                </>
+            )}
+        >
+            {!resetToken && (
+                <Error message={t("auth.resetInvalid", { defaultValue: "This password reset link is invalid or incomplete. Please request a new reset email." })} />
+            )}
+            {errorMessage && <Error message={errorMessage} />}
+            {successMessage && (
+                <div className="status-banner status-banner--success" role="status">
+                    {localizeMessage(successMessage, t)}
                 </div>
-            </section>
-        </main>
+            )}
+            {isSubmitting && <Loading message="Resetting password..." />}
+
+            {!successMessage && resetToken && (
+                <form className="form-dialog-form form-dialog-form--single" onSubmit={handleSubmit} noValidate>
+                    <DialogPasswordField
+                        id="reset-new-password"
+                        label={t("auth.newPassword", { defaultValue: "New Password" })}
+                        value={newPassword}
+                        onChange={setNewPassword}
+                        autoComplete="new-password"
+                        disabled={isSubmitting}
+                    />
+
+                    <DialogPasswordField
+                        id="reset-confirm-password"
+                        label={t("auth.confirmNewPassword", { defaultValue: "Confirm New Password" })}
+                        value={confirmPassword}
+                        onChange={setConfirmPassword}
+                        autoComplete="new-password"
+                        disabled={isSubmitting}
+                    />
+
+                    <div className="form-dialog-actions">
+                        <Button type="submit" className="form-dialog-submit form-dialog-submit--plain" disabled={isSubmitting}>
+                            {isSubmitting ? t("auth.updating", { defaultValue: "Updating..." }) : t("auth.resetTitle", { defaultValue: "Reset Password" })}
+                        </Button>
+                    </div>
+                </form>
+            )}
+        </AuthRecoveryLayout>
     );
 }

@@ -477,6 +477,8 @@ button.highlight-title:hover {
 }
 
 .dashboard-service {
+    min-width: 0;
+    max-width: 100%;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -521,12 +523,23 @@ button.highlight-title:hover {
 }
 
 .dashboard-service-text {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 3px;
 }
 
+.dashboard-service-name {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
 .dashboard-service-text strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: var(--wd-font-md);
     font-weight: var(--wd-weight-strong);
 }
@@ -541,8 +554,27 @@ button.highlight-title:hover {
     color: var(--wd-ui-muted);
 }
 
-.dashboard-status {
+.dashboard-service-text small {
+    flex-wrap: wrap;
+}
+
+.dashboard-shared-note {
     display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.dashboard-shared-note svg,
+.dashboard-role svg {
+    flex-shrink: 0;
+}
+
+.dashboard-status,
+.dashboard-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     padding: 5px 10px;
     border-radius: var(--wd-radius-pill);
     font-size: 11.5px;
@@ -550,7 +582,8 @@ button.highlight-title:hover {
     white-space: nowrap;
 }
 
-.dashboard-status.status-active {
+.dashboard-status.status-active,
+.dashboard-role.role-owner {
     background: var(--wd-products-count);
     color: var(--wd-products-count-text);
 }
@@ -560,12 +593,14 @@ button.highlight-title:hover {
     color: var(--wd-products-warning-chip-text);
 }
 
-.dashboard-status.status-introductory {
+.dashboard-status.status-introductory,
+.dashboard-role.role-member {
     background: #e3ebf4;
     color: #41607c;
 }
 
-.dashboard-status.status-canceled {
+.dashboard-status.status-canceled,
+.dashboard-role.role-canceled {
     background: #ebe8e2;
     color: #6b645a;
 }
@@ -649,28 +684,6 @@ button.highlight-title:hover {
 
 .dashboard-row-actions {
     position: relative;
-}
-
-.dashboard-row-actions .dashboard-row-trigger {
-    border: 0;
-    padding: 0;
-    background: transparent;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--wd-radius-sm);
-    cursor: pointer;
-    list-style: none;
-    color: var(--wd-ui-muted);
-}
-
-.dashboard-row-actions .dashboard-row-trigger::-webkit-details-marker {
-    display: none;
-}
-
-.dashboard-row-actions .dashboard-row-trigger:hover {
-    background: var(--wd-ui-line-soft);
 }
 
 .dashboard-row-menu {

@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import Button from '../common/Button.jsx';
 import ConfirmationModal from '../common/ConfirmationModal.jsx';
-import { Input } from '../common/FormControls.jsx';
+import { Field, FormDialogTitle } from '../common/FormDialog.jsx';
+import { PawPrint } from 'lucide-react';
 import Error from '../common/Error.jsx';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
 import { isValidEmail } from '../../utils/auth.utils.js';
@@ -178,21 +179,22 @@ export default function SubscriptionDetailsModal({
     return (
 
         <Modal
-           size="md"
-           showPaw
-           isOpen={isOpen}
-           onClose={onClose}
-           title={name}
-           header={subscription.icon ? (
-              <div className="modal-title">
-                  <BrandLogo
-                      icon={subscription.icon}
-                      category={category}
-                      size={28}
-                  />
-                   <h2>{name}</h2>
-               </div>
-            ) : null}
+            size="md"
+            className="form-dialog form-dialog--medium subscription-details-dialog"
+            isOpen={isOpen}
+            onClose={onClose}
+            closeDisabled={isActionPending}
+            title={name}
+            header={(
+                <div className="modal-title">
+                    {subscription.icon ? (
+                        <BrandLogo icon={subscription.icon} category={category} size={28} />
+                    ) : (
+                        <span className="modal-paw" aria-hidden="true"><PawPrint size={16} /></span>
+                    )}
+                    <FormDialogTitle subject={name} />
+                </div>
+            )}
         >
             <div className="sub-details">
                 {actionError && <Error message={actionError} />}
@@ -217,7 +219,7 @@ export default function SubscriptionDetailsModal({
                         <h3>{t("details.invitation")}</h3>
                         <p>{t("details.invitationDescription")}</p>
 
-                        <div className="sub-form-actions">
+                        <div className="form-dialog-actions">
                             <Button
                                 variant="secondary"
                                 disabled={isActionPending}
@@ -227,6 +229,7 @@ export default function SubscriptionDetailsModal({
                             </Button>
 
                             <Button
+                                className="form-dialog-submit form-dialog-submit--plain"
                                 disabled={isActionPending}
                                 onClick={() => handleInvitationResponse('accept')}
                             >
@@ -323,14 +326,17 @@ export default function SubscriptionDetailsModal({
                             {t("details.paymentStatus")} {t(`details.${currentParticipant.paymentStatus}`)}
                         </p>
 
-                        <Button
-                            disabled={isActionPending}
-                            onClick={handlePaymentToggle}
-                        >
-                            {currentParticipant.paymentStatus === 'Paid'
-                                ? t("details.markUnpaid")
-                                : t("details.markPaid")}
-                        </Button>
+                        <div className="form-dialog-actions">
+                            <Button
+                                className="form-dialog-submit form-dialog-submit--plain"
+                                disabled={isActionPending}
+                                onClick={handlePaymentToggle}
+                            >
+                                {currentParticipant.paymentStatus === 'Paid'
+                                    ? t("details.markUnpaid")
+                                    : t("details.markPaid")}
+                            </Button>
+                        </div>
                     </section>
                 )}
 
@@ -344,26 +350,28 @@ export default function SubscriptionDetailsModal({
                             </p>
                         )}
 
-                        <form onSubmit={handleInvite} noValidate>
-                            <Input
-                                id="participant-email"
-                                label={t("details.emailAddress")}
-                                type="email"
-                                value={inviteEmail}
-                                placeholder="name@example.com"
-                                disabled={isActionPending}
-                                required
-                                onChange={(event) => {
-                                    setInviteEmail(event.target.value);
-                                    setInviteError('');
-                                }}
-                            />
+                        <form className="form-dialog-form form-dialog-form--single" onSubmit={handleInvite} noValidate>
+                            <Field id="participant-email" label={t("details.emailAddress")}>
+                                <input
+                                    id="participant-email"
+                                    type="email"
+                                    value={inviteEmail}
+                                    placeholder="name@example.com"
+                                    disabled={isActionPending}
+                                    required
+                                    onChange={(event) => {
+                                        setInviteEmail(event.target.value);
+                                        setInviteError('');
+                                    }}
+                                />
+                            </Field>
 
                             {inviteError && <Error message={typeof inviteError === "object" ? t(inviteError.key) : inviteError} />}
 
-                            <div className="sub-form-actions">
+                            <div className="form-dialog-actions">
                                 <Button
                                     type="submit"
+                                    className="form-dialog-submit form-dialog-submit--plain"
                                     disabled={isActionPending}
                                 >
                                     {isActionPending ? t("details.sending") : t("details.sendInvitation")}

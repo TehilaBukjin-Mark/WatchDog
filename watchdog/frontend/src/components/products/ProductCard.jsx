@@ -5,6 +5,7 @@ import { ArrowRight, File, Pencil, Trash2 } from 'lucide-react';
 import Card from '../common/Card.jsx';
 import ProductThumbnail from './ProductThumbnail.jsx';
 import Button from '../common/Button.jsx';
+import IconButton from '../common/IconButton.jsx';
 
 import {
     formatShortMonthDate,
@@ -120,27 +121,29 @@ export function ProductCardView({
                 </Button>
 
                 <div className="wd-product-icon-actions">
-                <button
-                    type="button"
-                    className="wd-product-edit-button"
-                    disabled={disabled}
-                    onClick={() => onEdit?.(product)}
-                    aria-label={t("products.editName", { defaultValue: "Edit {{name}}", name: product.name })}
-                    title={t("common.edit", { defaultValue: "Edit" })}
-                >
-                    <Pencil size={16} strokeWidth={1.75} />
-                </button>
+                    <IconButton
+                        className="wd-product-edit-button"
+                        variant="muted"
+                        size="dense"
+                        disabled={disabled}
+                        onClick={() => onEdit?.(product)}
+                        label={t("products.editName", { defaultValue: "Edit {{name}}", name: product.name })}
+                        title={t("common.edit", { defaultValue: "Edit" })}
+                    >
+                        <Pencil strokeWidth={1.75} />
+                    </IconButton>
 
-                <button
-                    type="button"
-                    className="wd-product-delete-button"
-                    disabled={disabled}
-                    onClick={() => onDelete(product)}
-                    aria-label={t("products.deleteName", { defaultValue: "Delete {{name}}", name: product.name })}
-                    title={t("products.delete", { defaultValue: "Delete" })}
-                >
-                    <Trash2 size={15} strokeWidth={1.75} />
-                </button>
+                    <IconButton
+                        className="wd-product-delete-button"
+                        variant="danger"
+                        size="dense"
+                        disabled={disabled}
+                        onClick={() => onDelete(product)}
+                        label={t("products.deleteName", { defaultValue: "Delete {{name}}", name: product.name })}
+                        title={t("common.delete", { defaultValue: "Delete" })}
+                    >
+                        <Trash2 strokeWidth={1.75} />
+                    </IconButton>
                 </div>
             </div>
         </Card>

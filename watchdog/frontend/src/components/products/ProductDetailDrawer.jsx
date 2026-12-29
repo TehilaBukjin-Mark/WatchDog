@@ -16,6 +16,7 @@ import {
     Store,
 } from 'lucide-react';
 import Button from '../common/Button';
+import IconButton from '../common/IconButton.jsx';
 import { FormDialogTitle } from '../common/FormDialog';
 import ProductThumbnail from './ProductThumbnail';
 import {
@@ -417,12 +418,12 @@ export default function ProductDetailDrawer({
                 {getNameParts(doc.fileName).extension}
             </span>
             <div className="wd-document-actions">
-                <button type="submit" disabled={isMutating} aria-label={t("products.saveFileName")} title={t("common.save")}>
-                    <Check size={15} />
-                </button>
-                <button type="button" disabled={isMutating} onClick={cancelRename} aria-label={t("products.cancelRename")} title={t("common.cancel")}>
-                    <X size={15} />
-                </button>
+                <IconButton type="submit" size="compact" disabled={isMutating} label={t("products.saveFileName")} title={t("common.save")}>
+                    <Check />
+                </IconButton>
+                <IconButton size="compact" variant="muted" disabled={isMutating} onClick={cancelRename} label={t("products.cancelRename")} title={t("common.cancel")}>
+                    <X />
+                </IconButton>
             </div>
         </div>
         {renameError && (
@@ -445,42 +446,46 @@ export default function ProductDetailDrawer({
 
                                                     {renameDocId !== doc._id && (
 <div className="wd-document-actions">
-        <button
-            type="button"
+        <IconButton
+            size="compact"
+            variant="muted"
             disabled={isMutating}
             onClick={() => startRename(doc)}
-            aria-label={t("products.renameFile", { name: doc.fileName })}
+            label={t("products.renameFile", { name: doc.fileName })}
             title={t("products.rename")}
         >
-            <Pencil size={15} />
-        </button>
-                                                        <button
-                                                            type="button"
+            <Pencil />
+        </IconButton>
+                                                        <IconButton
+                                                            size="compact"
+                                                            variant="muted"
                                                             onClick={() => handlePreviewDocument(doc)}
                                                             disabled={loadingPreview}
                                                             title={t("products.preview")}
-                                                            aria-label={t("products.previewName", { name: doc.fileName })}
+                                                            label={t("products.previewName", { name: doc.fileName })}
                                                         >
-                                                            <Eye size={15} />
-                                                        </button>
-                                                        <button
-                                                            type="button"
+                                                            <Eye />
+                                                        </IconButton>
+                                                        <IconButton
+                                                            size="compact"
+                                                            variant="muted"
                                                             onClick={() => handleDownloadDocument(doc)}
                                                             title={t("products.download")}
-                                                            aria-label={t("products.downloadName", { name: doc.fileName })}
+                                                            label={t("products.downloadName", { name: doc.fileName })}
                                                         >
-                                                            <Download size={15} />
-                                                        </button>
-                                                        <button
-                                                            type="button"
+                                                            <Download />
+                                                        </IconButton>
+                                                        <IconButton
+                                                            size="compact"
+                                                            variant="danger"
                                                             className="is-danger"
                                                             onClick={() => handleRemoveDocument(doc._id)}
                                                             disabled={isMutating || deletingDocId !== null}
                                                             title={t("products.delete")}
-                                                            aria-label={t("products.deleteName", { name: doc.fileName })}
+                                                            label={t("products.deleteName", { name: doc.fileName })}
                                                         >
-                                                            <Trash2 size={15} />
-                                                        </button>
+                                                            <Trash2 />
+                                                        </IconButton>
                                                     </div>
 )}
                                                 </li>
@@ -576,13 +581,14 @@ export default function ProductDetailDrawer({
                                     <Download size={16} />
                                     {t("products.download")}
                                 </Button>
-                                <button
-                                    type="button"
+                                <IconButton
+                                    size="compact"
+                                    variant="muted"
                                     onClick={closePreview}
-                                    aria-label={t("products.closePreview")}
+                                    label={t("products.closePreview")}
                                 >
-                                    <X size={20} />
-                                </button>
+                                    <X />
+                                </IconButton>
                             </div>
                         </div>
 

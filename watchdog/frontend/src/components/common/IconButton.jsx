@@ -1,21 +1,26 @@
-﻿import React from 'react';
+﻿import React, { forwardRef } from 'react';
 
-export default function IconButton({
+const IconButton = forwardRef(function IconButton({
     children,
     label,
+    title = label,
     variant = 'default',
+    size = 'md',
     indicator = false,
     className = '',
     type = 'button',
     ...props
-}) {
+}, ref) {
+    const sizeClass = size === 'compact' || size === 'dense' ? ` wd-icon-button--size-${size}` : '';
+
     return (
         <button
             {...props}
+            ref={ref}
             type={type}
-            title={label}
+            title={title}
             aria-label={label}
-            className={`wd-icon-button wd-icon-button--${variant} ${className}`.trim()}
+            className={`wd-icon-button wd-icon-button--${variant}${sizeClass} ${className}`.trim()}
         >
             <span className="wd-icon-button-symbol" aria-hidden="true">
                 {children}
@@ -25,4 +30,6 @@ export default function IconButton({
             </span>
         </button>
     );
-}
+});
+
+export default IconButton;

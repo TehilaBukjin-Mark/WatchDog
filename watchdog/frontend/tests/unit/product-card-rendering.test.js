@@ -11,6 +11,7 @@ let ProductFiltersView;
 let ProductThumbnail;
 let ProductFilters;
 let Button;
+let IconButton;
 
 const makeProduct = (overrides = {}) => ({
     _id: 'product-1',
@@ -42,7 +43,7 @@ const getButtons = (html) => html.match(/<button\b[\s\S]*?<\/button>/g) || [];
 const findButtonElements = (node) => {
     if (Array.isArray(node)) return node.flatMap(findButtonElements);
     if (!React.isValidElement(node)) return [];
-    if (node.type === Button || node.type === 'button') return [node];
+    if (node.type === Button || node.type === IconButton || node.type === 'button') return [node];
     return findButtonElements(node.props.children);
 };
 
@@ -65,6 +66,10 @@ describe('ProductCard', () => {
 
         Button = (
             await server.ssrLoadModule('/src/components/common/Button.jsx')
+        ).default;
+
+        IconButton = (
+            await server.ssrLoadModule('/src/components/common/IconButton.jsx')
         ).default;
     });
 
@@ -119,8 +124,8 @@ describe('ProductCard', () => {
 
         assert.equal(buttons.length, 3);
         const details = buttons.find(b => b.props['aria-label']?.startsWith('Receipts & details for '));
-        const edit = buttons.find(b => b.props['aria-label'] === 'Edit Television');
-        const remove = buttons.find(b => b.props['aria-label'] === 'Delete Television');
+        const edit = buttons.find(b => b.type === IconButton && b.props.label === 'Edit Television');
+        const remove = buttons.find(b => b.type === IconButton && b.props.label === 'Delete Television');
 
         assert.ok(details);
         assert.ok(edit);
