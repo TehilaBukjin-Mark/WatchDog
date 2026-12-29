@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import * as subscriptionsApi from '../../api/subscriptions.api.js';
 import Button from '../../components/common/Button.jsx';
 import Loading from '../../components/common/Loading.jsx';
@@ -44,6 +44,28 @@ const OWNERSHIP_OPTIONS = [
 export default function SubscriptionsPage() {
     const { t, i18n } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
+    const location = useLocation();
+    const navigate = useNavigate();
+
+    const highlightSubscription = (subscription) => {
+        navigate(
+            {
+                pathname: location.pathname,
+                search: location.search,
+                hash: location.hash
+            },
+            {
+                replace: true,
+                state: {
+                    ...location.state,
+                    notificationTarget: {
+                        entityType: 'Subscription',
+                        entityId: getNotificationTargetId(subscription)
+                    }
+                }
+            }
+        );
+    };
     const { user } = useAuth();
     const openDetailsModal = (subscription) => {
         setSearchParams((previous) => {
@@ -432,7 +454,7 @@ export default function SubscriptionsPage() {
                         <DashboardHighlights
                             subscriptions={subscriptions}
                             summary={summary}
-                            onViewDetails={openDetailsModal}
+                            onHighlightSubscription={highlightSubscription}
                             onCategorySelect={(category) => {
                                 setCategoryFilter(previous =>
                                     previous === category ? 'ALL' : category

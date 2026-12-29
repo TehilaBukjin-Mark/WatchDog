@@ -803,5 +803,17 @@
     "previous": "הקודם",
     "next": "הבא",
     "page": "עמוד {{page}}"
+  },
+  "monthlyCost": {
+    "breakdown": "פירוט הוצאות",
+    "today": "היום · {{date}}",
+    "throughToday": "חיובים עד היום",
+    "remaining": "יתרה לחודש",
+    "calculation_one": "חיוב אחד × {{amount}}",
+    "calculation_two": "{{count}} חיובים × {{amount}}",
+    "calculation_many": "{{count}} חיובים × {{amount}}",
+    "calculation_other": "{{count}} חיובים × {{amount}}",
+    "total": "סה״כ החודש",
+    "empty": "אין חיובים החודש."
   }
 }
