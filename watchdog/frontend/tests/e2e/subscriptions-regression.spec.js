@@ -1245,3 +1245,160 @@ test('redesigned dashboard and timeline follow the saved language without changi
     await expect(row(page, name)).toBeVisible();
     expect(browserErrors.get(page)).toEqual([]);
 });
+
+test('Monthly cost breakdown: real API, totals and navigation', async ({ page }) => {
+    await protect(page);
+    await register(page, account());
+
+    const card = page.locator('.monthly-cost-card');
+    const openBreakdown = card.locator('.monthly-cost-open');
+    const dialog = page.getByRole('dialog', {
+        name: 'Cost breakdown',
+        exact: true
+    });
+
+    const money = text =>
+        Math.round(Number(text.replace(/[^\d.]/g, '')) * 100);
+
+    // Empty account.
+    await expect(card.locator('.highlight-total')).toContainText('0.00');
+    await expect(openBreakdown).toBeEnabled();
+
+    await openBreakdown.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.monthly-breakdown-row')).toHaveCount(0);
+    await expect(dialog.locator('.monthly-breakdown-empty')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    // Create a daily subscription using the real backend.
+    const dailyName = 'QA Monthly Daily';
+    let form = await openAdd(page);
+
+    await fillForm(page, form, dailyName, '3', 'daily');
+    await chooseOption(form.locator('#sub-currency'), 'ILS');
+
+    const billingDate = await localDate(page);
+    await form.locator('#sub-billing-date').fill(billingDate);
+
+    await submitCreate(page, form, dailyName);
+
+    // Create a monthly subscription.
+    const monthlyName = 'QA Monthly Fixed';
+    form = await openAdd(page);
+
+    await fillForm(page, form, monthlyName, '25', 'monthly');
+    await chooseOption(form.locator('#sub-currency'), 'ILS');
+    await form.locator('#sub-billing-date').fill(billingDate);
+
+    await submitCreate(page, form, monthlyName);
+
+    const [year, month, day] = billingDate.split('-').map(Number);
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const dailyCharges = daysInMonth - day + 1;
+
+    const expectedDaily = dailyCharges * 300;
+    const expectedMonthly = 2500;
+    const expectedTotal = expectedDaily + expectedMonthly;
+
+    await expect.poll(async () =>
+        money(await card.locator('.highlight-total').innerText())
+    ).toBe(expectedTotal);
+
+    await expect(card.locator('.monthly-cost-date')).toHaveCount(2);
+    await expect(card.locator('.monthly-cost-date').first()).not.toBeEmpty();
+    await expect(card.locator('.monthly-cost-date').last()).toContainText('Today');
+
+    // Compare elapsed and remaining amounts to the total.
+    const values = card.locator('.monthly-cost-values strong');
+    await expect(values).toHaveCount(2);
+
+    const paid = money(await values.nth(0).innerText());
+    const remaining = money(await values.nth(1).innerText());
+
+    expect(paid + remaining).toBe(expectedTotal);
+
+    const progress = Number(await card.getByRole('progressbar')
+        .getAttribute('aria-valuenow'));
+
+    expect(progress).toBeCloseTo(paid / expectedTotal * 100, 0);
+
+    // Verify the popup uses the same totals.
+    await openBreakdown.click();
+    await expect(dialog).toBeVisible();
+
+    const rows = dialog.locator('.monthly-breakdown-row');
+    await expect(rows).toHaveCount(2);
+
+    const dailyRow = rows.filter({ hasText: dailyName });
+    const monthlyRow = rows.filter({ hasText: monthlyName });
+
+    expect(money(await dailyRow.locator(
+        '.monthly-breakdown-amount'
+    ).innerText())).toBe(expectedDaily);
+
+    expect(money(await monthlyRow.locator(
+        '.monthly-breakdown-amount'
+    ).innerText())).toBe(expectedMonthly);
+
+    await expect(dailyRow.locator(
+        '.monthly-breakdown-calculation'
+    )).toContainText(String(dailyCharges));
+
+    await expect(dialog.locator('.dashboard-service-icon')).toHaveCount(2);
+
+    const amounts = await dialog.locator(
+        '.monthly-breakdown-amount'
+    ).allTextContents();
+
+    expect(amounts.reduce((sum, amount) =>
+        sum + money(amount), 0
+    )).toBe(expectedTotal);
+
+    expect(money(await dialog.locator(
+        '.monthly-breakdown-total strong'
+    ).last().innerText())).toBe(expectedTotal);
+
+
+    // Monthly breakdown filter isolation.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await page.goto('/subscriptions?q=' + encodeURIComponent(monthlyName));
+
+    await expect(row(page, monthlyName)).toBeVisible();
+    await expect(row(page, dailyName)).toHaveCount(0);
+
+    await expect.poll(async () =>
+        money(await card.locator('.highlight-total').innerText())
+    ).toBe(expectedTotal);
+
+    await openBreakdown.click();
+    await expect(dialog).toBeVisible();
+    await expect(rows).toHaveCount(2);
+
+    // Navigate from the popup to the subscription.
+    await dailyRow.getByRole('button', {
+        name: dailyName
+    }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(row(page, dailyName)).toBeVisible();
+    await expect(row(page, dailyName)).toBeInViewport();
+    await expect(row(page, dailyName))
+        .toHaveClass(/dashboard-row-notification-highlight/);
+
+    // Reopening and closing must not change the summary.
+    await openBreakdown.click();
+    await expect(dialog).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    expect(money(await card.locator(
+        '.highlight-total'
+    ).innerText())).toBe(expectedTotal);
+
+    expect(browserErrors.get(page)).toEqual([]);
+});

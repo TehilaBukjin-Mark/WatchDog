@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 const {
   getActiveBillingTerms,
-  calculateCurrentMonthExpectedILS,
+  calculateMonthlyChargeBreakdown,
   validateInstallmentsRule,
   formatSubscriptionResponse,
   subscriptionService,
@@ -218,7 +218,7 @@ describe('Annual installments (Issue 5.1)', () => {
 
     for (const [day, expected] of cases) {
       assert.equal(
-        calculateCurrentMonthExpectedILS(sub, regularTerms, 360, new Date(day)),
+        calculateMonthlyChargeBreakdown(sub, sub.ownerUserId, new Date(day)).totalExpectedILS,
         expected,
         day
       );
@@ -230,7 +230,7 @@ describe('Annual installments (Issue 5.1)', () => {
 
     for (let offset = 0; offset < 12; offset += 1) {
       const now = new Date(Date.UTC(2026, 10 + offset, 15));
-      assert.equal(calculateCurrentMonthExpectedILS(sub, regularTerms, 360, now), 30);
+      assert.equal(calculateMonthlyChargeBreakdown(sub, sub.ownerUserId, now).totalExpectedILS, 30);
     }
   });
 
@@ -238,11 +238,11 @@ describe('Annual installments (Issue 5.1)', () => {
     const sub = makeSubscription({ installmentsCount: 1 });
 
     assert.equal(
-      calculateCurrentMonthExpectedILS(sub, regularTerms, 360, new Date('2027-10-15')),
+      calculateMonthlyChargeBreakdown(sub, sub.ownerUserId, new Date('2027-10-15')).totalExpectedILS,
       0
     );
     assert.equal(
-      calculateCurrentMonthExpectedILS(sub, regularTerms, 360, new Date('2027-11-01')),
+      calculateMonthlyChargeBreakdown(sub, sub.ownerUserId, new Date('2027-11-01')).totalExpectedILS,
       360
     );
   });
@@ -251,13 +251,11 @@ describe('Annual installments (Issue 5.1)', () => {
     const now = new Date('2026-11-10T00:00:00.000Z');
 
     assert.equal(
-      calculateCurrentMonthExpectedILS(
-        makeSubscription({ status: 'Canceled' }), regularTerms, 360, now
-      ),
+      calculateMonthlyChargeBreakdown(makeSubscription({ status: 'Canceled' }), makeSubscription({ status: 'Canceled' }).ownerUserId, now).totalExpectedILS,
       0
     );
     assert.equal(
-      calculateCurrentMonthExpectedILS(makeSubscription(), regularTerms, 0, now),
+      calculateMonthlyChargeBreakdown({ ...makeSubscription(), price: 0 }, makeSubscription().ownerUserId, now).totalExpectedILS,
       0
     );
   });
@@ -275,7 +273,7 @@ describe('Annual installments (Issue 5.1)', () => {
     });
     const activeTerms = getActiveBillingTerms(sub, now);
 
-    assert.equal(calculateCurrentMonthExpectedILS(sub, activeTerms, 18, now), 18);
+    assert.equal(calculateMonthlyChargeBreakdown(sub, sub.ownerUserId, now).totalExpectedILS, 18);
   });
 
   it('splits the annual price among accepted members before calculating monthly installments', () => {

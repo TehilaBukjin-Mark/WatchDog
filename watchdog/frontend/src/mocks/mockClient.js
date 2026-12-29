@@ -1,3 +1,4 @@
+import { calculateMockMonthlyBreakdown } from './mockMonthlyBreakdown.js';
 import {
     DEFAULT_AVATAR_ID,
     isValidAvatarId,
@@ -644,112 +645,6 @@ const getActiveBillingTerms = (subscription, targetDate = MOCK_REFERENCE_DATE) =
     return regularTerms;
 };
 
-const countOccurrencesInCurrentMonth = (subscription, frequency, referenceDate) => {
-    const now = toValidDate(referenceDate, 'referenceDate');
-    const year = now.getUTCFullYear();
-    const month = now.getUTCMonth();
-    const monthStart = new Date(Date.UTC(year, month, 1));
-    const monthEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
-
-    if (frequency === 'daily') {
-        const start = getSubscriptionUtcDayStart(
-            new Date(
-                Math.max(
-                    monthStart.getTime(),
-                    getSubscriptionUtcDayStart(new Date(subscription.originalBillingDate)).getTime()
-                )
-            )
-        );
-        if (start.getTime() > monthEnd.getTime()) {
-            return 0;
-        }
-        const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-        return daysInMonth - start.getUTCDate() + 1;
-    }
-
-    if (frequency === 'weekly') {
-        let cursor = getSubscriptionUtcDayStart(new Date(subscription.nextBillingDate));
-        const originalStart = getSubscriptionUtcDayStart(new Date(subscription.originalBillingDate));
-
-        while (cursor.getTime() - 7 * MS_PER_DAY >= monthStart.getTime()) {
-            const prev = new Date(cursor.getTime() - 7 * MS_PER_DAY);
-            if (prev.getTime() < originalStart.getTime()) {
-                break;
-            }
-            cursor = prev;
-        }
-
-        let count = 0;
-        while (cursor.getTime() <= monthEnd.getTime()) {
-            if (cursor.getTime() >= monthStart.getTime()) {
-                count += 1;
-            }
-            cursor = new Date(cursor.getTime() + 7 * MS_PER_DAY);
-        }
-        return count;
-    }
-
-    return 0;
-};
-
-/**
- * Matches Backend Issue 3.1 calculateCurrentMonthExpectedILS.
- */
-const calculateCurrentMonthExpectedILS = (
-    subscription,
-    activeTerms,
-    personalShareILS,
-    referenceDate = MOCK_REFERENCE_DATE
-) => {
-    if (subscription.status === 'Canceled' || personalShareILS <= 0) {
-        return 0;
-    }
-
-    const now = toValidDate(referenceDate, 'referenceDate');
-    const anchor = toValidDate(subscription.originalBillingDate, 'originalBillingDate');
-    const monthsDiff =
-        (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
-        (now.getUTCMonth() - anchor.getUTCMonth());
-
-    if (monthsDiff < 0) {
-        return 0;
-    }
-
-    const frequency = activeTerms.frequency;
-    const installmentsCount = subscription.installmentsCount || 1;
-
-    if (frequency === 'monthly') {
-        return round2(personalShareILS);
-    }
-
-    if (frequency === 'yearly' && installmentsCount > 1) {
-        const monthInBillingYear = monthsDiff % 12;
-        if (monthInBillingYear >= installmentsCount) {
-            return 0;
-        }
-        return round2(personalShareILS / installmentsCount);
-    }
-
-    if (frequency === 'yearly' || frequency === 'biennial') {
-        const nextBilling = new Date(subscription.nextBillingDate);
-        const isDueThisMonth =
-            nextBilling.getUTCFullYear() === now.getUTCFullYear() &&
-            nextBilling.getUTCMonth() === now.getUTCMonth();
-        return isDueThisMonth ? round2(personalShareILS) : 0;
-    }
-
-    if (frequency === 'daily' || frequency === 'weekly') {
-        const occurrences = countOccurrencesInCurrentMonth(subscription, frequency, now);
-        return round2(personalShareILS * occurrences);
-    }
-
-    return 0;
-};
-
-/**
- * Matches Backend Issue 1.4 / 3.2 calculateCostSplit:
- * Splits totalActivePrice among registered Accepted participants; Owner receives penny remainder.
- */
 const calculateMockCostSplit = (totalActivePrice, participants) => {
     const totalCents = Math.round(Number(totalActivePrice || 0) * 100);
     const acceptedParticipants = participants.filter(
@@ -968,12 +863,13 @@ const calculateMockParticipantFields = (
             ? round2(personalShare * MOCK_EXCHANGE_RATE)
             : round2(personalShare);
 
-    const currentMonthExpectedILS = calculateCurrentMonthExpectedILS(
-        subscription,
-        activeTerms,
-        personalShareILS,
-        referenceNow
+    const monthlyBreakdown = calculateMockMonthlyBreakdown(
+        { ...subscription, participants },
+        getCurrentMockUserId(),
+        referenceNow,
+        MOCK_EXCHANGE_RATE
     );
+    const currentMonthExpectedILS = monthlyBreakdown.totalExpectedILS;
 
     return {
         participants,
@@ -982,6 +878,7 @@ const calculateMockParticipantFields = (
         totalActivePrice,
         personalShare,
         personalShareILS,
+        monthlyBreakdown,
         currentMonthExpectedILS
     };
 };
@@ -1564,10 +1461,20 @@ const subscriptionHandlers = {
             return {
                 success: true,
                 data: {
-                    subscriptions: subscriptions.map(toSubscriptionListItem)
+                    subscriptions: subscriptions.map(sub => {
+        const monthlyBreakdown = calculateMockMonthlyBreakdown(
+            sub, getCurrentMockUserId(),
+            MOCK_REFERENCE_DATE, MOCK_EXCHANGE_RATE
+        );
+        return toSubscriptionListItem({
+            ...sub,
+            monthlyBreakdown,
+            currentMonthExpectedILS: monthlyBreakdown.totalExpectedILS
+        });
+    })
                 },
                 meta: {
-                    summary: computeMockSubscriptionsSummary(subscriptions)
+                    summary: computeMockSubscriptionsSummary(subscriptions, MOCK_REFERENCE_DATE, MOCK_EXCHANGE_RATE, getCurrentMockUserId())
                 }
             };
         }

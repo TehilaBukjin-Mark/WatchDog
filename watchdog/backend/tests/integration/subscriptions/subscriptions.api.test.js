@@ -714,6 +714,14 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
     assert.deepEqual(body.data.subscriptions, []);
     assert.deepEqual(body.meta.summary, {
       month: new Date().toISOString().slice(0, 7),
+      monthStart: new Date().toISOString().slice(0, 7) + '-01',
+      monthEnd: new Date(Date.UTC(
+        new Date().getUTCFullYear(),
+        new Date().getUTCMonth() + 1, 0
+      )).toISOString().slice(0, 10),
+      asOfDate: new Date().toISOString().slice(0, 10),
+      paidThroughTodayILS: 0,
+      remainingThisMonthILS: 0,
       totalExpectedILS: 0,
       exchangeRateUsdToIls: env.usdToIlsRate,
       counts: { active: 0, trial: 0, introductory: 0, canceled: 0 },
@@ -790,6 +798,13 @@ describe('Subscriptions API Integration Tests (/api/v1/subscriptions - Issue 3.1
     });
     assert.deepEqual(body.meta.summary, {
       month: firstDay.toISOString().slice(0, 7),
+      monthStart: firstDay.toISOString().slice(0, 10),
+      monthEnd: new Date(
+        nextMonth.getTime() - 1
+      ).toISOString().slice(0, 10),
+      asOfDate: now.toISOString().slice(0, 10),
+      paidThroughTodayILS: 114,
+      remainingThisMonthILS: 0,
       totalExpectedILS: 114,
       exchangeRateUsdToIls: 4,
       counts: { active: 4, trial: 1, introductory: 1, canceled: 1 },

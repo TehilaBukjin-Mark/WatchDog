@@ -95,7 +95,7 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
             sortBy: 'currentMonthExpectedILS',
             sortOrder: 'asc'
         });
-        assert.equal(byCostAsc[0].name, 'Apple TV+');
+        assert.equal(byCostAsc[0].name, 'iCloud+ 200GB');
         assert.equal(byCostAsc[byCostAsc.length - 1].name, 'Disney+');
 
         const byNameAsc = filterAndSortSubscriptions(subs, {
@@ -323,7 +323,7 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
 
     it('supports full CRUD, Trial/Introductory, yearly installments, Cancel and dynamic summary updates in mockClient', async () => {
         const initial = await mockClient.get('/subscriptions');
-        assert.equal(initial.meta.summary.totalExpectedILS, 201.11);
+        assert.equal(initial.meta.summary.totalExpectedILS, 236.01);
 
         const createdRes = await mockClient.post('/subscriptions', {
             name: '1Password Families',
@@ -340,7 +340,7 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(createdRes.data.nextBillingDate, '2027-12-10T00:00:00.000Z');
 
         const afterCreate = await mockClient.get('/subscriptions');
-        assert.equal(afterCreate.meta.summary.totalExpectedILS, 206.11);
+        assert.equal(afterCreate.meta.summary.totalExpectedILS, 241.01);
         assert.equal(afterCreate.meta.summary.counts.active, 5);
 
         const updatedRes = await mockClient.put(`/subscriptions/${createdRes.data._id}`, {
@@ -351,7 +351,7 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(updatedRes.data.currentMonthExpectedILS, 10);
 
         const afterUpdate = await mockClient.get('/subscriptions');
-        assert.equal(afterUpdate.meta.summary.totalExpectedILS, 211.11);
+        assert.equal(afterUpdate.meta.summary.totalExpectedILS, 246.01);
 
         const canceledRes = await mockClient.patch(
             `/subscriptions/${createdRes.data._id}/cancel`
@@ -360,7 +360,7 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         assert.equal(canceledRes.data.currentMonthExpectedILS, 0);
 
         const afterCancel = await mockClient.get('/subscriptions');
-        assert.equal(afterCancel.meta.summary.totalExpectedILS, 201.11);
+        assert.equal(afterCancel.meta.summary.totalExpectedILS, 236.01);
         assert.equal(afterCancel.meta.summary.counts.canceled, 2);
 
         const deletedRes = await mockClient.delete(`/subscriptions/${createdRes.data._id}`);
@@ -370,7 +370,7 @@ describe('Subscriptions Frontend Logic & Mock API (Issue 3.5)', () => {
         });
 
         const afterDelete = await mockClient.get('/subscriptions');
-        assert.equal(afterDelete.meta.summary.totalExpectedILS, 201.11);
+        assert.equal(afterDelete.meta.summary.totalExpectedILS, 236.01);
         assert.equal(afterDelete.meta.summary.counts.canceled, 1);
     });
 

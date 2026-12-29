@@ -376,112 +376,6 @@ const validateInstallmentsRule = (frequency, installmentsCount) => {
   }
 };
 
-const countOccurrencesInCurrentMonth = (subscription, frequency, now) => {
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
-  const monthStart = new Date(Date.UTC(year, month, 1));
-  const monthEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
-
-  if (frequency === 'daily') {
-    const start = getUtcDayStart(
-      new Date(
-        Math.max(
-          monthStart.getTime(),
-          getUtcDayStart(new Date(subscription.originalBillingDate)).getTime()
-        )
-      )
-    );
-    if (start.getTime() > monthEnd.getTime()) {
-      return 0;
-    }
-    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    return daysInMonth - start.getUTCDate() + 1;
-  }
-
-  if (frequency === 'weekly') {
-    let cursor = getUtcDayStart(new Date(subscription.nextBillingDate));
-    while (cursor.getTime() - 7 * MS_PER_DAY >= monthStart.getTime()) {
-      const prev = new Date(cursor.getTime() - 7 * MS_PER_DAY);
-      if (
-        prev.getTime() <
-        getUtcDayStart(new Date(subscription.originalBillingDate)).getTime()
-      ) {
-        break;
-      }
-      cursor = prev;
-    }
-
-    let count = 0;
-    while (cursor.getTime() <= monthEnd.getTime()) {
-      if (cursor.getTime() >= monthStart.getTime()) {
-        count += 1;
-      }
-      cursor = new Date(cursor.getTime() + 7 * MS_PER_DAY);
-    }
-    return count;
-  }
-
-  return 0;
-};
-
-const calculateCurrentMonthExpectedILS = (
-  subscription,
-  activeTerms,
-  personalShareILS,
-  now = new Date()
-) => {
-  if (subscription.status === 'Canceled' || personalShareILS <= 0) {
-    return 0;
-  }
-
-  const anchor = toValidDate(subscription.originalBillingDate, 'originalBillingDate');
-  const monthsDiff =
-    (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
-    (now.getUTCMonth() - anchor.getUTCMonth());
-
-  if (monthsDiff < 0) {
-    return 0;
-  }
-
-  const frequency = activeTerms.frequency;
-  const installmentsCount = subscription.installmentsCount || 1;
-
-  if (frequency === 'monthly') {
-    return roundAmount(personalShareILS);
-  }
-
-  if (frequency === 'yearly' && installmentsCount > 1) {
-    const monthInBillingYear = monthsDiff % 12;
-    if (monthInBillingYear >= installmentsCount) {
-      return 0;
-    }
-
-    return roundAmount(personalShareILS / installmentsCount);
-  }
-
-  if (frequency === 'yearly' || frequency === 'biennial') {
-    const nextBilling = new Date(subscription.nextBillingDate);
-    const cycleMonths = frequency === 'yearly' ? 12 : 24;
-    const monthsUntilNextBilling =
-      (nextBilling.getUTCFullYear() - now.getUTCFullYear()) * 12 +
-      (nextBilling.getUTCMonth() - now.getUTCMonth());
-
-    // Include the billing month even after the scheduler has advanced the next date.
-    const isDueThisMonth =
-      monthsUntilNextBilling === 0 ||
-      monthsUntilNextBilling === cycleMonths;
-
-    return isDueThisMonth ? roundAmount(personalShareILS) : 0;
-  }
-
-  if (frequency === 'daily' || frequency === 'weekly') {
-    const occurrences = countOccurrencesInCurrentMonth(subscription, frequency, now);
-    return roundAmount(personalShareILS * occurrences);
-  }
-
-  return 0;
-};
-
 // An introductory offer can contain different price/currency/frequency terms.
 // Count actual scheduled charges in each part of the billing month, not a
 // whole month at whichever price happens to be active today.
@@ -664,25 +558,6 @@ const getNextScheduledCharge = (subscription, now = new Date()) => {
   return terms ? { date, ...terms } : null;
 };
 
-const calculateIntroductoryMonthExpectedILS = (
-  subscription, offer, getPersonalShareILS, now
-) => {
-  if (subscription.status === 'Canceled') return 0;
-
-  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-  const nextMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
-  let total = 0;
-
-  for (let time = monthStart; time < nextMonth; time += MS_PER_DAY) {
-    const charge = getIntroductoryChargeOnDate(subscription, offer, new Date(time));
-    if (charge) {
-      total += roundAmount(getPersonalShareILS(charge) / charge.installmentsCount);
-    }
-  }
-
-  return roundAmount(total);
-};
-
 const extractIdString = (value) => {
   if (!value) {
     return null;
@@ -712,6 +587,66 @@ const getScheduledChargeAmounts = (subscription, terms, userId) => {
   };
 };
 
+const calculateMonthlyChargeBreakdown = (
+  subscription, userId, now = new Date()
+) => {
+  const today = getUtcDayStart(now);
+  const monthStart = Date.UTC(
+    now.getUTCFullYear(), now.getUTCMonth(), 1
+  );
+  const nextMonth = Date.UTC(
+    now.getUTCFullYear(), now.getUTCMonth() + 1, 1
+  );
+
+  const charges = [];
+  let paidThroughTodayILS = 0;
+  let remainingThisMonthILS = 0;
+
+  for (let time = monthStart; time < nextMonth; time += MS_PER_DAY) {
+    const date = new Date(time);
+    const terms = getSubscriptionChargeOnDate(subscription, date);
+
+    if (!terms) continue;
+
+    const { amount } = getScheduledChargeAmounts(
+      subscription, terms, userId
+    );
+
+    const amountILS = roundAmount(
+      convertToILS(amount, terms.currency)
+    );
+
+    if (amountILS <= 0) continue;
+
+    const throughToday = date <= today;
+
+    charges.push({
+      date: date.toISOString().slice(0, 10),
+      amount,
+      currency: terms.currency,
+      amountILS,
+      throughToday,
+    });
+
+    if (throughToday) {
+      paidThroughTodayILS += amountILS;
+    } else {
+      remainingThisMonthILS += amountILS;
+    }
+  }
+
+  paidThroughTodayILS = roundAmount(paidThroughTodayILS);
+  remainingThisMonthILS = roundAmount(remainingThisMonthILS);
+
+  return {
+    totalExpectedILS: roundAmount(
+      paidThroughTodayILS + remainingThisMonthILS
+    ),
+    paidThroughTodayILS,
+    remainingThisMonthILS,
+    charges,
+  };
+};
 const formatSubscriptionResponse = (
   subscriptionDoc,
   currentUserId,
@@ -771,67 +706,11 @@ const formatSubscriptionResponse = (
   }
 
   const personalShareILS = convertToILS(personalShare, activeTerms.currency);
-  const trial = sub.offer?.type === 'freeTrial'
-    ? sub.offer
-    : !sub.offer && sub.lastCompletedOffer?.type === 'freeTrial'
-      ? sub.lastCompletedOffer
-      : null;
+  const monthlyBreakdown = calculateMonthlyChargeBreakdown(
+    sub, currentUserIdStr, now
+  );
 
-  let expenseSubscription = sub;
-  let expenseTerms = activeTerms;
-  let expenseShareILS = personalShareILS;
-
-  if (trial?.endDate) {
-    const billingAnchor = getUtcDayStart(
-      toValidDate(trial.endDate, 'offer.endDate')
-    );
-
-    const regularPrice = roundAmount(sub.price);
-    const regularShare = isShared
-      ? calculateCostSplit(regularPrice, normalizedParticipants)
-          .find((p) => p.userId === currentUserIdStr)?.shareAmount ?? 0
-      : regularPrice;
-
-    expenseTerms = {
-      price: regularPrice,
-      currency: sub.currency,
-      frequency: sub.frequency,
-    };
-
-    expenseShareILS = convertToILS(regularShare, sub.currency);
-
-    expenseSubscription = {
-      ...sub,
-      originalBillingDate: billingAnchor,
-      nextBillingDate: computeInitialNextBillingDate(
-        billingAnchor,
-        sub.frequency,
-        now
-      ),
-    };
-  }
-
-  const introductoryOffer = getIntroductoryOffer(sub);
-  const currentMonthExpectedILS = introductoryOffer
-    ? calculateIntroductoryMonthExpectedILS(
-        sub,
-        introductoryOffer,
-        (terms) => {
-          const totalPrice = roundAmount(terms.price);
-          const share = isShared
-            ? calculateCostSplit(totalPrice, normalizedParticipants)
-                .find((p) => p.userId === currentUserIdStr)?.shareAmount ?? 0
-            : totalPrice;
-          return convertToILS(share, terms.currency);
-        },
-        now
-      )
-    : calculateCurrentMonthExpectedILS(
-        expenseSubscription,
-        expenseTerms,
-        expenseShareILS,
-        now
-      );
+  const currentMonthExpectedILS = monthlyBreakdown.totalExpectedILS;
 
   const scheduledCharge = getNextScheduledCharge(sub, now);
   let nextCharge = null;
@@ -874,6 +753,7 @@ const formatSubscriptionResponse = (
     personalShare,
     personalShareILS,
     currentMonthExpectedILS,
+    monthlyBreakdown,
     canceledAt: sub.canceledAt || null,
     createdAt: sub.createdAt,
     updatedAt: sub.updatedAt,
@@ -892,9 +772,13 @@ const buildMonthlySummary = (formattedSubscriptions, now = new Date()) => {
   };
 
   let totalExpectedILS = 0;
+  let paidThroughTodayILS = 0;
+  let remainingThisMonthILS = 0;
 
   for (const sub of formattedSubscriptions) {
     totalExpectedILS += sub.currentMonthExpectedILS || 0;
+    paidThroughTodayILS += sub.monthlyBreakdown?.paidThroughTodayILS || 0;
+    remainingThisMonthILS += sub.monthlyBreakdown?.remainingThisMonthILS || 0;
 
     if (sub.status === 'Active') counts.active += 1;
     else if (sub.status === 'Trial') counts.trial += 1;
@@ -904,6 +788,15 @@ const buildMonthlySummary = (formattedSubscriptions, now = new Date()) => {
 
   return {
     month: `${year}-${month}`,
+    monthStart: new Date(Date.UTC(
+      year, now.getUTCMonth(), 1
+    )).toISOString().slice(0, 10),
+    monthEnd: new Date(Date.UTC(
+      year, now.getUTCMonth() + 1, 0
+    )).toISOString().slice(0, 10),
+    asOfDate: getUtcDayStart(now).toISOString().slice(0, 10),
+    paidThroughTodayILS: roundAmount(paidThroughTodayILS),
+    remainingThisMonthILS: roundAmount(remainingThisMonthILS),
     totalExpectedILS: roundAmount(totalExpectedILS),
     exchangeRateUsdToIls: getUsdToIlsRate(),
     counts,
@@ -1545,11 +1438,11 @@ const subscriptionService = {
 module.exports = {
   getRegularBillingAnchor,
   formatSubscriptionResponse,
+  calculateMonthlyChargeBreakdown,
   subscriptionService,
   calculateNextBillingDate,
   computeInitialNextBillingDate,
   getActiveBillingTerms,
-  calculateCurrentMonthExpectedILS,
   calculateNextInstallmentDate,
   validateInstallmentsRule,
   getSubscriptionChargeOnDate,

@@ -5,7 +5,7 @@ const env = require('../../../src/config/env');
 const repository = require('../../../src/repositories/subscription.repository');
 const {
   subscriptionService,
-  calculateCurrentMonthExpectedILS,
+  calculateMonthlyChargeBreakdown,
   getActiveBillingTerms,
 } = require('../../../src/modules/subscriptions/subscription.service');
 
@@ -37,7 +37,7 @@ const mockRate = (t, rate) => {
 };
 
 const expectedExpense = (sub, at = now) =>
-  calculateCurrentMonthExpectedILS(sub, getActiveBillingTerms(sub, at), sub.price, at);
+  calculateMonthlyChargeBreakdown(sub, sub.ownerUserId, at).totalExpectedILS;
 
 describe('Current month expense edge cases (Issue 5.1)', () => {
   it('counts each calendar day of leap February for an ongoing daily subscription', () => {
@@ -104,7 +104,12 @@ describe('Monthly summary aggregation (Issue 5.1)', () => {
       subscriptions: [],
       summary: {
         month: '2024-02',
-        totalExpectedILS: 0,
+        monthStart: '2024-02-01',
+      monthEnd: '2024-02-29',
+      asOfDate: '2024-02-15',
+      paidThroughTodayILS: 0,
+      remainingThisMonthILS: 0,
+      totalExpectedILS: 0,
         exchangeRateUsdToIls: 4,
         counts: { active: 0, trial: 0, introductory: 0, canceled: 0 },
       },
@@ -162,6 +167,11 @@ describe('Monthly summary aggregation (Issue 5.1)', () => {
     });
     assert.deepEqual(result.summary, {
       month: '2024-02',
+      monthStart: '2024-02-01',
+      monthEnd: '2024-02-29',
+      asOfDate: '2024-02-15',
+      paidThroughTodayILS: 161.1,
+      remainingThisMonthILS: 86,
       totalExpectedILS: 247.1,
       exchangeRateUsdToIls: 4,
       counts: { active: 8, trial: 1, introductory: 1, canceled: 1 },
@@ -184,6 +194,11 @@ describe('Monthly summary aggregation (Issue 5.1)', () => {
     assert.deepEqual(result.subscriptions.map((sub) => sub.name), ['Cloud Drive']);
     assert.deepEqual(result.summary, {
       month: '2024-02',
+      monthStart: '2024-02-01',
+      monthEnd: '2024-02-29',
+      asOfDate: '2024-02-15',
+      paidThroughTodayILS: 20,
+      remainingThisMonthILS: 0,
       totalExpectedILS: 20,
       exchangeRateUsdToIls: 4,
       counts: { active: 1, trial: 0, introductory: 0, canceled: 0 },

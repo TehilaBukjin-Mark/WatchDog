@@ -1,3 +1,4 @@
+import { calculateMockMonthlyBreakdown } from './mockMonthlyBreakdown.js';
 export const MOCK_REFERENCE_DATE = '2026-12-15T00:00:00.000Z';
 export const MOCK_EXCHANGE_RATE = 3.65;
 export const MOCK_CURRENT_USER_ID = '674f1a2b3c4d5e6f7a8b9c01';
@@ -15,7 +16,8 @@ export const toSubscriptionListItem = (subscription) => {
 export const computeMockSubscriptionsSummary = (
     subscriptions,
     referenceDate = MOCK_REFERENCE_DATE,
-    exchangeRate = MOCK_EXCHANGE_RATE
+    exchangeRate = MOCK_EXCHANGE_RATE,
+    userId = MOCK_CURRENT_USER_ID
 ) => {
     const counts = {
         active: 0,
@@ -24,9 +26,16 @@ export const computeMockSubscriptionsSummary = (
         canceled: 0
     };
     let totalExpectedILS = 0;
+    let paidThroughTodayILS = 0;
+    let remainingThisMonthILS = 0;
 
     for (const sub of subscriptions) {
-        totalExpectedILS += Number(sub.currentMonthExpectedILS || 0);
+        const breakdown = calculateMockMonthlyBreakdown(
+        sub, userId, referenceDate, exchangeRate
+    );
+    totalExpectedILS += breakdown.totalExpectedILS;
+    paidThroughTodayILS += breakdown.paidThroughTodayILS;
+    remainingThisMonthILS += breakdown.remainingThisMonthILS;
         if (sub.status === 'Active') counts.active += 1;
         else if (sub.status === 'Trial') counts.trial += 1;
         else if (sub.status === 'Introductory') counts.introductory += 1;
@@ -34,6 +43,17 @@ export const computeMockSubscriptionsSummary = (
     }
 
     return {
+    monthStart: new Date(Date.UTC(
+        new Date(referenceDate).getUTCFullYear(),
+        new Date(referenceDate).getUTCMonth(), 1
+    )).toISOString().slice(0, 10),
+    monthEnd: new Date(Date.UTC(
+        new Date(referenceDate).getUTCFullYear(),
+        new Date(referenceDate).getUTCMonth() + 1, 0
+    )).toISOString().slice(0, 10),
+    asOfDate: new Date(referenceDate).toISOString().slice(0, 10),
+    paidThroughTodayILS: Math.round(paidThroughTodayILS * 100) / 100,
+    remainingThisMonthILS: Math.round(remainingThisMonthILS * 100) / 100,
         month: referenceDate.slice(0, 7),
         totalExpectedILS: round2(totalExpectedILS),
         exchangeRateUsdToIls: exchangeRate,
@@ -335,7 +355,17 @@ export const mockPendingSubscription = {
 export const mockSubscriptionsResponse = {
     success: true,
     data: {
-        subscriptions: mockSubscriptionDetails.map(toSubscriptionListItem)
+        subscriptions: mockSubscriptionDetails.map(sub => {
+        const monthlyBreakdown = calculateMockMonthlyBreakdown(
+            sub, MOCK_CURRENT_USER_ID,
+            MOCK_REFERENCE_DATE, MOCK_EXCHANGE_RATE
+        );
+        return toSubscriptionListItem({
+            ...sub,
+            monthlyBreakdown,
+            currentMonthExpectedILS: monthlyBreakdown.totalExpectedILS
+        });
+    })
     },
     meta: {
         summary: computeMockSubscriptionsSummary(mockSubscriptionDetails)

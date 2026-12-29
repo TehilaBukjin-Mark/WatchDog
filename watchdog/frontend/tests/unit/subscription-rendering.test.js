@@ -105,7 +105,7 @@ const getRowPrice = (row) => {
 
 const getChargeCard = (html) => {
     const match = html.match(
-        /<article class="highlight-card highlight-charge"[^>]*>[\s\S]*?<\/article>/
+        /<article class="highlight-card highlight-charge monthly-cost-card"[^>]*>[\s\S]*?<\/article>/
     );
 
     assert.ok(match, 'Missing next charge card');
@@ -287,18 +287,32 @@ describe('Subscription component rendering (Issue 5.4)', () => {
         assert.ok(html.includes(`${ILS}609.68`));
     });
 
-    it('shows the monthly total and the time left until the next charge', () => {
-        const card = getChargeCard(renderToStaticMarkup(
+
+    it('shows monthly total, elapsed charges and remaining charges', () => {
+        const html = renderToStaticMarkup(
             React.createElement(DashboardHighlights, {
-                subscriptions: [makeSubscription({ nextBillingDate: futureDate(7) })],
-                summary: { totalExpectedILS: 201.11 },
-                onViewDetails: noop,
+                subscriptions: [],
+                summary: {
+                    totalExpectedILS: 201.11,
+                    paidThroughTodayILS: 101.11,
+                    remainingThisMonthILS: 100,
+                    monthStart: '2026-12-01',
+                    monthEnd: '2026-12-31',
+                    asOfDate: '2026-12-15'
+                },
                 onCategorySelect: noop
             })
-        ));
+        );
 
-        assert.ok(card.replace(/<[^>]*>/g, '').includes(`${ILS}201.11`));
-        assert.ok(card.includes('in 7 days'));
+        const card = getChargeCard(html);
+        const text = card.replace(/<[^>]*>/g, '');
+
+        assert.ok(text.includes(ILS + '201.11'));
+        assert.ok(text.includes(ILS + '101.11'));
+        assert.ok(text.includes(ILS + '100.00'));
+        assert.ok(card.includes('Cost breakdown'));
+        assert.ok(card.includes('role="progressbar"'));
+        assert.doesNotMatch(card, /in 7 days/);
     });
 
     it('renders upcoming subscriptions on the timeline', () => {
@@ -315,75 +329,13 @@ describe('Subscription component rendering (Issue 5.4)', () => {
         assert.equal(renderTimeline([]).match(/class="coming-up-marker/g).length, 1);
     });
 
-    it('selects the nearest installment and displays one payment', () => {
-        const yearly = makeSubscription({
-            _id: 'yearly',
-            name: 'Annual installment plan',
-            frequency: 'yearly',
-            installmentsCount: 12,
-            totalActivePrice: 120,
-            currentMonthExpectedILS: 10,
-            nextInstallmentDate: futureDate(5),
-            nextBillingDate: futureDate(365)
-        });
 
-        const monthly = makeSubscription({
-            _id: 'monthly',
-            name: 'Later monthly plan',
-            nextBillingDate: futureDate(15)
-        });
 
-        const card = getChargeCard(
-            renderHighlights([monthly, yearly])
-        );
 
-        assert.ok(card.includes(yearly.name));
-        assert.ok(!card.includes(monthly.name));
-        assert.ok(card.includes(`${ILS}10.00`));
-        assert.ok(!card.includes(`${ILS}120.00`));
-    });
 
-    it('renders a shared installment using the personal share', () => {
-        const sub = makeSubscription({
-            frequency: 'yearly',
-            installmentsCount: 12,
-            isShared: true,
-            totalActivePrice: 120,
-            personalShare: 60,
-            acceptedParticipantsCount: 2,
-            nextInstallmentDate: futureDate(5)
-        });
 
-        const card = getChargeCard(renderHighlights([sub]));
 
-        assert.ok(card.includes(`${ILS}5.00`));
-    });
 
-    it('renders a single daily charge rather than monthly expense', () => {
-        const sub = makeSubscription({
-            frequency: 'daily',
-            totalActivePrice: 10,
-            currentMonthExpectedILS: 110,
-            nextBillingDate: futureDate(1)
-        });
-
-        const card = getChargeCard(renderHighlights([sub]));
-
-        assert.ok(card.includes(`${ILS}10.00`));
-        assert.ok(!card.includes(`${ILS}110.00`));
-    });
-
-    it('preserves USD currency in the next charge card', () => {
-        const sub = makeSubscription({
-            currency: 'USD',
-            totalActivePrice: 10,
-            currentMonthExpectedILS: 36.5
-        });
-
-        const card = getChargeCard(renderHighlights([sub]));
-
-        assert.ok(card.includes('$10.00'));
-    });
 
     it('localizes redesigned dashboard, timeline and shared rows without altering the subscription name', async () => {
         const sub = makeSubscription({
@@ -400,9 +352,19 @@ describe('Subscription component rendering (Issue 5.4)', () => {
             assert.match(table, /תוכנה/);
             assert.doesNotMatch(table, /shared with|Software|Next charge|Monthly/);
             const highlights = renderToStaticMarkup(React.createElement(DashboardHighlights, {
-                subscriptions: [sub], summary: { totalExpectedILS: 1234.56 }, onViewDetails: noop
+                subscriptions: [sub], summary: {
+                    totalExpectedILS: 1234.56,
+                    paidThroughTodayILS: 234.56,
+                    remainingThisMonthILS: 1000,
+                    monthStart: '2026-12-01',
+                    monthEnd: '2026-12-31',
+                    asOfDate: '2026-12-15'
+                }, onViewDetails: noop
             }));
-            assert.match(highlights, /בעוד 4 ימים/);
+            assert.ok(highlights.includes(
+                '\u05e4\u05d9\u05e8\u05d5\u05d8 \u05d4\u05d5\u05e6\u05d0\u05d5\u05ea'
+            ));
+            assert.doesNotMatch(highlights, /\?{3,}/);
             assert.match(highlights.replace(/<[^>]*>/g, ''), /1,234\.56 ₪/);
             assert.doesNotMatch(highlights, /Where |By category|in 4 days/);
             const timeline = renderToStaticMarkup(React.createElement(ComingUpTimeline, {

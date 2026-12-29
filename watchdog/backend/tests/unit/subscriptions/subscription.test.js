@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {
   calculateNextBillingDate,
   getActiveBillingTerms,
-  calculateCurrentMonthExpectedILS,
+  calculateMonthlyChargeBreakdown,
   validateInstallmentsRule,
 } = require('../../../src/modules/subscriptions/subscription.service');
 const { convertToILS, getUsdToIlsRate } = require('../../../src/utils/currency');
@@ -115,7 +115,7 @@ describe('Subscriptions Helpers - Unit Tests (Issue 3.1)', () => {
     });
   });
 
-  describe('calculateCurrentMonthExpectedILS & validateInstallmentsRule', () => {
+  describe('Monthly charge breakdown & validateInstallmentsRule', () => {
     it('calculates regular expense when stored status is still Trial after offer endDate (regression)', () => {
       const expiredTrialSub = {
         price: 49.9,
@@ -135,12 +135,7 @@ describe('Subscriptions Helpers - Unit Tests (Issue 3.1)', () => {
 
       const now = new Date('2026-12-13T00:00:00.000Z');
       const activeTerms = getActiveBillingTerms(expiredTrialSub, now);
-      const expected = calculateCurrentMonthExpectedILS(
-        expiredTrialSub,
-        activeTerms,
-        49.9,
-        now
-      );
+      const expected = calculateMonthlyChargeBreakdown(expiredTrialSub, expiredTrialSub.ownerUserId, now).totalExpectedILS;
 
       assert.equal(expected, 49.9);
     });
@@ -159,12 +154,7 @@ describe('Subscriptions Helpers - Unit Tests (Issue 3.1)', () => {
 
       const now = new Date('2026-12-13T00:00:00.000Z');
       const activeTerms = getActiveBillingTerms(futureSub, now);
-      const expected = calculateCurrentMonthExpectedILS(
-        futureSub,
-        activeTerms,
-        60,
-        now
-      );
+      const expected = calculateMonthlyChargeBreakdown(futureSub, futureSub.ownerUserId, now).totalExpectedILS;
 
       assert.equal(expected, 0);
     });

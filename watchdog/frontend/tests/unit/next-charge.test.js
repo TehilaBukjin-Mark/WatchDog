@@ -58,56 +58,69 @@ describe('Server-calculated next charge', () => {
     });
 });
 
-describe('Next charge card in English and Hebrew', () => {
-    it('uses server amounts, currency and frequency in localized markup', async () => {
+
+describe('Monthly cost card in English and Hebrew', () => {
+    it('renders localized server totals and monthly progress', async () => {
         const server = await createServer({
             server: { middlewareMode: true, hmr: false },
-            appType: 'custom',
+            appType: 'custom'
         });
+
         try {
-            const { default: i18n } = await server.ssrLoadModule('/src/i18n/index.js');
-            const { default: DashboardHighlights } = await server.ssrLoadModule(
-                '/src/components/subscriptions/DashboardHighlights.jsx'
-            );
-            const date = new Date(Date.now() + 86400000 * 3).toISOString();
-            const sub = {
-                _id: 'localized-next-charge',
-                name: 'NextChargeTest',
-                category: 'Software',
-                status: 'Introductory',
-                currency: 'USD',
-                frequency: 'yearly',
-                offer: { currency: 'USD', frequency: 'weekly' },
-                totalActivePrice: 999,
-                personalShare: 499,
-                currentMonthExpectedILS: 45,
-                acceptedParticipantsCount: 2,
-                nextBillingDate: date,
-                nextCharge: { date, amount: 15, totalAmount: 30, currency: 'ILS', frequency: 'monthly', installmentsCount: 1 },
+            const { default: i18n } =
+                await server.ssrLoadModule('/src/i18n/index.js');
+
+            const { default: DashboardHighlights } =
+                await server.ssrLoadModule(
+                    '/src/components/subscriptions/DashboardHighlights.jsx'
+                );
+
+            const summary = {
+                totalExpectedILS: 150.85,
+                paidThroughTodayILS: 30.85,
+                remainingThisMonthILS: 120,
+                monthStart: '2026-12-01',
+                monthEnd: '2026-12-31',
+                asOfDate: '2026-12-15'
             };
-            const render = (isShared) => {
-                const html = renderToStaticMarkup(React.createElement(DashboardHighlights, {
-                    subscriptions: [{ ...sub, isShared }],
-                    onViewDetails: () => {},
+
+            const render = () => renderToStaticMarkup(
+                React.createElement(DashboardHighlights, {
+                    subscriptions: [],
+                    summary,
                     onCategorySelect: () => {},
-                }));
-                const card = html.match(/<article class="highlight-card highlight-charge"[^>]*>[\s\S]*?<\/article>/)?.[0];
-                assert.ok(card);
-                return card;
-            };
+                    onHighlightSubscription: () => {}
+                })
+            );
 
             await i18n.changeLanguage('en');
-            assert.match(render(false), /Monthly/);
-            assert.match(render(true), /Your share of ₪30\.00/);
-            assert.match(render(true), /₪15\.00/);
-            assert.doesNotMatch(render(true), /999\.00|499\.00|\$15\.00/);
+
+            const en = render();
+            const enText = en.replace(/<[^>]*>/g, '');
+
+            assert.ok(enText.includes('150.85'));
+            assert.ok(enText.includes('30.85'));
+            assert.ok(enText.includes('120.00'));
+            assert.ok(en.includes('Cost breakdown'));
+            assert.ok(en.includes('December'));
+            assert.ok(en.includes('role="progressbar"'));
+            assert.ok(en.includes('Remaining this month'));
 
             await i18n.changeLanguage('he');
-            assert.match(render(false), /חודשי/);
-            assert.match(render(true), /החלק שלך מתוך/);
-            assert.ok(render(true).includes('30.00 ₪'));
-            assert.ok(render(true).includes('15.00 ₪'));
-            assert.doesNotMatch(render(true), /999\.00|499\.00|Weekly|Monthly/);
+
+            const he = render();
+            const heText = he.replace(/<[^>]*>/g, '');
+
+            assert.ok(heText.includes('150.85'));
+            assert.ok(heText.includes('30.85'));
+            assert.ok(heText.includes('120.00'));
+
+            assert.ok(he.includes(
+                '\u05e4\u05d9\u05e8\u05d5\u05d8 \u05d4\u05d5\u05e6\u05d0\u05d5\u05ea'
+            ));
+
+            assert.doesNotMatch(he, /Cost breakdown|\?{3,}/);
+
             await i18n.changeLanguage('en');
         } finally {
             await server.close();

@@ -803,5 +803,15 @@
     "previous": "Previous",
     "next": "Next",
     "page": "Page {{page}}"
+  },
+  "monthlyCost": {
+    "breakdown": "Cost breakdown",
+    "today": "Today · {{date}}",
+    "throughToday": "Scheduled through today",
+    "remaining": "Remaining this month",
+    "calculation_one": "{{count}} charge × {{amount}}",
+    "calculation_other": "{{count}} charges × {{amount}}",
+    "total": "Total this month",
+    "empty": "No charges this month."
   }
 }

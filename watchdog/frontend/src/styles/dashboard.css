@@ -1305,3 +1305,203 @@ html[dir="rtl"] .dashboard-table tr.dashboard-row-notification-highlight > td:la
     padding-inline: 10px;
     gap: 6px;
 }
+/* Monthly cost summary and breakdown */
+
+.monthly-cost-card {
+    gap: 10px;
+}
+
+.monthly-cost-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+}
+
+.monthly-cost-date {
+    margin: 4px 0 0;
+    color: var(--wd-ui-sage-mid);
+    font-size: 12px;
+}
+
+.monthly-cost-open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border: 1px solid var(--wd-ui-sage-mid);
+    border-radius: 9px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 150ms ease;
+}
+
+.monthly-cost-open:hover:not(:disabled) {
+    background: var(--wd-ui-glass-faint);
+}
+
+.monthly-cost-open:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.monthly-cost-progress-section {
+    width: 100%;
+    margin-top: auto;
+    padding-top: 6px;
+}
+
+.monthly-cost-progress {
+    height: 8px;
+    margin: 8px 0 12px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--wd-ui-glass-faint);
+}
+
+.monthly-cost-progress > div {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--wd-products-yellow);
+    transition: width 250ms ease;
+}
+
+.monthly-cost-values {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.monthly-cost-values > div:last-child {
+    text-align: end;
+}
+
+.monthly-cost-values p {
+    margin: 0 0 4px;
+    color: var(--wd-ui-sage-mid);
+    font-size: 12px;
+}
+
+.monthly-cost-values strong {
+    display: inline-block;
+    font-size: 19px;
+    font-weight: var(--wd-weight-strong);
+    white-space: nowrap;
+}
+
+.monthly-cost-modal {
+    width: min(460px, calc(100vw - 32px));
+}
+
+.monthly-breakdown-period {
+    margin: 0 0 12px;
+    font-size: 13px;
+    opacity: 0.75;
+}
+
+.monthly-breakdown-list {
+    max-height: min(45vh, 360px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.monthly-breakdown-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 2px;
+    border-bottom: 1px solid currentColor;
+    border-bottom-color: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.monthly-breakdown-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--wd-breakdown-background);
+    color: var(--wd-brand-ink);
+    font-weight: var(--wd-weight-strong);
+}
+
+.monthly-breakdown-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.monthly-breakdown-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--wd-weight-strong);
+    text-align: start;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.monthly-breakdown-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.monthly-breakdown-link svg {
+    flex-shrink: 0;
+}
+
+.monthly-breakdown-calculation {
+    margin: 4px 0 0;
+    font-size: 12px;
+    opacity: 0.72;
+    overflow-wrap: anywhere;
+}
+
+.monthly-breakdown-amount {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.monthly-breakdown-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 16px;
+    font-size: 18px;
+}
+
+.monthly-breakdown-empty {
+    text-align: center;
+    padding: 24px 0;
+    opacity: 0.75;
+}
+
+html[dir="rtl"] .monthly-cost-open svg,
+html[dir="rtl"] .monthly-breakdown-link svg {
+    transform: scaleX(-1);
+}
+
+@media (max-width: 480px) {
+    .monthly-cost-card {
+        padding: 20px;
+    }
+
+    .monthly-cost-values strong {
+        font-size: 17px;
+    }
+
+    .monthly-breakdown-row {
+        gap: 8px;
+    }
+}
