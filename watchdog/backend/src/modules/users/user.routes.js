@@ -1,3 +1,4 @@
+const { isSupportedCurrency } = require('../../constants/currency.constants');
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const { AppError } = require('../../utils/AppError');
@@ -35,9 +36,13 @@ const updateMeValidation = [
     .optional()
     .custom(isSupportedLanguage)
     .withMessage('Preferred language must be en or he'),
+  body('preferredCurrency')
+    .optional()
+    .custom(isSupportedCurrency)
+    .withMessage('Preferred currency must be ILS or USD'),
   body().custom((value, { req }) => {
-    if (req.body.name === undefined && req.body.emailNotificationsEnabled === undefined && req.body.preferredLanguage === undefined && req.body.avatarId === undefined) {
-      throw new Error('At least one field must be provided (name, emailNotificationsEnabled, preferredLanguage or avatarId)');
+    if (req.body.name === undefined && req.body.emailNotificationsEnabled === undefined && req.body.preferredLanguage === undefined && req.body.preferredCurrency === undefined && req.body.avatarId === undefined) {
+      throw new Error('At least one field must be provided (name, emailNotificationsEnabled, preferredLanguage, preferredCurrency or avatarId)');
     }
     return true;
   }),

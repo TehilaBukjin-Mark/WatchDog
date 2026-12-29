@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
 import BrandLogo from './BrandLogo.jsx';
-import { formatCurrency } from '../../utils/subscriptions.utils.js';
+import useLocalizedFormatters from '../../hooks/useLocalizedFormatters.js';
 
 function groupCharges(charges = []) {
     const groups = new Map();
@@ -35,6 +35,7 @@ export default function MonthlyCostBreakdown({
     onSelect
 }) {
     const { t } = useTranslation();
+    const { formatDisplayCurrency } = useLocalizedFormatters();
 
     const items = subscriptions
         .filter(sub => sub.monthlyBreakdown?.totalExpectedILS > 0)
@@ -87,7 +88,7 @@ export default function MonthlyCostBreakdown({
                                 {groupCharges(sub.monthlyBreakdown.charges)
                                     .map(group => t('monthlyCost.calculation', {
                                         count: group.count,
-                                        amount: formatCurrency(
+                                        amount: formatDisplayCurrency(
                                             group.amount,
                                             group.currency
                                         )
@@ -97,7 +98,7 @@ export default function MonthlyCostBreakdown({
                         </div>
 
                         <strong className="monthly-breakdown-amount" dir="ltr">
-                            {formatCurrency(
+                            {formatDisplayCurrency(
                                 sub.monthlyBreakdown.totalExpectedILS,
                                 'ILS'
                             )}
@@ -109,7 +110,7 @@ export default function MonthlyCostBreakdown({
             <div className="monthly-breakdown-total">
                 <strong>{t('monthlyCost.total')}</strong>
                 <strong dir="ltr">
-                    {formatCurrency(summary?.totalExpectedILS ?? 0, 'ILS')}
+                    {formatDisplayCurrency(summary?.totalExpectedILS ?? 0, 'ILS')}
                 </strong>
             </div>
         </Modal>

@@ -12,10 +12,22 @@ export function countUnreadNotifications(notifications = []) {
 
 const CURRENCY_SYMBOLS = { ILS: '\u20AA', USD: '$' };
 
-export function formatNotificationMessage(message = '') {
+export function formatNotificationMessage(message = '', formatAmount) {
+    if (typeof formatAmount !== 'function') {
+        return message.replace(
+            /\b(ILS|USD) (?=\d)/g,
+            (match, currency) => CURRENCY_SYMBOLS[currency]
+        );
+    }
+
     return message.replace(
-        /\b(ILS|USD) (?=\d)/g,
-        (match, currency) => CURRENCY_SYMBOLS[currency]
+        /(?:\b(ILS|USD)[ \t\u00a0]+|(\u20AA|\$)[ \t\u00a0]*)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?/g,
+        (match, code, symbol, integer, decimal = '') => {
+            const currency = code || (symbol === '$' ? 'USD' : 'ILS');
+            const amount = Number(integer.replace(/,/g, '') + decimal);
+
+            return formatAmount(amount, currency);
+        }
     );
 }
 

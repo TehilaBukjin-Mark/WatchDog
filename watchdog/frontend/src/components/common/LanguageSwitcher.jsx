@@ -16,7 +16,7 @@ export default function LanguageSwitcher() {
     const [saveFailed, setSaveFailed] = useState(false);
 
     const language = i18n.resolvedLanguage === 'he' ? 'he' : 'en';
-    const busy = Boolean(auth?.isInitializing || auth?.isSavingLanguage);
+    const busy = Boolean(auth?.isInitializing || auth?.isSavingLanguage || auth?.isSavingCurrency);
 
     const handleChange = async (next) => {
         setSaveFailed(false);

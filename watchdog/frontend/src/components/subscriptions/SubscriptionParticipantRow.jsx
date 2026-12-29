@@ -1,7 +1,7 @@
+import useLocalizedFormatters from '../../hooks/useLocalizedFormatters.js';
 import { useTranslation } from 'react-i18next';
 import React from 'react';
 import Button from '../common/Button.jsx';
-import { formatCurrency } from '../../utils/subscriptions.utils.js';
 
 export default function SubscriptionParticipantRow({
     participant,
@@ -12,6 +12,7 @@ export default function SubscriptionParticipantRow({
     onRemove
 }) {
     const { t } = useTranslation();
+    const { formatDisplayCurrency } = useLocalizedFormatters();
     const displayName = participant.name || participant.email;
 
     const initials = displayName
@@ -43,7 +44,7 @@ export default function SubscriptionParticipantRow({
 
             <div className="sub-participant-status">
                 <strong>
-                    {formatCurrency(participant.shareAmount, currency)}
+                    {formatDisplayCurrency(participant.shareAmount, currency)}
                 </strong>
 
                 <span className={`sub-participant-state sub-participant-state--${participant.invitationStatus.toLowerCase()}`}>

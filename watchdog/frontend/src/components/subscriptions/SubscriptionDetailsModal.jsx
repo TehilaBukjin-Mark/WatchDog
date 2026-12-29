@@ -1,3 +1,4 @@
+import useLocalizedFormatters from '../../hooks/useLocalizedFormatters.js';
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import Button from '../common/Button.jsx';
@@ -11,7 +12,6 @@ import Modal from '../common/Modal.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import SubscriptionParticipantRow from './SubscriptionParticipantRow.jsx';
 import {
-    formatCurrency,
     formatDisplayDate,
     getNextChargeDate
 } from '../../utils/subscriptions.utils.js';
@@ -27,6 +27,7 @@ export default function SubscriptionDetailsModal({
     onClearActionError
 }) {
     const { t } = useTranslation();
+    const { formatDisplayCurrency } = useLocalizedFormatters();
     const [inviteEmail, setInviteEmail] = useState('');
     const [inviteError, setInviteError] = useState('');
     const [participantToRemove, setParticipantToRemove] = useState(null);
@@ -245,14 +246,14 @@ export default function SubscriptionDetailsModal({
                             <div className="sub-details-price">
                                 <span>{t("details.totalPlan")}</span>
                                 <strong>
-                                    {formatCurrency(totalActivePrice, activeCurrency)}
+                                    {formatDisplayCurrency(totalActivePrice, activeCurrency)}
                                 </strong>
                             </div>
 
                             <div className="sub-details-price">
                                 <span>{t("subscriptions.yourShare")}</span>
                                 <strong>
-                                    {formatCurrency(personalShare, activeCurrency)}
+                                    {formatDisplayCurrency(personalShare, activeCurrency)}
                                 </strong>
                             </div>
                         </>
@@ -261,7 +262,7 @@ export default function SubscriptionDetailsModal({
                             <span>{t("details.subscriptionPrice")}</span>
                             <div className="sub-details-price-value">
                                 <strong>
-                                    {formatCurrency(totalActivePrice, activeCurrency)}
+                                    {formatDisplayCurrency(totalActivePrice, activeCurrency)}
                                 </strong>
                                 {frequencyUnit && !nextInstallmentDate && (
                                     <span>/ {t(`details.${frequencyUnit}`)}</span>

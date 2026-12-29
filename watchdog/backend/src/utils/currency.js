@@ -1,7 +1,7 @@
 const env = require('../config/env');
 const { AppError } = require('./AppError');
 
-const SUPPORTED_CURRENCIES = ['ILS', 'USD'];
+const { SUPPORTED_CURRENCIES } = require('../constants/currency.constants');
 
 const roundAmount = (amount) => {
   const numeric = Number(amount);

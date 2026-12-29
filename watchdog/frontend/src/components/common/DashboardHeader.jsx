@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from './LanguageSwitcher.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
+import CurrencySwitcher from './CurrencySwitcher.jsx';
 import UserAvatar from './UserAvatar.jsx';
 import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
@@ -61,6 +62,7 @@ export default function DashboardHeader({ user, onLogout }) {
             <div className="dashboard-header-actions">
                 <ThemeToggle />
                 <LanguageSwitcher />
+                <CurrencySwitcher />
 
                 <details ref={accountRef} className="dashboard-account">
                     <summary

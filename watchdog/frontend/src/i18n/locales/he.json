@@ -815,5 +815,11 @@
     "calculation_other": "{{count}} חיובים × {{amount}}",
     "total": "סה״כ החודש",
     "empty": "אין חיובים החודש."
+  },
+  "currencyDisplay": {
+    "label": "מטבע תצוגה",
+    "ILS": "ILS ₪",
+    "USD": "USD $",
+    "saveFailed": "לא ניתן לשמור את העדפת המטבע"
   }
 }

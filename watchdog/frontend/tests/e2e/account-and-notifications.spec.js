@@ -1063,7 +1063,7 @@ test('Shared page presentation remains consistent', async ({ page, request }) =>
                 }
 
                 const tab = page.locator(
-                    '.dashboard-filter-tabs button, .wd-product-tabs button'
+                    '.dashboard-all-filter, .wd-product-tabs button'
                 ).first();
 
                 await expect(tab).toBeVisible();
@@ -1081,10 +1081,32 @@ test('Shared page presentation remains consistent', async ({ page, request }) =>
                     };
                 });
 
-                if (!referenceTab) {
+                if (route === '/subscriptions') {
                     referenceTab = tabStyles;
+
+                    expect.soft(tabStyles).toMatchObject({
+                        radius: '999px',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        borderBottom: 'solid',
+                        borderColor: 'rgba(0, 0, 0, 0)',
+                    });
+
+                    expect.soft(tabStyles.background)
+                        .not.toBe('rgba(0, 0, 0, 0)');
+
+                    await expect(
+                        page.locator('.dashboard-filter-group [role="combobox"]')
+                    ).toHaveCount(3);
                 } else {
-                    expect.soft(tabStyles).toEqual(referenceTab);
+                    expect.soft(tabStyles).toEqual({
+                        background: 'rgba(0, 0, 0, 0)',
+                        radius: '0px',
+                        fontSize: '14px',
+                        fontWeight: '500',
+                        borderBottom: 'solid',
+                        borderColor: referenceTab.background,
+                    });
                 }
             }
 

@@ -365,7 +365,7 @@ describe('Subscription component rendering (Issue 5.4)', () => {
                 '\u05e4\u05d9\u05e8\u05d5\u05d8 \u05d4\u05d5\u05e6\u05d0\u05d5\u05ea'
             ));
             assert.doesNotMatch(highlights, /\?{3,}/);
-            assert.match(highlights.replace(/<[^>]*>/g, ''), /1,234\.56 ₪/);
+            assert.match(highlights.replace(/<[^>]*>/g, ''), /1,234\.56\s\u20AA/);
             assert.doesNotMatch(highlights, /Where |By category|in 4 days/);
             const timeline = renderToStaticMarkup(React.createElement(ComingUpTimeline, {
                 subscriptions: [sub], onViewDetails: noop

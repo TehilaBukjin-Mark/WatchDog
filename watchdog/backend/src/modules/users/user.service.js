@@ -1,3 +1,4 @@
+const { isSupportedCurrency } = require('../../constants/currency.constants');
 const { AVATAR_IDS } = require('../../constants/avatars.constants.js');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -27,7 +28,7 @@ const userService = {
     return sanitizeUser(user);
   },
 
-  async updateMe(userId, { name, emailNotificationsEnabled, preferredLanguage, avatarId }) {
+  async updateMe(userId, { name, emailNotificationsEnabled, preferredLanguage, preferredCurrency, avatarId }) {
     const updateFields = {};
 
     if (name !== undefined) {
@@ -45,6 +46,18 @@ const userService = {
         throw new AppError(400, 'VALIDATION_ERROR', 'Preferred language must be en or he');
       }
       updateFields.preferredLanguage = preferredLanguage;
+    }
+
+    if (preferredCurrency !== undefined) {
+      if (!isSupportedCurrency(preferredCurrency)) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          'Preferred currency must be ILS or USD'
+        );
+      }
+
+      updateFields.preferredCurrency = preferredCurrency;
     }
 
     if (avatarId !== undefined) {
