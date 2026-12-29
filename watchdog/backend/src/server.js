@@ -3,10 +3,13 @@ const env = require('./config/env');
 const { connectDB } = require('./config/db');
 const { startScheduler } = require('./jobs/scheduler');
 const { startFileCleanupJob } = require('./jobs/file-cleanup.job');
+const { startExchangeRateJob, runExchangeRateJob } = require('./jobs/exchange-rate.job');
 
 const startServer = async () => {
     try {
         await connectDB(env.mongoUri);
+        await runExchangeRateJob();
+        startExchangeRateJob();
         startScheduler();
         startFileCleanupJob();
 

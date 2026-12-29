@@ -1,4 +1,4 @@
-const env = require('../config/env');
+const { getUsdToIlsRate } = require('../services-shared/exchange-rate.service');
 const { AppError } = require('./AppError');
 
 const { SUPPORTED_CURRENCIES } = require('../constants/currency.constants');
@@ -14,9 +14,9 @@ const roundAmount = (amount) => {
   return rounded === 0 ? 0 : rounded;
 };
 
-const getUsdToIlsRate = () => env.usdToIlsRate;
 
-const convertToILS = (amount, currency, rate = env.usdToIlsRate) => {
+
+const convertToILS = (amount, currency, rate = getUsdToIlsRate()) => {
   if (!SUPPORTED_CURRENCIES.includes(currency)) {
     throw new AppError(400, 'VALIDATION_ERROR', `Unsupported currency: ${currency}`);
   }
