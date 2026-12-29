@@ -341,3 +341,13 @@
 }
 
 html[dir="rtl"] .wd-auth-card .auth-form .button--primary::after { content: "\2190"; }
+
+/* Recovery forms share the auth header, but retain their compact card. */
+.wd-auth-page--recovery {
+    background: transparent;
+}
+
+.wd-auth-page--recovery > .auth-recovery-card {
+    align-self: center;
+    margin-block-start: 24px;
+}
