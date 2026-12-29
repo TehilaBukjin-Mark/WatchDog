@@ -54,6 +54,8 @@ import {
 import { getNotificationTargetId } from '../utils/notifications.utils.js';
 import usePageData, { toProductsData } from '../context/PageDataContext.jsx';
 import useNotificationHighlight from '../hooks/useNotificationHighlight.js';
+import usePagination from '../hooks/usePagination.js';
+import Pagination from '../components/common/Pagination.jsx';
 
 import '../styles/products-redesign.css';
 
@@ -208,6 +210,17 @@ export default function ProductsPage() {
                 sortOrder,
             }),
         [products, search, statusFilter, sortBy, sortOrder]
+    );
+
+    const productPagination = usePagination(
+        visibleProducts,
+        JSON.stringify([search, statusFilter, sortBy, sortOrder]),
+        highlightedId === null
+            ? -1
+            : visibleProducts.findIndex(
+                product => getNotificationTargetId(product) === highlightedId
+            ),
+        9
     );
 
     useEffect(() => {
@@ -518,20 +531,27 @@ export default function ProductsPage() {
                         </Button>
                     </Card>
                 ) : (
-                    <div className="wd-products-grid">
-                        {visibleProducts.map((product) => (
-                            <ProductCard
-                                key={getNotificationTargetId(product)}
-                                product={product}
-                                productId={getNotificationTargetId(product)}
-                                highlighted={highlightedId !== null && highlightedId === getNotificationTargetId(product)}
-                                disabled={isMutating}
-                                onOpen={openProductDetails}
-                                onEdit={handleOpenEdit}
-                                onDelete={requestDeleteProduct}
-                            />
-                        ))}
-                    </div>
+                    <>
+                        <div className="wd-products-grid">
+                            {productPagination.paginatedItems.map((product) => (
+                                <ProductCard
+                                    key={getNotificationTargetId(product)}
+                                    product={product}
+                                    productId={getNotificationTargetId(product)}
+                                    highlighted={highlightedId !== null && highlightedId === getNotificationTargetId(product)}
+                                    disabled={isMutating}
+                                    onOpen={openProductDetails}
+                                    onEdit={handleOpenEdit}
+                                    onDelete={requestDeleteProduct}
+                                />
+                            ))}
+                        </div>
+                        <Pagination
+                            currentPage={productPagination.currentPage}
+                            totalPages={productPagination.totalPages}
+                            onPageChange={productPagination.goToPage}
+                        />
+                    </>
                 )}
             </section>
 
