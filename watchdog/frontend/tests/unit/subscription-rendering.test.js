@@ -148,61 +148,70 @@ describe('Subscription component rendering (Issue 5.4)', () => {
             frequency: 'daily',
             totalActivePrice: 10,
             currentMonthExpectedILS: 110
-        }, 110],
+        }, 110, ILS + '10.00'],
 
         ['Weekly', {
             frequency: 'weekly',
             totalActivePrice: 20,
             currentMonthExpectedILS: 40
-        }, 40],
+        }, 40, ILS + '20.00'],
 
-        ['Monthly', {}, 60],
+        ['Monthly', {}, 60, ILS + '60.00'],
 
         ['Yearly installments', {
             frequency: 'yearly',
             installmentsCount: 12,
             totalActivePrice: 120,
             currentMonthExpectedILS: 10
-        }, 10],
+        }, 10, ILS + '120.00'],
 
         ['Yearly not due', {
             frequency: 'yearly',
             totalActivePrice: 120,
             currentMonthExpectedILS: 0
-        }, 0],
+        }, 0, ILS + '120.00'],
 
         ['Canceled', {
             status: 'Canceled',
             totalActivePrice: 20,
             currentMonthExpectedILS: 0
-        }, 0],
+        }, 0, '--'],
 
         ['USD monthly', {
             currency: 'USD',
             totalActivePrice: 10,
             currentMonthExpectedILS: 36.5
-        }, 36.5],
+        }, 36.5, '$10.00'],
 
-        ['Shared monthly', {
+        ['Shared monthly owner', {
             isShared: true,
+            isOwner: true,
             totalActivePrice: 100,
             personalShare: 33.34,
             currentMonthExpectedILS: 33.34
-        }, 33.34],
+        }, 33.34, ILS + '100.00'],
+
+        ['Shared monthly member', {
+            isShared: true,
+            isOwner: false,
+            totalActivePrice: 100,
+            personalShare: 33.34,
+            currentMonthExpectedILS: 33.34
+        }, 33.34, ILS + '33.34'],
 
         ['Trial ending this month', {
             status: 'Trial',
             totalActivePrice: 0,
             currentMonthExpectedILS: 90,
             offer: { type: 'freeTrial', endDate: futureDate(5) }
-        }, 90],
+        }, 90, ILS + '0.00'],
 
         ['Trial ending next month', {
             status: 'Trial',
             totalActivePrice: 0,
             currentMonthExpectedILS: 0,
             offer: { type: 'freeTrial', endDate: futureDate(40) }
-        }, 0],
+        }, 0, ILS + '0.00'],
 
         ['Introductory', {
             status: 'Introductory',
@@ -215,20 +224,26 @@ describe('Subscription component rendering (Issue 5.4)', () => {
                 frequency: 'monthly',
                 endDate: futureDate(60)
             }
-        }, 20]
+        }, 20, ILS + '20.00']
     ];
 
-    for (const [name, overrides, expected] of cases) {
-        it(`renders monthly expense for ${name}`, () => {
+    for (const [name, overrides, expectedMonthly, expectedPrice] of cases) {
+        it('renders subscription price and monthly expense separately for ' + name, () => {
             const sub = makeSubscription({ name, ...overrides });
-            const html = renderTable([sub], expected);
+            const html = renderTable([sub], expectedMonthly);
             const row = getRow(html, name);
 
-            assert.ok(
-                getRowPrice(row).startsWith(
-                    `${ILS}${expected.toFixed(2)}`
-                ),
-                `Unexpected displayed price: ${getRowPrice(row)}`
+            assert.match(html, /<th>Price<\/th>/);
+            assert.equal(getRowPrice(row), expectedPrice);
+
+            const footer = html.match(
+                /<footer class="dashboard-table-footer"[^>]*>[\s\S]*?<strong[^>]*>([\s\S]*?)<\/strong>[\s\S]*?<\/footer>/
+            );
+
+            assert.ok(footer, 'Missing monthly summary');
+            assert.equal(
+                footer[1].trim(),
+                ILS + expectedMonthly.toFixed(2)
             );
         });
     }

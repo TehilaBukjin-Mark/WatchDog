@@ -9,7 +9,8 @@ import {
     formatDisplayDate,
     formatShortDate,
     getNextChargeDate,
-    getFrequencyLabel
+    getFrequencyLabel,
+    getSubscriptionDisplayPrice
 } from '../../utils/subscriptions.utils.js';
 import { getNotificationTargetId } from '../../utils/notifications.utils.js';
 import SubscriptionFilters from './SubscriptionFilters.jsx';
@@ -96,7 +97,7 @@ export default function SubscriptionTable({
                             <th>{t("subscriptions.subscription")}</th>
                             <th>{t("subscriptions.status")}</th>
                             <th>{t("dashboard.nextCharge")}</th>
-                            <th>{t("dashboard.expectedThisMonth")}</th>
+                            <th>{t("dashboard.subscriptionPrice")}</th>
                             <th aria-label={t("subscriptions.actions")} />
                         </tr>
                     </thead>
@@ -133,6 +134,7 @@ export default function SubscriptionTable({
                         {subscriptions.map((sub) => {
 
                             const canceled = sub.status === 'Canceled';
+                            const displayPrice = getSubscriptionDisplayPrice(sub);
                             const subscriptionId = getNotificationTargetId(sub);
 
                             return (
@@ -200,7 +202,7 @@ export default function SubscriptionTable({
                                     </td>
 
                                     <td>
-                                        {canceled ? '—' : (
+                                        {canceled ? '--' : (
                                             <span title={formatDisplayDate(getNextChargeDate(sub))}>
                                                 {formatShortDate(getNextChargeDate(sub))}
                                             </span>
@@ -215,10 +217,12 @@ export default function SubscriptionTable({
                                     </td>
 
                                     <td className="dashboard-table-price">
-                                        {formatCurrency(
-                                            canceled ? 0 : sub.currentMonthExpectedILS,
-                                            'ILS'
-                                        )}
+                                        {displayPrice === null
+                                            ? '--'
+                                            : formatCurrency(
+                                                displayPrice.amount,
+                                                displayPrice.currency
+                                            )}
                                     </td>
 
                                     <td>

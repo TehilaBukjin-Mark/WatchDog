@@ -182,6 +182,23 @@ export const getNextChargeFrequency = (sub) =>
         ? 'monthly'
         : sub.nextCharge?.frequency || sub.offer?.frequency || sub.frequency;
 
+export const getSubscriptionDisplayPrice = (sub) => {
+    if (sub.status === 'Canceled') return null;
+
+    const currency =
+        sub.status === 'Trial' || sub.status === 'Introductory'
+            ? sub.offer?.currency || sub.currency
+            : sub.currency;
+
+    const amount = sub.status === 'Trial'
+        ? 0
+        : sub.isShared && !sub.isOwner
+            ? sub.personalShare
+            : sub.totalActivePrice ?? sub.price;
+
+    return { amount, currency };
+};
+
 /* Dashboard timeline */
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;

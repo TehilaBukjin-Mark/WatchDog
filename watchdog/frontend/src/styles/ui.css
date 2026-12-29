@@ -325,7 +325,6 @@ html[dir="rtl"] .wd-toggle input:checked + .wd-toggle-track::after { transform: 
     align-self: start;
     object-fit: contain;
     object-position: center;
-    pointer-events: none;
 }
 
 .page-header--illustrated .page-header-actions {
@@ -419,5 +418,23 @@ button:focus-visible {
         min-height: 44px;
         font-family: var(--wd-app-font-family);
         box-sizing: border-box;
+    }
+}
+
+/* separate rotate and translate so existing transform rules stay in place */
+@keyframes dog-hover-wiggle {
+    0%, 100% { rotate: -2deg; translate: 0 0; }
+    25% { rotate: 0deg; translate: 0 -4px; }
+    50% { rotate: 2deg; translate: 0 0; }
+    75% { rotate: 0deg; translate: 0 -4px; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .page-header-illustration:hover,
+    .wd-auth-mascot:hover img,
+    .dog-face:hover,
+    .avatar-option:hover:not(:disabled) img {
+        transform-origin: 50% 100%;
+        animation: dog-hover-wiggle 0.42s ease-in-out infinite;
     }
 }
