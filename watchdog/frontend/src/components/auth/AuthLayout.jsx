@@ -1,11 +1,9 @@
 import { formatLocalizedCurrency } from '../../i18n/formatters.js';
 import { useTranslation } from 'react-i18next';
-import LanguageSwitcher from '../common/LanguageSwitcher.jsx';
-import ThemeToggle from '../common/ThemeToggle.jsx';
+import AuthTopBar from './AuthTopBar.jsx';
 import React from 'react';
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import Button from '../common/Button.jsx';
-import PawIcon from '../common/PawIcon.jsx';
 import greenCapDog from '../../assets/watchdog/green-cap-dog.webp';
 import '../../styles/auth-redesign.css';
 
@@ -74,19 +72,7 @@ export default function AuthLayout({
 
     return (
         <main className={`wd-auth-page wd-auth-page--${mode}`}>
-            <div className="wd-auth-topbar">
-            <div className="wd-auth-brand">
-                <span className="wd-auth-brand-icon">
-                    <PawIcon />
-                </span>
-                <span>WatchDog</span>
-            </div>
-
-            <div className="wd-preferences">
-                <ThemeToggle />
-                <LanguageSwitcher />
-            </div>
-            </div>
+            <AuthTopBar />
 
             <div className="wd-auth-grid">
                 <section className="wd-auth-intro">

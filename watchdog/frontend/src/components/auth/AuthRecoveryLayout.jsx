@@ -1,6 +1,5 @@
 import React from 'react';
-import ThemeToggle from '../common/ThemeToggle.jsx';
-import LanguageSwitcher from '../common/LanguageSwitcher.jsx';
+import AuthTopBar from './AuthTopBar.jsx';
 import FormDialogHeading from '../common/FormDialogHeading.jsx';
 import '../../styles/confirm-dialog.css';
 
@@ -12,12 +11,12 @@ export default function AuthRecoveryLayout({
     links,
 }) {
     return (
-        <main className="auth-page">
+        <main className="wd-auth-page wd-auth-page--recovery">
+            <AuthTopBar />
             <section
                 className="form-dialog confirm-dialog auth-recovery-card"
                 aria-labelledby="auth-recovery-title"
             >
-                <div className="auth-language-row"><ThemeToggle /><LanguageSwitcher /></div>
                 <FormDialogHeading title={title} tone={tone} as="h1" id="auth-recovery-title" />
 
                 {subtitle && (
