@@ -10,7 +10,9 @@ const startServer = async () => {
         await connectDB(env.mongoUri);
         await runExchangeRateJob();
         startExchangeRateJob();
-        startScheduler();
+        if (env.schedulerMode === 'internal') {
+            startScheduler();
+        }
         startFileCleanupJob();
 
         app.listen(env.port, () => {

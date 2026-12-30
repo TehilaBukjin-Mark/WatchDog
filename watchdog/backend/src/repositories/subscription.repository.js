@@ -394,10 +394,20 @@ const rolloverSubscriptionCycle = async (
 const findSubscriptionsBillingBetween = async (
     startDate,
     endDate,
-    { includeDerivedSchedules = false } = {}
+    { includeDerivedSchedules = false, includeAllSchedules = false } = {}
 ) => {
     const nextBillingDate = { $gte: startDate, $lte: endDate };
     const status = { $in: ['Active', 'Introductory'] };
+
+    if (includeAllSchedules) {
+        return Subscription.find({
+            status,
+            $or: [
+                { nextBillingDate },
+                { originalBillingDate: { $lte: endDate } }
+            ]
+        });
+    }
 
     if (!includeDerivedSchedules) {
         return Subscription.find({ status, nextBillingDate });

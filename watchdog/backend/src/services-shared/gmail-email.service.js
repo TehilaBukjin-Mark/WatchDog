@@ -1,6 +1,7 @@
 const nodemailer = require('nodemailer');
 const { OAuth2Client } = require('google-auth-library');
 const validator = require('validator');
+const { markEmailOutcome } = require('../utils/email-delivery-outcome');
 
 function createGmailEmailService(config, dependencies = {}) {
     const {
@@ -12,13 +13,13 @@ function createGmailEmailService(config, dependencies = {}) {
 
     if (![gmailClientId, gmailClientSecret, gmailRefreshToken, gmailSenderEmail]
         .every(value => typeof value === 'string' && value.trim())) {
-        throw new Error('Gmail API configuration is missing');
+        throw markEmailOutcome(new Error('Gmail API configuration is missing'), 'not-sent');
     }
 
     const sender = gmailSenderEmail.trim();
 
     if (!validator.isEmail(sender)) {
-        throw new Error('Invalid Gmail sender address');
+        throw markEmailOutcome(new Error('Invalid Gmail sender address'), 'not-sent');
     }
 
     const createClient = dependencies.createOAuthClient ||
@@ -46,10 +47,12 @@ function createGmailEmailService(config, dependencies = {}) {
 
     async function sendEmail({ to, subject, text }) {
         if (typeof to !== 'string' || !validator.isEmail(to.trim())) {
-            throw new Error('Invalid email recipient');
+            throw markEmailOutcome(new Error('Invalid email recipient'), 'not-sent');
         }
 
         const recipient = to.trim();
+
+        let requestStarted = false;
 
         try {
             const message = await composer.sendMail({
@@ -59,6 +62,7 @@ function createGmailEmailService(config, dependencies = {}) {
                 text
             });
 
+            requestStarted = true;
             const response = await client.request({
                 url: 'https://gmail.googleapis.com/gmail/v1/users/' +
                     encodeURIComponent(sender) + '/messages/send',
@@ -82,9 +86,17 @@ function createGmailEmailService(config, dependencies = {}) {
         } catch (error) {
             const status = error.response?.status;
 
-            throw new Error(
-                'Gmail API send failed' +
-                (Number.isInteger(status) ? ' (' + status + ')' : '')
+            const rejected = [400, 401, 403, 404, 429].includes(status);
+            const outcome = !requestStarted || rejected
+                ? 'not-sent'
+                : 'unknown';
+
+            throw markEmailOutcome(
+                new Error(
+                    'Gmail API send failed' +
+                    (Number.isInteger(status) ? ' (' + status + ')' : '')
+                ),
+                outcome
             );
         }
     }

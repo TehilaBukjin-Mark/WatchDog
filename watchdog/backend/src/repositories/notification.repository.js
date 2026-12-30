@@ -1,5 +1,6 @@
 
 const Notification = require('../models/notification.model');
+const scheduledEvents = require('./scheduler-notification-event.repository');
 
 const DUPLICATE_KEY_ERROR_CODE = 11000;
 const DEDUP_KEY_FIELD = 'dedupKey';
@@ -27,6 +28,9 @@ const findUserNotifications = async (userId) => {
 const findNotificationById = async (notificationId) => {
     return Notification.findById(notificationId);
 };
+
+const findNotificationByDedupKey = (dedupKey) =>
+    Notification.findOne({ dedupKey });
 
 const countUnreadNotifications = (userId) =>
     Notification.countDocuments({ userId, isRead: { $ne: true } });
@@ -64,7 +68,27 @@ const deleteNotificationById = async (notificationId, userId) => {
 };
 
 const deleteAllUserNotifications = async (userId) => {
-    const result = await Notification.deleteMany({ userId });
+    const tracked = await Notification.find({
+        userId,
+        schedulerTracked: true
+    });
+
+    for (const notification of tracked) {
+        if (notification.dedupKey) {
+            await scheduledEvents.recordRemoval({
+                key: notification.dedupKey,
+                notificationId: notification._id
+            });
+        }
+    }
+
+    const result = await Notification.deleteMany({
+        userId,
+        $or: [
+            { schedulerTracked: { $ne: true } },
+            { _id: { $in: tracked.map(item => item._id) } }
+        ]
+    });
 
     return result.deletedCount;
 };
@@ -80,6 +104,7 @@ module.exports = {
     createNotification,
     findUserNotifications,
     findNotificationById,
+    findNotificationByDedupKey,
     countUnreadNotifications,
     markNotificationRead,
     markAllNotificationsRead,

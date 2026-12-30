@@ -30,6 +30,20 @@ if (storageDriver === 'cloudinary') {
 }
 
 
+const schedulerMode = process.env.SCHEDULER_MODE || 'internal';
+const schedulerSecret = process.env.SCHEDULER_SECRET || '';
+
+if (!['internal', 'external'].includes(schedulerMode)) {
+    throw new Error('Invalid SCHEDULER_MODE');
+}
+
+if (
+    schedulerMode === 'external' &&
+    (schedulerSecret.length < 32 || /\s/.test(schedulerSecret))
+) {
+    throw new Error('A secure SCHEDULER_SECRET is required in external mode');
+}
+
 module.exports = {
 nodeEnv: process.env.NODE_ENV || 'development',
 port: Number(process.env.PORT) || 5000,
@@ -47,6 +61,8 @@ localStoragePath: path.resolve(
 cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
 cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
 cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
+schedulerMode,
+schedulerSecret,
 // Email configuration
 emailProvider: process.env.EMAIL_PROVIDER || 'nodemailer',
 gmailClientId: process.env.GMAIL_CLIENT_ID || '',

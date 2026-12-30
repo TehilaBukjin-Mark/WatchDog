@@ -1,3 +1,5 @@
+const { localizeCatchUpNotification } = require('./notification-catchup-localization');
+
 // Notification records retain their canonical English text so switching
 // languages never rewrites existing data or changes deduplication.
 // Match only known system templates, keeping the captured user data intact.
@@ -5,6 +7,9 @@ function localizeNotification({ type, title, message }, language) {
     const original = { title, message };
     if (language !== 'he' || typeof title !== 'string' ||
         typeof message !== 'string') return original;
+
+    const catchUp = localizeCatchUpNotification({ type, title, message });
+    if (catchUp) return catchUp;
 
     let match;
     if (type === 'SubscriptionBilling' && title === 'Shared subscription payment reminder') {
