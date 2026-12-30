@@ -322,15 +322,12 @@ export const filterAndSortSubscriptions = (
             return false;
         }
         if (normalizedQuery) {
+            const nextChargeDate = getNextChargeDate(sub);
             const searchableValues = [
                 sub.name,
                 sub.category,
-                sub.nextBillingDate,
-                sub.offer?.endDate,
-                getNextChargeDate(sub),
-                formatDate(getNextChargeDate(sub)),
-                formatDate(sub.nextBillingDate),
-                formatDate(sub.offer?.endDate)
+                // Same date text the row shows (canceled rows show none).
+                nextChargeDate && formatShortDate(nextChargeDate)
             ];
 
             const matches = searchableValues.some(value =>
