@@ -266,7 +266,7 @@ const findPendingInvitationsByUserId = async (userId) => {
             },
         },
     })
-        .select('_id name participants')
+        .select('_id name price currency status offer participants')
         .lean();
 };
 

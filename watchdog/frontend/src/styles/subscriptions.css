@@ -715,6 +715,12 @@
     font-size: 1.4rem;
 }
 
+.sub-details-share-note {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    opacity: 0.85;
+}
+
 .sub-details-meta {
     font-size: var(--wd-font-body-sm);
     color: var(--ui-muted);

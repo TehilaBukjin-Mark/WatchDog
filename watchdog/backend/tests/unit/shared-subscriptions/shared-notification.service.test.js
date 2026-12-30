@@ -103,6 +103,8 @@ describe('Shared Notification Service', () => {
 
     await notifyParticipantsSafely({
       ...baseOptions,
+      subscriptionName: 'Microsoft 365 Family',
+      formattedTotal: 'ILS 332.07',
       participants: [
         {
           userId: null,
@@ -123,10 +125,13 @@ describe('Shared Notification Service', () => {
     const env = require('../../../src/config/env');
     const registrationUrl =
       `${env.clientUrl.replace(/\/+$/, '')}/register`;
+    const emailText = emailMock.mock.calls[0].arguments[0].text;
 
-    assert.ok(
-      emailMock.mock.calls[0].arguments[0].text.includes(registrationUrl)
-    );
+    assert.ok(emailText.includes(registrationUrl));
+    assert.ok(emailText.includes('Microsoft 365 Family'));
+    assert.ok(emailText.includes('ILS 332.07'));
+    assert.ok(emailText.includes('split equally among participants'));
+    assert.equal(emailText.includes('166'), false);
   });
 
   it('filters participants by invitation status', async (t) => {

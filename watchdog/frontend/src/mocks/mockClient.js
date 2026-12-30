@@ -853,17 +853,43 @@ const calculateMockParticipantFields = (
         ? calculateMockCostSplit(totalActivePrice, rawParticipants)
         : [];
 
+    const invitedParticipants = participants.filter(
+        (p) => p.invitationStatus === 'Accepted' || p.invitationStatus === 'Pending'
+    );
+    const invitedCount = invitedParticipants.length;
+    const estimatedCents = Math.round(totalActivePrice * 100);
+    const estimatedShareCents = invitedCount > 0 ? Math.floor(estimatedCents / invitedCount) : 0;
+    const estimatedRemainderCents = invitedCount > 0 ? estimatedCents % invitedCount : 0;
+
+    const participantsWithEstimates = participants.map((participant) => {
+        if (participant.invitationStatus !== 'Pending') {
+            return participant;
+        }
+
+        const estimatedShareAmount = invitedCount === 0
+            ? 0
+            : (participant.isOwner
+                ? estimatedShareCents + estimatedRemainderCents
+                : estimatedShareCents) / 100;
+
+        return { ...participant, estimatedShareAmount };
+    });
+
     const acceptedParticipantsCount = participants.filter(
         (p) => p.userId != null && p.invitationStatus === 'Accepted'
     ).length;
 
-    const currentParticipant = participants.find(
+    const currentParticipant = participantsWithEstimates.find(
         (p) => p.userId != null && p.userId === getCurrentMockUserId()
     );
 
     const personalShare = isShared
         ? round2(currentParticipant?.shareAmount ?? 0)
         : totalActivePrice;
+
+    const projectedShare = currentParticipant?.invitationStatus === 'Pending'
+        ? round2(currentParticipant.estimatedShareAmount ?? 0)
+        : null;
 
     const personalShareILS =
         activeTerms.currency === 'USD'
@@ -879,12 +905,14 @@ const calculateMockParticipantFields = (
     const currentMonthExpectedILS = monthlyBreakdown.totalExpectedILS;
 
     return {
-        participants,
+        participants: participantsWithEstimates,
         isShared,
         acceptedParticipantsCount,
+        estimatedParticipantsCount: isShared ? invitedCount : 0,
         totalActivePrice,
         personalShare,
         personalShareILS,
+        projectedShare,
         monthlyBreakdown,
         currentMonthExpectedILS
     };

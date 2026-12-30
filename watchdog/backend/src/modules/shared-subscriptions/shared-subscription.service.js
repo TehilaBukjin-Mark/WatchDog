@@ -77,6 +77,76 @@ function calculateCostSplit(totalActivePrice, participants) {
   });
 }
 
+const isInvitedParticipant = (participant) =>
+  participant.invitationStatus === 'Accepted' ||
+  participant.invitationStatus === 'Pending';
+
+/**
+ * Estimated equal split across invited participants who have not declined.
+ * Pending people are included here only. Active billing still uses
+ * calculateCostSplit, which leaves pending shares at 0.
+ */
+function calculateEstimatedSplit(totalActivePrice, participants) {
+  const totalCents = Math.round(Number(totalActivePrice || 0) * 100);
+  const plainParticipants = participants.map((participant) =>
+    typeof participant.toObject === 'function'
+      ? participant.toObject()
+      : participant
+  );
+
+  const invitedParticipants = plainParticipants.filter(isInvitedParticipant);
+  const invitedCount = invitedParticipants.length;
+
+  if (invitedCount === 0) {
+    return plainParticipants.map((participant) => ({
+      ...participant,
+      estimatedShareAmount: 0,
+    }));
+  }
+
+  const shareCents = Math.floor(totalCents / invitedCount);
+  const remainderCents = totalCents % invitedCount;
+
+  return plainParticipants.map((participant) => {
+    if (!isInvitedParticipant(participant)) {
+      return {
+        ...participant,
+        estimatedShareAmount: 0,
+      };
+    }
+
+    const participantCents = participant.isOwner
+      ? shareCents + remainderCents
+      : shareCents;
+
+    return {
+      ...participant,
+      estimatedShareAmount: participantCents / 100,
+    };
+  });
+}
+
+const formatPlanTotal = (currency, amount) =>
+  `${currency} ${Number(amount || 0).toFixed(2)}`;
+
+const buildSharedInviteMessage = (name, formattedTotal) =>
+  `You have been invited to join the shared subscription ${name} (total ${formattedTotal}, split equally among participants).`;
+
+const buildSharedInviteContent = (subscription, now = new Date()) => {
+  const { getActiveBillingTerms } = require('../subscriptions/subscription.service');
+  const terms = getActiveBillingTerms(subscription, now);
+  const formattedTotal = formatPlanTotal(
+    terms.currency || subscription.currency || 'ILS',
+    terms.price
+  );
+
+  return {
+    subscriptionName: subscription.name,
+    formattedTotal,
+    message: buildSharedInviteMessage(subscription.name, formattedTotal),
+  };
+};
+
 const buildNormalizedParticipantsWithSplit = (subscription, totalActivePrice) => {
   const rawParticipants = Array.isArray(subscription.participants)
     ? subscription.participants
@@ -290,6 +360,8 @@ if (!updatedPopulated) {
     invitedEmailSet.has(participant.email.trim().toLowerCase())
   );
 
+  const inviteContent = buildSharedInviteContent(updatedPopulated, now);
+
   await notifyParticipantsSafely({
     subscriptionId: extractIdString(updatedPopulated._id),
     participants: newlyInvitedParticipants,
@@ -297,7 +369,9 @@ if (!updatedPopulated) {
     invitationStatuses: ['Pending'],
     type: 'SharedInvite',
     title: 'Shared subscription invitation',
-    message: `You have been invited to join the shared subscription ${updatedPopulated.name}.`,
+    message: inviteContent.message,
+    subscriptionName: inviteContent.subscriptionName,
+    formattedTotal: inviteContent.formattedTotal,
     eventTimestamp: now.getTime(),
   });
   const { getActiveBillingTerms } = require('../subscriptions/subscription.service');
@@ -853,6 +927,8 @@ const updatePaymentStatus = async (
 
 module.exports = {
   calculateCostSplit,
+  calculateEstimatedSplit,
+  buildSharedInviteContent,
   buildNormalizedParticipantsWithSplit,
   addParticipants,
   respondToInvitation,

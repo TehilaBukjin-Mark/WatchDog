@@ -61,6 +61,12 @@ function localizeNotification({ type, title, message }, language) {
     }
 
     if (type === 'SharedInvite' && title === 'Shared subscription invitation') {
+        match = /^You have been invited to join the shared subscription (.+) \(total (.+), split equally among participants\)\.$/s.exec(message);
+        if (match) return {
+            title: 'הזמנה למנוי משותף',
+            message: `קיבלת הזמנה להצטרף למנוי המשותף ${match[1]} (סה"כ ${match[2]}, מתחלק שווה בשווה בין המשתתפים).`,
+        };
+
         match = /^You have been invited to join the shared subscription (.+)\.$/s.exec(message);
         if (match) return {
             title: 'הזמנה למנוי משותף',

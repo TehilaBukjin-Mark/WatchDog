@@ -9,6 +9,8 @@ const {
 } = require('../../utils/currency');
 const {
   calculateCostSplit,
+  calculateEstimatedSplit,
+  buildSharedInviteContent,
   buildNormalizedParticipantsWithSplit,
 } = require('../shared-subscriptions/shared-subscription.service');
 const { notifyParticipantsSafely } = require(
@@ -691,6 +693,29 @@ const formatSubscriptionResponse = (
     ? calculateCostSplit(totalActivePrice, normalizedParticipants)
     : [];
 
+  const estimatedParticipants = isShared
+    ? calculateEstimatedSplit(totalActivePrice, normalizedParticipants)
+    : [];
+
+  const participantsWithEstimates = splitParticipants.map((participant, index) => {
+    if (participant.invitationStatus !== 'Pending') {
+      return participant;
+    }
+
+    return {
+      ...participant,
+      estimatedShareAmount: estimatedParticipants[index].estimatedShareAmount,
+    };
+  });
+
+  const estimatedParticipantsCount = isShared
+    ? normalizedParticipants.filter(
+        (participant) =>
+          participant.invitationStatus === 'Accepted' ||
+          participant.invitationStatus === 'Pending'
+      ).length
+    : 0;
+
   const acceptedParticipantsCount = isShared
     ? splitParticipants.filter(
         (p) => p.userId !== null && p.invitationStatus === 'Accepted'
@@ -698,11 +723,21 @@ const formatSubscriptionResponse = (
     : 0;
 
   let personalShare = totalActivePrice;
+  let projectedShare = null;
   if (isShared) {
     const currentParticipant = splitParticipants.find(
       (p) => p.userId !== null && p.userId === currentUserIdStr
     );
     personalShare = currentParticipant ? roundAmount(currentParticipant.shareAmount) : 0;
+
+    if (currentParticipant?.invitationStatus === 'Pending') {
+      const estimatedParticipant = estimatedParticipants.find(
+        (p) => p.userId !== null && p.userId === currentUserIdStr
+      );
+      projectedShare = estimatedParticipant
+        ? roundAmount(estimatedParticipant.estimatedShareAmount)
+        : null;
+    }
   }
 
   const personalShareILS = convertToILS(personalShare, activeTerms.currency);
@@ -745,12 +780,14 @@ const formatSubscriptionResponse = (
     nextCharge,
     status: sub.status,
     offer: sub.offer || null,
-    participants: splitParticipants,
+    participants: participantsWithEstimates,
     isShared,
     isOwner,
     acceptedParticipantsCount,
+    estimatedParticipantsCount,
     totalActivePrice,
     personalShare,
+    projectedShare,
     personalShareILS,
     currentMonthExpectedILS,
     monthlyBreakdown,
@@ -811,8 +848,12 @@ const ensureValidObjectId = (id) => {
 
 const notifySubscriptionParticipantsSafely = async (
   subscription,
-  { type, title, message, invitationStatuses }
+  { type, title, message, invitationStatuses, now = new Date() }
 ) => {
+  const inviteContent = type === 'SharedInvite'
+    ? buildSharedInviteContent(subscription, now)
+    : null;
+
   await notifyParticipantsSafely({
     subscriptionId: extractIdString(subscription._id),
     participants: subscription.participants || [],
@@ -820,7 +861,9 @@ const notifySubscriptionParticipantsSafely = async (
     invitationStatuses,
     type,
     title,
-    message,
+    message: inviteContent ? inviteContent.message : message,
+    subscriptionName: inviteContent?.subscriptionName,
+    formattedTotal: inviteContent?.formattedTotal,
   });
 };
 
@@ -955,8 +998,9 @@ const createSubscription = async (ownerUserId, payload, now = new Date()) => {
     await notifySubscriptionParticipantsSafely(populated, {
       type: 'SharedInvite',
       title: 'Shared subscription invitation',
-      message: `You have been invited to join the shared subscription ${populated.name}.`,
+      message: buildSharedInviteContent(populated, now).message,
       invitationStatuses: ['Pending'],
+      now,
     });
   }
 

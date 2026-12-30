@@ -22,6 +22,7 @@ import {
 import { getNotificationTargetId } from '../../utils/notifications.utils.js';
 import usePageData, { toSubscriptionsData } from '../../context/PageDataContext.jsx';
 import useNotificationHighlight from '../../hooks/useNotificationHighlight.js';
+import useLocalizedFormatters from '../../hooks/useLocalizedFormatters.js';
 import usePagination from '../../hooks/usePagination.js';
 import Pagination from '../../components/common/Pagination.jsx';
 import WatchDogPageHeader from '../../components/common/WatchDogPageHeader.jsx';
@@ -43,6 +44,7 @@ const OWNERSHIP_OPTIONS = [
 
 export default function SubscriptionsPage() {
     const { t, i18n } = useTranslation();
+    const { formatDisplayCurrency } = useLocalizedFormatters();
     const [searchParams, setSearchParams] = useSearchParams();
     const location = useLocation();
     const navigate = useNavigate();
@@ -444,7 +446,20 @@ export default function SubscriptionsPage() {
                             >
                                 <div>
                                     <h2 dir="auto">{pendingInvitation.name}</h2>
-                                    <p>{t("subscriptions.pendingInvitation")}</p>
+                                    <p>
+                                        {t("subscriptions.pendingInvitation")}
+                                        {pendingInvitation.projectedShare != null && (
+                                            <>
+                                                {' · '}
+                                                {t("subscriptions.estimatedShare", {
+                                                    amount: formatDisplayCurrency(
+                                                        pendingInvitation.projectedShare,
+                                                        pendingInvitation.offer?.currency || pendingInvitation.currency
+                                                    )
+                                                })}
+                                            </>
+                                        )}
+                                    </p>
                                 </div>
                                 <Button variant="secondary" onClick={() => openDetailsModal(pendingInvitation)}>
                                     {t("subscriptions.reviewInvitation")}

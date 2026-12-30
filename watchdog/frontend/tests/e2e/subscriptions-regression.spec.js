@@ -641,6 +641,17 @@ test.describe('WatchDog UI regression', () => {
 
             const memberDialog = await openTestInvitation(memberPage, 'Shared Plan');
 
+            await expect(memberDialog.getByText('Your share')).toHaveCount(0);
+            await expect(memberDialog.locator('.sub-details-price')
+                .filter({ hasText: 'Estimated share' }))
+                .toContainText('$6.00');
+            await expect(memberDialog.getByText(
+                'Split among 2 invited · billed among accepted'
+            )).toBeVisible();
+            await expect(memberDialog.locator('.sub-participant-row')
+                .filter({ hasText: member.email }))
+                .toContainText('~$6.00');
+
             await memberDialog.getByRole('button', {
                 name: 'Accept Invitation'
             }).click();
@@ -649,6 +660,7 @@ test.describe('WatchDog UI regression', () => {
                 name: 'Mark as Paid'
             })).toBeVisible();
 
+            await expect(memberDialog.getByText('Estimated share')).toHaveCount(0);
             await expect(memberDialog.locator('.sub-details-price')
                 .filter({ hasText: 'Your share' }))
                 .toContainText('$6.00');
