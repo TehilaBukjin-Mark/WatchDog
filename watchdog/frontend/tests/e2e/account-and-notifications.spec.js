@@ -991,6 +991,7 @@ test('Shared page presentation remains consistent', async ({ page, request }) =>
         await page.setViewportSize({ width, height: 844 });
 
         let referenceHeader;
+        let referenceTypography;
         let referenceButton;
         let referenceTab;
 
@@ -1006,6 +1007,27 @@ test('Shared page presentation remains consistent', async ({ page, request }) =>
             await expect.poll(() =>
                 mascot.evaluate(img => img.naturalWidth)
             ).toBeGreaterThan(0);
+
+            const typography = await header.locator('.page-header-title').evaluate(element => {
+                const css = getComputedStyle(element);
+
+                return {
+                    fontSize: css.fontSize,
+                    fontWeight: css.fontWeight,
+                    fontFamily: css.fontFamily,
+                    lineHeight: css.lineHeight,
+                    letterSpacing: css.letterSpacing
+                };
+            });
+
+            console.log(route, width, typography);
+
+            if (!referenceTypography) {
+                referenceTypography = typography;
+            } else {
+                expect.soft(typography, route + ' at ' + width + 'px')
+                    .toEqual(referenceTypography);
+            }
 
             const geometry = await header.evaluate(element => {
                 const img = element.querySelector('.page-header-illustration');

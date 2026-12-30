@@ -42,6 +42,7 @@ function getServiceNote(sub, t) {
 }
 
 export default function SubscriptionTable({
+    tableRef,
     subscriptions,
     allSubscriptions,
     searchQuery,
@@ -72,7 +73,7 @@ export default function SubscriptionTable({
     const { formatDisplayCurrency } = useLocalizedFormatters();
 
     return (
-        <section className={`dashboard-table-card${allSubscriptions.length === 0 ? " dashboard-table-card--empty" : ""}`}>
+        <section ref={tableRef} className={`dashboard-table-card${allSubscriptions.length === 0 ? " dashboard-table-card--empty" : ""}`}>
             <div className="dashboard-table-heading">
                 <h2>{t("subscriptions.allSubscriptions")}</h2>
 

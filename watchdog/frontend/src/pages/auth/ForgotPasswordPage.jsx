@@ -48,7 +48,6 @@ export default function ForgotPasswordPage() {
             title={t("auth.forgotTitle", { defaultValue: "Forgot Password" })}
             subtitle={t("auth.forgotIntro", { defaultValue: "Enter your email address and we will send you a link to reset your password." })}
             tone={successMessage ? 'success' : errorMessage ? 'danger' : 'neutral'}
-            links={<Link to="/login">{t("auth.backSignIn", { defaultValue: "Back to Sign In" })}</Link>}
         >
             {errorMessage && <Error message={errorMessage} />}
             {successMessage && (
@@ -72,6 +71,9 @@ export default function ForgotPasswordPage() {
                 </Field>
 
                 <div className="form-dialog-actions">
+                    <Link to="/login" className="button button--secondary">
+                        {t("auth.backSignIn", { defaultValue: "Back to Sign In" })}
+                    </Link>
                     <Button type="submit" className="form-dialog-submit form-dialog-submit--plain" disabled={isSubmitting}>
                         {isSubmitting ? t("auth.sending", { defaultValue: "Sending..." }) : t("auth.sendReset", { defaultValue: "Send Reset Link" })}
                     </Button>
