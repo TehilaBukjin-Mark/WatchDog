@@ -806,3 +806,33 @@ html[lang="he"] :is(h1, h2, .breakdown-header h3):not(.form-dialog-title) {
     background: var(--wd-brand-forest-fill);
     border-color: var(--wd-brand-forest-fill);
 }
+
+
+/* Main page scrollbar */
+
+html {
+    scrollbar-width: auto;
+    scrollbar-color: var(--wd-brand-forest) var(--wd-ui-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    html {
+        scrollbar-gutter: stable;
+    }
+}
+
+@supports not (scrollbar-color: red blue) {
+    html::-webkit-scrollbar {
+        width: 12px;
+    }
+
+    html::-webkit-scrollbar-track {
+        background: var(--wd-ui-surface);
+    }
+
+    html::-webkit-scrollbar-thumb {
+        background: var(--wd-brand-forest);
+        border: 2px solid var(--wd-ui-surface);
+        border-radius: 12px;
+    }
+}

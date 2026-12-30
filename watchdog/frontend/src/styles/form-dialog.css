@@ -499,6 +499,7 @@
 }
 
 .form-dialog .form-dialog-actions .button {
+    text-decoration: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;

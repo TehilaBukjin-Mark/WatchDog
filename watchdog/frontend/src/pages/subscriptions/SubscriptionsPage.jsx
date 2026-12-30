@@ -145,6 +145,7 @@ export default function SubscriptionsPage() {
     });
     const detailsId = isNotificationNavigation ? null : searchParams.get('subscriptionId');
 
+    const subscriptionTableRef = useRef(null);
     const mutationLockRef = useRef(false);
     const subscriptionsRequestRef = useRef(0);
 
@@ -456,10 +457,15 @@ export default function SubscriptionsPage() {
                             summary={summary}
                             onHighlightSubscription={highlightSubscription}
                             onCategorySelect={(category) => {
-                                setCategoryFilter(previous =>
-                                    previous === category ? 'ALL' : category
-                                );
+                                setCategoryFilter(category);
                                 setStatusFilter('ALL');
+
+                                subscriptionTableRef.current?.scrollIntoView({
+                                    behavior: window.matchMedia(
+                                        '(prefers-reduced-motion: reduce)'
+                                    ).matches ? 'auto' : 'smooth',
+                                    block: 'start'
+                                });
                             }}
                         />
 
@@ -469,6 +475,7 @@ export default function SubscriptionsPage() {
                         />
 
                         <SubscriptionTable
+                            tableRef={subscriptionTableRef}
                             onAdd={() => {
                                 if (mutationLockRef.current) return;
                                 setEditingSubscription(null);

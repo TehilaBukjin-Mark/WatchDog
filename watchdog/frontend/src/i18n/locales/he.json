@@ -161,7 +161,7 @@
     "pendingInvitationLabel": "הזמנה ממתינה למנוי",
     "pendingInvitation": "הזמנה ממתינה למנוי משותף",
     "reviewInvitation": "סקירת ההזמנה",
-    "pageSubtitle": "כל מה שמשלמים עליו, במקום אחד",
+    "pageSubtitle": "כל מה שמשלמים עליו במקום אחד",
     "sharedLabel": "משותף",
     "sharedWithOthers_one": "משותף עם משתתף נוסף",
     "sharedWithOthers_two": "משותף עם {{count}} משתתפים נוספים",
@@ -462,7 +462,7 @@
   "auth": {
     "google": "המשך עם Google",
     "continueEmail": "או המשך באמצעות דוא״ל",
-    "intro": "מנויים, תקופות ניסיון, קבלות ואחריות — בשליטה מלאה ובמקום אחד.",
+    "intro": "שליטה מלאה במנויים, בתקופות ניסיון, בקבלות ובאחריות במקום אחד.",
     "netflix": "חיוב Netflix מחר",
     "spotify": "תקופת הניסיון של Spotify מסתיימת מחר",
     "meetYour": "הכירו את",
@@ -807,8 +807,8 @@
   "monthlyCost": {
     "breakdown": "פירוט הוצאות",
     "today": "היום · {{date}}",
-    "throughToday": "חיובים עד היום",
-    "remaining": "יתרה לחודש",
+    "throughToday": "חיובים עד היום:",
+    "remaining": "יתרה לחודש:",
     "calculation_one": "חיוב אחד × {{amount}}",
     "calculation_two": "{{count}} חיובים × {{amount}}",
     "calculation_many": "{{count}} חיובים × {{amount}}",

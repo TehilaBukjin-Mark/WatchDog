@@ -92,12 +92,14 @@ export default function CategoryBreakdown({
                                     fill="none"
                                     stroke={segment.color}
                                     strokeWidth="18"
-                                    strokeDasharray={
+                                    strokeDasharray={segments.length === 1 ? undefined :
                                         `${Math.max(0, segment.length - 2)}
                                         ${circumference}`
                                     }
                                     strokeDashoffset={-segment.offset}
                                     transform="rotate(-90 75 75)"
+                                    onClick={() => onCategorySelect?.(segment.category)}
+                                    style={{ cursor: onCategorySelect ? 'pointer' : undefined }}
                                 />
                             ))}
 
