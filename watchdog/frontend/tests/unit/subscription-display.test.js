@@ -1,6 +1,7 @@
-import { describe, it } from 'node:test';
+import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
+import i18n from '../../src/i18n/index.js';
 import {
     getNextChargeDate,
     getNextChargeAmount,
@@ -9,6 +10,10 @@ import {
 } from '../../src/utils/subscriptions.utils.js';
 
 describe('Subscription display regression (Issue 5.4)', () => {
+    afterEach(async () => {
+        await i18n.changeLanguage('en');
+    });
+
     const yearly = {
         name: 'Yearly plan',
         status: 'Active',
@@ -144,30 +149,52 @@ describe('Subscription display regression (Issue 5.4)', () => {
         }), 0);
     });
 
-    it('finds subscriptions by ISO installment date', () => {
+    it('finds subscriptions by the displayed installment date', () => {
         assert.deepEqual(
             filterAndSortSubscriptions([yearly], {
-                search: '2027-01-21'
+                search: 'Jan 21'
             }),
             [yearly]
         );
     });
 
-    it('finds subscriptions by formatted installment date', () => {
+    it('finds subscriptions by the displayed installment date in Hebrew', async () => {
+        await i18n.changeLanguage('he');
+
         assert.deepEqual(
             filterAndSortSubscriptions([yearly], {
-                search: '21 Jan 2027'
+                search: '21 בינו׳'
             }),
             [yearly]
         );
     });
 
-    it('preserves search by annual renewal date', () => {
+    it('does not search hidden installment or renewal ISO dates', () => {
+        for (const search of ['2027-01-21', '2027-12-21', 'Dec 21']) {
+            assert.deepEqual(
+                filterAndSortSubscriptions([yearly], { search }),
+                []
+            );
+        }
+    });
+
+    it('does not match "12" when the displayed next charge is Jan 18', () => {
+        const trial = {
+            name: 'Disney+',
+            status: 'Trial',
+            category: 'Streaming',
+            nextBillingDate: '2027-01-18',
+            nextCharge: { date: '2027-01-18T00:00:00.000Z' },
+            offer: { type: 'freeTrial', endDate: '2026-12-18T00:00:00.000Z' }
+        };
+
         assert.deepEqual(
-            filterAndSortSubscriptions([yearly], {
-                search: '2027-12-21'
-            }),
-            [yearly]
+            filterAndSortSubscriptions([trial], { search: '12' }),
+            []
+        );
+        assert.deepEqual(
+            filterAndSortSubscriptions([trial], { search: 'Jan 18' }),
+            [trial]
         );
     });
 });
