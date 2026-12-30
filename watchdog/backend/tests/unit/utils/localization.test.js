@@ -126,6 +126,7 @@ describe('Backend localization (Issue 6.2)', () => {
         ['WarrantyExpiring', 'Warranty expires tomorrow: iPhone', 'The warranty for iPhone expires tomorrow (2026-12-23).', ['iPhone', '2026-12-23']],
         ['WarrantyExpiring', 'Warranty expires in 30 days: iPhone', 'The warranty for iPhone expires in 30 days (2027-01-23).', ['iPhone', '2027-01-23', '30']],
         ['SharedInvite', 'Shared subscription invitation', 'You have been invited to join the shared subscription Netflix.', ['Netflix']],
+        ['SharedInvite', 'Shared subscription invitation', 'You have been invited to join the shared subscription Netflix (total ILS 332.07, split equally among participants).', ['Netflix', 'ILS 332.07']],
         ['SharedUpdate', 'Invitation accepted', 'Dana has accepted your invitation to Netflix.', ['Dana', 'Netflix']],
         ['SharedUpdate', 'Invitation declined', 'Dana has declined your invitation to Netflix.', ['Dana', 'Netflix']],
         ['SharedUpdate', 'Removed from shared subscription', 'You have been removed from the shared subscription Netflix.', ['Netflix']],

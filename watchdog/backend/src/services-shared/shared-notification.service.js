@@ -7,14 +7,20 @@ const extractIdString = (value) => {
   return String(value._id || value);
 };
 
-const sendRegistrationInviteSafely = async (email) => {
+const sendRegistrationInviteSafely = async (
+  email,
+  { subscriptionName, formattedTotal } = {}
+) => {
   try {
     const registrationUrl = `${env.clientUrl.replace(/\/+$/, '')}/register`;
+    const inviteText = subscriptionName && formattedTotal
+      ? `You have been invited to join the shared subscription ${subscriptionName} (total ${formattedTotal}, split equally among participants).`
+      : 'You have been invited to join a shared subscription.';
 
     await emailService.sendEmail({
       to: email,
       subject: 'WatchDog - Shared subscription invitation',
-      text: `You have been invited to join a shared subscription. Register with WatchDog using this email address to access your invitation: ${registrationUrl}`,
+      text: `${inviteText} Register with WatchDog using this email address to access your invitation: ${registrationUrl}`,
     });
   } catch (error) {
     console.error('Failed to send registration invitation', error);
@@ -30,6 +36,8 @@ const notifyParticipantsSafely = async ({
   excludedUserIds = [],
   invitationStatuses = ['Pending', 'Accepted'],
   eventTimestamp = Date.now(),
+  subscriptionName,
+  formattedTotal,
 }) => {
   const excludedIds = new Set(
     excludedUserIds.map(extractIdString)
@@ -54,7 +62,10 @@ const notifyParticipantsSafely = async ({
       !notifiedEmails.has(email)
     ) {
       notifiedEmails.add(email);
-      await sendRegistrationInviteSafely(email);
+      await sendRegistrationInviteSafely(email, {
+        subscriptionName,
+        formattedTotal,
+      });
       continue;
     }
 

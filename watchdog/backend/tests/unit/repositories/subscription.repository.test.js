@@ -1081,7 +1081,7 @@ test('findPendingInvitationsByUserId filters pending invitations for the request
     ]);
 
     assert.deepEqual(select.mock.calls[0].arguments, [
-        '_id name participants',
+        '_id name price currency status offer participants',
     ]);
 
     assert.equal(lean.mock.callCount(), 1);

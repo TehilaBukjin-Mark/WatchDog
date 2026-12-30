@@ -76,13 +76,20 @@ const processPendingInvitations = async (newUser, normalizedEmail) => {
             participant.invitationStatus === 'Pending'
         );
 
+        const { buildSharedInviteContent } = require(
+          '../shared-subscriptions/shared-subscription.service'
+        );
+        const inviteContent = buildSharedInviteContent(subscription);
+
         await notifyParticipantsSafely({
           subscriptionId: String(subscription._id),
           participants,
           invitationStatuses: ['Pending'],
           type: 'SharedInvite',
           title: 'Shared subscription invitation',
-          message: `You have been invited to join the shared subscription ${subscription.name}.`,
+          message: inviteContent.message,
+          subscriptionName: inviteContent.subscriptionName,
+          formattedTotal: inviteContent.formattedTotal,
           eventTimestamp: `registration:${userId}`,
         });
       }

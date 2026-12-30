@@ -94,6 +94,8 @@ export default function SubscriptionDetailsModal({
         isOwner,
         totalActivePrice,
         personalShare,
+        projectedShare,
+        estimatedParticipantsCount,
         acceptedParticipantsCount,
         participants = []
     } = subscription;
@@ -251,10 +253,26 @@ export default function SubscriptionDetailsModal({
                             </div>
 
                             <div className="sub-details-price">
-                                <span>{t("subscriptions.yourShare")}</span>
+                                <span>
+                                    {hasPendingInvitation
+                                        ? t("subscriptions.estimatedShareLabel")
+                                        : t("subscriptions.yourShare")}
+                                </span>
                                 <strong>
-                                    {formatDisplayCurrency(personalShare, activeCurrency)}
+                                    {formatDisplayCurrency(
+                                        hasPendingInvitation && projectedShare != null
+                                            ? projectedShare
+                                            : personalShare,
+                                        activeCurrency
+                                    )}
                                 </strong>
+                                {hasPendingInvitation && projectedShare != null && (
+                                    <small className="sub-details-share-note">
+                                        {t("subscriptions.estimatedShareNote", {
+                                            count: estimatedParticipantsCount
+                                        })}
+                                    </small>
+                                )}
                             </div>
                         </>
                     ) : (

@@ -44,7 +44,10 @@ export default function SubscriptionParticipantRow({
 
             <div className="sub-participant-status">
                 <strong>
-                    {formatDisplayCurrency(participant.shareAmount, currency)}
+                    {participant.invitationStatus === 'Pending' &&
+                    participant.estimatedShareAmount != null
+                        ? `~${formatDisplayCurrency(participant.estimatedShareAmount, currency)}`
+                        : formatDisplayCurrency(participant.shareAmount, currency)}
                 </strong>
 
                 <span className={`sub-participant-state sub-participant-state--${participant.invitationStatus.toLowerCase()}`}>
