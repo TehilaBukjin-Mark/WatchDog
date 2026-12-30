@@ -1,5 +1,6 @@
 const nodemailer = require('nodemailer');
 const env = require('../config/env');
+const { markEmailOutcome } = require('../utils/email-delivery-outcome');
 
 let transporter;
 let gmailService;
@@ -34,27 +35,50 @@ async function sendEmail({ to, subject, text }) {
     if (provider === 'gmail-api') {
         if (!gmailService) {
             const { createGmailEmailService } = require('./gmail-email.service');
-            gmailService = createGmailEmailService(env);
+            try {
+                gmailService = createGmailEmailService(env);
+            } catch (error) {
+                throw markEmailOutcome(error, 'not-sent');
+            }
         }
 
         return gmailService.sendEmail({ to, subject, text });
     }
 
     if (provider !== 'nodemailer') {
-        throw new Error('Unsupported email provider');
+        throw markEmailOutcome(new Error('Unsupported email provider'), 'not-sent');
     }
 
-    const mailTransporter = getTransporter();
+    let mailTransporter;
 
-    const result = await mailTransporter.sendMail({
-        from: env.emailFrom,
-        to,
-        subject,
-        text
-    });
+    try {
+        mailTransporter = getTransporter();
+    } catch (error) {
+        throw markEmailOutcome(error, 'not-sent');
+    }
+
+    let result;
+
+    try {
+        result = await mailTransporter.sendMail({
+            from: env.emailFrom,
+            to,
+            subject,
+            text
+        });
+    } catch (error) {
+        const notSent = error.code === 'EAUTH' ||
+            error.command === 'CONN';
+
+        throw markEmailOutcome(error, notSent ? 'not-sent' : 'unknown');
+    }
 
     if (result.accepted.length === 0) {
-        throw new Error('Email recipient was not accepted');}
+        throw markEmailOutcome(
+            new Error('Email recipient was not accepted'),
+            'not-sent'
+        );
+    }
 
 
     return result;

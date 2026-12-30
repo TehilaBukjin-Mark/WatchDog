@@ -2,6 +2,7 @@ const subscriptionRepository = require('../../repositories/subscription.reposito
 const productRepository = require('../../repositories/product.repository');
 
 const notificationRepository = require('../../repositories/notification.repository');
+const scheduledEvents = require('../../repositories/scheduler-notification-event.repository');
 const userRepository = require('../../repositories/user.repository');
 const { AppError } = require('../../utils/AppError');
 const emailService = require('../../services-shared/email.service');
@@ -115,6 +116,13 @@ async function deleteNotification(notificationId, userId) {
             'You cannot delete this notification'
         );
     }
+    if (notification.schedulerTracked && notification.dedupKey) {
+        await scheduledEvents.recordRemoval({
+            key: notification.dedupKey,
+            notificationId: notification._id
+        });
+    }
+
     const deleted = await notificationRepository.deleteNotificationById(
         notificationId,
         userId
@@ -156,11 +164,22 @@ async function dispatchNotification({
         return null;
     }
 
+    const status = await sendNotificationEmail({ userId, type, title, message });
+
+    if (status === 'sent') {
+        await notificationRepository.markNotificationEmailSent(notification._id);
+        notification.emailSent = true;
+    }
+
+    return notification;
+}
+
+async function sendNotificationEmail({ userId, type, title, message }) {
     const user = await userRepository.findUserById(userId);
     const recipientEmail =
         typeof user?.email === 'string' ? user.email.trim() : '';
     if (!user || !user.emailNotificationsEnabled || !recipientEmail) {
-        return notification;
+        return 'skipped';
     }
 
     const localized = localizeNotification({ type, title, message }, user.preferredLanguage);
@@ -173,16 +192,12 @@ async function dispatchNotification({
         });
     } catch (error) {
         console.error('Failed to send notification email:', error.message);
-        return notification;
+        return error.deliveryOutcome === 'not-sent'
+            ? 'retryable'
+            : 'uncertain';
     }
 
-    await notificationRepository.markNotificationEmailSent(
-        notification._id
-    );
-
-    notification.emailSent = true;
-
-    return notification;
+    return 'sent';
 }
 
 module.exports = {
@@ -192,5 +207,6 @@ module.exports = {
     markAllNotificationsRead,
     deleteNotification,
     deleteAllNotifications,
-    dispatchNotification
+    dispatchNotification,
+    sendNotificationEmail
 };

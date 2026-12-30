@@ -338,6 +338,7 @@ test('deleteNotificationById returns false when no matching notification exists'
 });
 
 test('deleteAllUserNotifications returns the deleted count', async (t) => {
+    mockNotification.find = t.mock.fn(async () => []);
     mockNotification.deleteMany = t.mock.fn(async () => ({
         acknowledged: true,
         deletedCount: 3,
@@ -351,13 +352,20 @@ test('deleteAllUserNotifications returns the deleted count', async (t) => {
 
     assert.deepEqual(
         mockNotification.deleteMany.mock.calls[0].arguments,
-        [{ userId: USER_ID }]
+        [{
+            userId: USER_ID,
+            $or: [
+                { schedulerTracked: { $ne: true } },
+                { _id: { $in: [] } }
+            ]
+        }]
     );
 
     assert.equal(result, 3);
 });
 
 test('deleteAllUserNotifications returns zero when no notifications exist', async (t) => {
+    mockNotification.find = t.mock.fn(async () => []);
     mockNotification.deleteMany = t.mock.fn(async () => ({
         acknowledged: true,
         deletedCount: 0,
@@ -436,6 +444,9 @@ const errorCases = [
 
 for (const { method, modelMethod, args } of errorCases) {
     test(`${method} propagates database errors`, async (t) => {
+        if (method === 'deleteAllUserNotifications') {
+            mockNotification.find = t.mock.fn(async () => []);
+        }
         const error = new Error('Database error');
 
         mockNotification[modelMethod] = t.mock.fn(async () => {

@@ -6,6 +6,7 @@ const userRoutes = require('./modules/users/user.routes');
 const subscriptionRoutes = require('./modules/subscriptions/subscription.routes');
 const productRoutes = require('./modules/products/product.routes');
 const notificationRoutes = require('./modules/notifications/notification.routes');
+const externalSchedulerRoutes = require('./jobs/external-scheduler.routes');
 const { errorMiddleware } = require('./middlewares/error.middleware');
 const { AppError } = require('./utils/AppError');
 const app = express();
@@ -26,6 +27,10 @@ app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/subscriptions', subscriptionRoutes);
 app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
+
+if (env.schedulerMode === 'external') {
+    app.use('/api/v1/internal/jobs', externalSchedulerRoutes);
+}
 
 app.use((req, res, next) => {
   return next(new AppError(

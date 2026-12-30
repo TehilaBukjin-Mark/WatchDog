@@ -62,6 +62,7 @@ const notificationSchema = new mongoose.Schema(
         message: 'dedupKey must be a non-empty string',
       },
     },
+    schedulerTracked: { type: Boolean },
     emailSent: {
       type: Boolean,
       required: true,
