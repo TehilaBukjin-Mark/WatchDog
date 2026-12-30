@@ -158,7 +158,8 @@ async function processPendingEmails({
     return {
         processed,
         failedOperations,
-        pending: await events.hasUnfinishedDeliveries()
+        pending: await events.hasUnfinishedDeliveries(),
+        requiresReview: await events.countDeliveryWarnings()
     };
 }
 

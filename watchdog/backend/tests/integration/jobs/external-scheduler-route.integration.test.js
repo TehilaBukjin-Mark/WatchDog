@@ -12,6 +12,7 @@ process.env.SCHEDULER_SECRET = secret;
 
 const env = require('../../../src/config/env');
 const scheduler = require('../../../src/jobs/external-scheduler');
+const fileCleanupJob = require('../../../src/jobs/file-cleanup.job');
 const scheduledNotifications = require('../../../src/modules/notifications/scheduled-notification.service');
 const appPath = require.resolve('../../../src/app');
 
@@ -23,6 +24,7 @@ let queueCalls;
 beforeEach(t => {
     queueResult = { pending: false, failedOperations: 0 };
     queueCalls = 0;
+    t.mock.method(fileCleanupJob, 'runFileCleanupJob', async () => {});
 
     t.mock.method(scheduledNotifications, 'processPendingEmails', async () => {
         queueCalls++;

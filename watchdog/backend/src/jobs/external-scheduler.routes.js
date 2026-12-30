@@ -2,6 +2,7 @@ const express = require('express');
 const { createHash, timingSafeEqual } = require('node:crypto');
 const env = require('../config/env');
 const externalScheduler = require('./external-scheduler');
+const fileCleanupJob = require('./file-cleanup.job');
 const scheduledNotifications = require('../modules/notifications/scheduled-notification.service');
 const { AppError } = require('../utils/AppError');
 
@@ -36,6 +37,10 @@ router.post('/daily', async (req, res, next) => {
         const emailDelivery = ['busy', 'lease-lost'].includes(result.status)
             ? null
             : await scheduledNotifications.processPendingEmails();
+
+        if (emailDelivery) {
+            await fileCleanupJob.runFileCleanupJob();
+        }
 
         if (
             ['completed', 'already-completed'].includes(result.status) &&

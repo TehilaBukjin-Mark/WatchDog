@@ -50,6 +50,10 @@ jobs:
             if [[ "$status" == "200" ]]; then
               jq -e '.success == true and (.data.status == "completed" or .data.status == "already-completed")' "$response" > /dev/null
               jq -c '{status: .data.status, emailDelivery: .data.emailDelivery}' "$response"
+              if jq -e '(.data.emailDelivery.requiresReview // 0) > 0' "$response" > /dev/null; then
+                echo "::warning::Notification deliveries require review in MongoDB"
+              fi
+
               exit 0
             fi
 

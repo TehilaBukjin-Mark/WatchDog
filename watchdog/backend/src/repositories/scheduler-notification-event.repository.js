@@ -149,9 +149,10 @@ function markEmailFlagSynced(key) {
 async function hasUnfinishedDeliveries() {
     return Boolean(await Event.exists({
         notificationId: { $ne: null },
-        deliveryStatus: {
-            $in: ['pending', 'retryable', 'sending']
-        }
+        $or: [
+            { deliveryStatus: { $in: ['pending', 'retryable', 'sending'] } },
+            { deliveryStatus: 'sent', emailFlagSynced: false }
+        ]
     }));
 }
 
@@ -196,7 +197,14 @@ function markCreationUncertain(key) {
     );
 }
 
+function countDeliveryWarnings() {
+    return Event.countDocuments({
+        deliveryStatus: { $in: ['uncertain', 'exhausted', 'expired'] }
+    });
+}
+
 module.exports = {
+    countDeliveryWarnings,
     recordRemoval,
     markCreationUncertain,
     reserve,
